@@ -2,7 +2,7 @@
 
 Spec-driven automated acceptance / 规格驱动自动化验收
 
-Version 0.1.0 — initial implementation; real client/project validation pending.
+Version 0.2.0 — project initialization and readiness diagnostics; real client/project validation pending.
 
 ## Install and invoke
 
@@ -18,10 +18,20 @@ Codex: `$speckit-ext-test 订单导出功能`; Antigravity/Grok Build: `/speckit
 
 Only explicit invocation is supported by the workflow. Codex policy disables implicit invocation; other clients rely on their own dispatch behavior and the explicit-request guard. No Spec Kit Hook is installed. No official commands are replaced. This is a community Skill, not an installable Specify CLI extension.
 
+## First-time setup / 项目初始化
+
+In the project, explicitly invoke:
+
+    $speckit-ext-test init
+    $speckit-ext-test doctor
+    $speckit-ext-test 订单导出功能
+
+`init` inventories manifests, reuses installed tools, adds only required compatible test dependencies with the native project package manager, configures isolated test services and performs safe smoke checks. `doctor` is read-only and reports READY/BLOCKED with actionable missing components. It never installs dependencies. Acceptance never silently installs tools. See [setup workflow](references/setup.md) for supported stacks, safety, migration and diagnostic commands.
+
 ## Prerequisites and artifacts
 
 - Git and Python 3.10+ for the evidence runner; application-specific test frameworks and a safe isolated environment for real checks.
-- First invocation discovers project configuration; see assets/project-config.example.json. A unique run plan is frozen after test design, before real execution.
+- Run explicit init before acceptance; see assets/project-config.example.json. Existing v1 configurations are preserved and migrated explicitly. A unique run plan is frozen after test design, before real execution.
 - Artifacts: .specify/verification/runs/<run-id>/ with plan, snapshot, job logs, JUnit XML, review, metrics, gate.json and report.md. Keep raw artifacts local and free of secrets. Test assets remain in project test directories.
 - PASS / FAIL / BLOCKED. Independent design/review, real UI/API/DB as applicable, regression, coverage and project risk gates. Missing evidence blocks strict PASS.
 

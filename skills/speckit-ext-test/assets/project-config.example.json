@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "environment": {
     "name": "isolated-test",
     "approved": false,
@@ -9,7 +9,8 @@
     "external_services": "sandbox only",
     "startup_commands": [],
     "health_checks": [],
-    "cleanup_commands": []
+    "cleanup_commands": [],
+    "approval_reference": ""
   },
   "quality": {
     "changed_line_min": 90,
@@ -17,5 +18,10 @@
     "core_mutation_min": 80,
     "approval_reference": ""
   },
-  "notes": "Example only. Fill real commands and safe environment; do not store secrets. Agent reads this, runner executes only frozen plan argv."
+  "notes": "Draft only. Fill trusted project commands, capabilities and safe environment; do not store secrets. setup.py doctor is read-only; --probe executes one explicitly selected reviewed probe. verify.py executes frozen acceptance plan argv.",
+  "readiness": {
+    "assessment_complete": false,
+    "capabilities": [],
+    "probes": []
+  }
 }
