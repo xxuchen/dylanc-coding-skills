@@ -35,7 +35,12 @@
       ],
       "cwd": ".",
       "timeout": 900,
-      "junit": "api.xml"
+      "junit": "api.xml",
+      "artifacts": [
+        "raw-changed-line-report.xml",
+        "raw-changed-branch-report.xml",
+        "raw-mutation-report.xml"
+      ]
     }
   ],
   "metrics": {
@@ -49,5 +54,5 @@
       "minimum": 80
     }
   },
-  "applicability": "Document every check and approved exceptions in the reviewed matrix; this is an example, not an executable project plan."
+  "applicability": "Document every check and approved exceptions in the reviewed matrix; this is an example, not an executable project plan. In a real plan assign each raw metric report to the job that generates it."
 }

@@ -109,11 +109,21 @@ class GateTests(unittest.TestCase):
         self.run_job()
         self.gate("BLOCKED", 2)
 
-    def test_metric_threshold(self):
+    def test_metric_not_captured(self):
         self.plan["metrics"] = {"changed_line": {"minimum": 90}}
         self.freeze()
         self.run_job()
-        (self.run_dir / "coverage.xml").write_text("synthetic raw fixture")
+        (self.run_dir / "coverage.xml").write_text("unrecorded fixture")
+        self.put("metrics.json", {"changed_line": {"numerator": 10, "denominator": 10,
+                                                  "evidence": "coverage.xml"}})
+        self.gate("BLOCKED", 2)
+
+    def test_metric_threshold(self):
+        self.plan["metrics"] = {"changed_line": {"minimum": 90}}
+        self.job["artifacts"] = ["coverage.xml"]
+        self.job["argv"][-1] += "; Path(" + repr(str(self.run_dir / "coverage.xml")) + ").write_text('synthetic raw fixture')"
+        self.freeze()
+        self.run_job()
         self.put("metrics.json", {"changed_line": {"numerator": 8, "denominator": 10,
                                                   "evidence": "coverage.xml"}})
         self.gate("FAIL", 1)

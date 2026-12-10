@@ -98,6 +98,11 @@ def plan_jobs(plan, run):
             if report.suffix.lower() != ".xml" or report.parent != run or report in used:
                 raise ValueError("JUnit report must be a unique XML file directly under run directory")
             used.add(report)
+        for name in job.get("artifacts", []):
+            artifact = safe(run, name)
+            if artifact.parent != run or artifact in used or artifact.suffix.lower() not in (".xml", ".json", ".txt", ".csv", ".html", ".zip") or artifact.name in ("plan.json", "freeze.json", "gate.json", "review.json", "metrics.json") or artifact.name.endswith(".result.json"):
+                raise ValueError("invalid or reused raw artifact: " + name)
+            used.add(artifact)
         jobs[key] = job
     if not jobs:
         raise ValueError("empty job plan")
@@ -173,8 +178,9 @@ def execute(root, run, job, seal):
     if record.exists() or log.exists():
         raise ValueError("job already attempted; use a new run")
     report = safe(run, job["junit"]) if job.get("junit") else None
-    if report and report.exists():
-        raise ValueError("stale JUnit report; use a new run")
+    raw_reports = [safe(run, name) for name in job.get("artifacts", [])]
+    if any(p.exists() for p in ([report] if report else []) + raw_reports):
+        raise ValueError("stale report; use a new run")
     cwd = safe(root, job.get("cwd", "."))
     start = stamp()
     code, problem = None, None
@@ -187,8 +193,9 @@ def execute(root, run, job, seal):
         except (OSError, subprocess.TimeoutExpired) as e:
             problem = type(e).__name__
     artifacts = {log.name: digest(log)}
-    if report and report.is_file():
-        artifacts[report.name] = digest(report)
+    for path in ([report] if report else []) + raw_reports:
+        if path.is_file():
+            artifacts[path.name] = digest(path)
     write(record, {"job": key, "plan_sha256": seal["plan_sha256"],
                    "snapshot": seal["snapshot"], "started": start, "finished": stamp(),
                    "exit_code": code, "execution_error": problem,
@@ -198,6 +205,7 @@ def execute(root, run, job, seal):
 
 def gate(root, run, plan, jobs, seal):
     failures, blocked, cases, statuses, input_hashes = [], [], {}, {}, {}
+    passed_raw_artifacts = {}
     for key, job in jobs.items():
         try:
             record = run / (key + ".result.json")
@@ -209,9 +217,10 @@ def gate(root, run, plan, jobs, seal):
             expected = {key + ".log"}
             if job.get("junit"):
                 expected.add(job["junit"])
+            expected.update(job.get("artifacts", []))
+            if type(r["exit_code"]) is int and r["exit_code"] != 0:
+                failures.append(key + ": nonzero exit")
             if not expected.issubset(r["artifacts"]):
-                if r["exit_code"] not in (None, 0):
-                    failures.append(key + ": nonzero exit")
                 raise ValueError("missing native artifact")
             for name, sha in r["artifacts"].items():
                 if digest(safe(run, name)) != sha:
@@ -232,6 +241,8 @@ def gate(root, run, plan, jobs, seal):
                 statuses[key] = "FAIL" if failed else "PASS"
             if failed:
                 failures.append(key + ": command or native test failed")
+            if statuses[key] == "PASS":
+                passed_raw_artifacts.update({name: r["artifacts"][name] for name in job.get("artifacts", [])})
         except (OSError, ValueError, KeyError, TypeError, ET.ParseError) as e:
             statuses[key] = "BLOCKED"
             blocked.append(key + ": " + str(e))
@@ -258,6 +269,8 @@ def gate(root, run, plan, jobs, seal):
             evidence = safe(run, item["evidence"])
             if not evidence.is_file() or evidence.stat().st_size == 0:
                 raise ValueError("raw metric evidence absent or empty")
+            if passed_raw_artifacts.get(item["evidence"]) != digest(evidence):
+                raise ValueError("metric evidence not captured by a passing planned job")
             input_hashes[item["evidence"]] = digest(evidence)
             pct = 100 * n / d
             actual_metrics[name] = {"actual": pct, "minimum": target["minimum"]}
@@ -306,7 +319,7 @@ def main():
     plan = read(run / "plan.json")
     jobs = plan_jobs(plan, run)
     if args.action == "freeze":
-        if any((run / name).exists() for name in ("freeze.json", "gate.json")):
+        if any((run / name).exists() for name in ("freeze.json", "gate.json")) or any(run.glob("*.result.json")):
             raise ValueError("run already frozen")
         write(run / "freeze.json", {"snapshot": snapshot(root),
                                     "plan_sha256": digest(run / "plan.json"), "frozen_at": stamp()})
