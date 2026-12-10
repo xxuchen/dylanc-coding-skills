@@ -9,6 +9,17 @@ Reusable engineering skills for AI coding agents, including Git workflows, SDD, 
 | Skill | Purpose / 用途 | Status |
 | --- | --- | --- |
 | [speckit-ext-git-finish](skills/speckit-ext-git-finish/SKILL.md) | Verified local commit, merge and branch cleanup / 开发收尾：提交、合并、回归验证、删除临时分支 | v0.1.1 — renamed, runtime validation pending |
+| [speckit-ext-test](skills/speckit-ext-test/SKILL.md) | Spec-driven manual acceptance, real runtime tests and evidence gates / 手动触发规格驱动测试与验收 | v0.1.0 — initial implementation, runtime validation pending |
+
+## Spec-driven verification / 规格驱动测试
+
+Install and use `speckit-ext-test` independently of the finishing skill:
+
+```bash
+npx skills add xxuchen/dylanc-coding-skills --skill speckit-ext-test -g -a codex antigravity
+```
+
+Codex: `$speckit-ext-test 需求名称`; Antigravity/Grok Build: `/speckit-ext-test 需求名称` where supported. No automatic Spec Kit hooks. See [installation, workflow and limitations](skills/speckit-ext-test/README.md).
 
 ## Supported agents / 支持的开发工具
 

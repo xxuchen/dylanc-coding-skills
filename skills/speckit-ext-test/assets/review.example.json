@@ -1,0 +1,14 @@
+{
+  "independent_design": false,
+  "independent_review": false,
+  "scope_complete": false,
+  "assertions_valid": false,
+  "environment_safe": false,
+  "applicability_valid": false,
+  "metrics_valid": false,
+  "source_approved": false,
+  "blocking_defects": 0,
+  "high_security_defects": 0,
+  "design_evidence": "design.md",
+  "review_evidence": "review.md"
+}

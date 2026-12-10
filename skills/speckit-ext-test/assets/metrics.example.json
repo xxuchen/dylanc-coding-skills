@@ -1,0 +1,17 @@
+{
+  "changed_line": {
+    "numerator": 0,
+    "denominator": 0,
+    "evidence": "raw-changed-line-report.xml"
+  },
+  "changed_branch": {
+    "numerator": 0,
+    "denominator": 0,
+    "evidence": "raw-changed-branch-report.xml"
+  },
+  "core_mutation": {
+    "numerator": 0,
+    "denominator": 0,
+    "evidence": "raw-mutation-report.xml"
+  }
+}

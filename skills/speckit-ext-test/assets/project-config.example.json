@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "environment": {
+    "name": "isolated-test",
+    "approved": false,
+    "frontend_url": "",
+    "backend_url": "",
+    "database_identity": "",
+    "external_services": "sandbox only",
+    "startup_commands": [],
+    "health_checks": [],
+    "cleanup_commands": []
+  },
+  "quality": {
+    "changed_line_min": 90,
+    "changed_branch_min": 85,
+    "core_mutation_min": 80,
+    "approval_reference": ""
+  },
+  "notes": "Example only. Fill real commands and safe environment; do not store secrets. Agent reads this, runner executes only frozen plan argv."
+}

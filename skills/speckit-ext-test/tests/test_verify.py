@@ -1,0 +1,123 @@
+"""Disposable Git repository smoke tests; no application or network required."""
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "verify.py"
+
+
+class GateTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        for command in (["init", "-q"], ["config", "user.email", "test@example.invalid"],
+                        ["config", "user.name", "Test"], ["commit", "--allow-empty", "-qm", "fixture"]):
+            subprocess.run(["git", "-C", str(self.root), *command], check=True)
+        self.run_dir = self.root / ".specify/verification/runs/test"
+        self.run_dir.mkdir(parents=True)
+        self.report = self.run_dir / "api.xml"
+        self.xml = '<testsuite tests="1"><testcase classname="Demo" name="works"/></testsuite>'
+        self.job = {"id": "api", "cwd": ".", "timeout": 10, "junit": "api.xml",
+                    "argv": [sys.executable, "-c",
+                             "from pathlib import Path; Path(" + repr(str(self.report)) +
+                             ").write_text(" + repr(self.xml) + ", encoding='utf-8')"]}
+        self.ref = [{"job": "api", "case": "Demo::works"}]
+        self.plan = {"target": "fixture", "baseline": "fixture", "environment": "isolated",
+                     "requirements": {"FR": self.ref}, "scenarios": {"SC": self.ref},
+                     "regressions": {"REG": self.ref}, "jobs": [self.job], "metrics": {}}
+        self.review = dict.fromkeys(("independent_design", "independent_review", "scope_complete",
+                                     "assertions_valid", "environment_safe", "applicability_valid",
+                                     "metrics_valid", "source_approved"), True)
+        self.review.update(blocking_defects=0, high_security_defects=0,
+                           design_evidence="design.md", review_evidence="review.md")
+        for file in ("design.md", "review.md"):
+            (self.run_dir / file).write_text("synthetic fixture only", encoding="utf-8")
+        self.put("review.json", self.review)
+
+    def put(self, name, value):
+        (self.run_dir / name).write_text(json.dumps(value), encoding="utf-8")
+
+    def call(self, action, *extra):
+        return subprocess.run([sys.executable, str(SCRIPT), action, "--root", str(self.root),
+                               "--run-id", "test", *extra], capture_output=True, text=True)
+
+    def freeze(self):
+        self.put("plan.json", self.plan)
+        p = self.call("freeze")
+        self.assertEqual(p.returncode, 0, p.stderr)
+
+    def run_job(self):
+        p = self.call("run", "--job", "api")
+        self.assertEqual(p.returncode, 0, p.stderr)
+
+    def gate(self, status, code):
+        p = self.call("gate")
+        self.assertEqual(p.returncode, code, p.stderr + p.stdout)
+        self.assertEqual(json.loads((self.run_dir / "gate.json").read_text())["status"], status)
+
+    def test_pass(self):
+        self.freeze()
+        self.run_job()
+        self.gate("PASS", 0)
+
+    def test_missing_job(self):
+        self.freeze()
+        self.gate("BLOCKED", 2)
+
+    def test_missing_mapping_case(self):
+        self.plan["requirements"] = {"FR": [{"job": "api", "case": "Demo::missing"}]}
+        self.freeze()
+        self.run_job()
+        self.gate("BLOCKED", 2)
+
+    def test_native_failure_even_with_zero_exit(self):
+        self.job["argv"][-1] = self.job["argv"][-1].replace("/></testsuite>", "><failure/></testcase></testsuite>")
+        self.freeze()
+        self.run_job()
+        self.gate("FAIL", 1)
+
+    def test_skipped(self):
+        self.job["argv"][-1] = self.job["argv"][-1].replace("/></testsuite>", "><skipped/></testcase></testsuite>")
+        self.freeze()
+        self.run_job()
+        self.gate("BLOCKED", 2)
+
+    def test_tampered_report(self):
+        self.freeze()
+        self.run_job()
+        self.report.write_text(self.xml + "\n")
+        self.gate("BLOCKED", 2)
+
+    def test_source_drift(self):
+        self.freeze()
+        (self.root / "new-source.txt").write_text("changed")
+        self.assertEqual(self.call("run", "--job", "api").returncode, 2)
+
+    def test_stale_report(self):
+        self.freeze()
+        self.report.write_text(self.xml)
+        self.assertEqual(self.call("run", "--job", "api").returncode, 2)
+
+    def test_review_missing_independence(self):
+        self.review["independent_review"] = False
+        self.put("review.json", self.review)
+        self.freeze()
+        self.run_job()
+        self.gate("BLOCKED", 2)
+
+    def test_metric_threshold(self):
+        self.plan["metrics"] = {"changed_line": {"minimum": 90}}
+        self.freeze()
+        self.run_job()
+        (self.run_dir / "coverage.xml").write_text("synthetic raw fixture")
+        self.put("metrics.json", {"changed_line": {"numerator": 8, "denominator": 10,
+                                                  "evidence": "coverage.xml"}})
+        self.gate("FAIL", 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

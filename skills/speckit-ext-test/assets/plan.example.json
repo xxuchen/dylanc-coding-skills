@@ -1,0 +1,53 @@
+{
+  "target": "replace with confirmed feature",
+  "baseline": "replace with verified comparison scope",
+  "environment": "replace with verified isolated environment",
+  "requirements": {
+    "FR-001": [
+      {
+        "job": "api",
+        "case": "OrderTest::exportsCorrectRows"
+      }
+    ]
+  },
+  "scenarios": {
+    "SC-001": [
+      {
+        "job": "api",
+        "case": "OrderTest::exportsCorrectRows"
+      }
+    ]
+  },
+  "regressions": {
+    "REG-001": [
+      {
+        "job": "api",
+        "case": "OrderTest::exportsCorrectRows"
+      }
+    ]
+  },
+  "no_regressions_reason": "",
+  "jobs": [
+    {
+      "id": "api",
+      "argv": [
+        "REPLACE_WITH_REAL_TEST_COMMAND"
+      ],
+      "cwd": ".",
+      "timeout": 900,
+      "junit": "api.xml"
+    }
+  ],
+  "metrics": {
+    "changed_line": {
+      "minimum": 90
+    },
+    "changed_branch": {
+      "minimum": 85
+    },
+    "core_mutation": {
+      "minimum": 80
+    }
+  },
+  "applicability": "Document every check and approved exceptions in the reviewed matrix; this is an example, not an executable project plan."
+}

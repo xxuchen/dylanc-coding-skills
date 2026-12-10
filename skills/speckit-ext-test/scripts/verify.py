@@ -1,0 +1,330 @@
+#!/usr/bin/env python3
+"""Local evidence runner. Python 3.10+, Git; no third-party Python packages."""
+import argparse
+import datetime
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+
+RUNS = ".specify/verification/runs"
+CHECKS = ("independent_design", "independent_review", "scope_complete",
+          "assertions_valid", "environment_safe", "applicability_valid",
+          "metrics_valid", "source_approved")
+
+
+def digest(path):
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def read(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def write(path, data):
+    with path.open("x", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+
+
+def safe(base, value):
+    if not isinstance(value, str) or not value or Path(value).is_absolute():
+        raise ValueError("expected a relative path")
+    p = (base / value).resolve()
+    if not p.is_relative_to(base.resolve()):
+        raise ValueError("path escapes root")
+    return p
+
+
+def ident(s):
+    if not isinstance(s, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}", s):
+        raise ValueError("invalid identifier: " + str(s))
+    return s
+
+
+def git(root, *args):
+    return subprocess.check_output(["git", "-C", str(root), *args])
+
+
+def snapshot(root):
+    if Path(os.fsdecode(git(root, "rev-parse", "--show-toplevel").strip())).resolve() != root:
+        raise ValueError("--root must be the Git repository root")
+    h = hashlib.sha256()
+    head = git(root, "rev-parse", "HEAD").strip()
+    h.update(head)
+    # Include staged changes, worktree changes and non-ignored untracked files.
+    h.update(git(root, "diff", "--cached", "--binary", "--", ".", ":(exclude)" + RUNS))
+    raw = git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+    for b in sorted(set(raw.split(b"\0")) - {b""}):
+        name = os.fsdecode(b)
+        if name == RUNS or name.startswith(RUNS + "/"):
+            continue
+        p = root / name
+        h.update(b + b"\0")
+        if p.is_symlink():
+            h.update(b"link:" + os.fsencode(os.readlink(p)))
+        elif p.is_file():
+            h.update(digest(p).encode())
+        elif not p.exists():
+            h.update(b"deleted")
+        else:
+            raise ValueError("unsupported tracked directory/submodule: " + name)
+        h.update(b"\0")
+    return {"head": head.decode(), "fingerprint": h.hexdigest()}
+
+
+def plan_jobs(plan, run):
+    jobs = {}
+    used = set()
+    for job in plan["jobs"]:
+        key = ident(job["id"])
+        if key in jobs:
+            raise ValueError("duplicate job: " + key)
+        argv = job["argv"]
+        if not isinstance(argv, list) or not argv or any(not isinstance(a, str) or not a for a in argv):
+            raise ValueError("argv must be nonempty strings")
+        if type(job.get("timeout", 900)) is not int or not 1 <= job.get("timeout", 900) <= 86400:
+            raise ValueError("invalid timeout")
+        if job.get("junit"):
+            report = safe(run, job["junit"])
+            if report.suffix.lower() != ".xml" or report.parent != run or report in used:
+                raise ValueError("JUnit report must be a unique XML file directly under run directory")
+            used.add(report)
+        jobs[key] = job
+    if not jobs:
+        raise ValueError("empty job plan")
+    for group in ("requirements", "scenarios", "regressions"):
+        mapping = plan[group]
+        if not isinstance(mapping, dict):
+            raise ValueError("invalid mapping: " + group)
+        if not mapping and (group != "regressions" or not str(plan.get("no_regressions_reason", "")).strip()):
+            raise ValueError("empty mapping: " + group)
+        for key, refs in mapping.items():
+            if not key.strip() or not isinstance(refs, list) or not refs:
+                raise ValueError("unmapped item: " + key)
+            for ref in refs:
+                if ref["job"] not in jobs or not jobs[ref["job"]].get("junit") or not isinstance(ref["case"], str) or not ref["case"]:
+                    raise ValueError("invalid testcase mapping: " + key)
+    for field in ("target", "baseline", "environment"):
+        if not isinstance(plan[field], str) or not plan[field].strip():
+            raise ValueError("missing " + field)
+    for name, metric in plan.get("metrics", {}).items():
+        minimum = metric["minimum"]
+        if type(minimum) not in (int, float) or not 0 <= minimum <= 100:
+            raise ValueError("invalid metric threshold: " + name)
+    return jobs
+
+
+def parse_junit(path):
+    if path.stat().st_size > 25 * 1024 * 1024:
+        raise ValueError("JUnit report too large; split into jobs")
+    root = ET.parse(path).getroot()
+    tag = lambda element: element.tag.rsplit("}", 1)[-1]
+    if tag(root) not in ("testsuite", "testsuites"):
+        raise ValueError("not a JUnit testsuite")
+    result = {}
+    for case in root.iter():
+        if tag(case) != "testcase":
+            continue
+        if not case.get("name"):
+            raise ValueError("unnamed testcase")
+        key = case.get("classname", "") + "::" + case.get("name")
+        if key in result:
+            raise ValueError("duplicate testcase: " + key)
+        tags = {tag(x) for x in case}
+        result[key] = ("FAIL" if tags & {"failure", "error"} else
+                       "SKIPPED" if "skipped" in tags else "PASS")
+    if not result:
+        raise ValueError("empty JUnit report")
+    # Some producers report suite-level errors without a testcase.
+    for suite in root.iter():
+        if tag(suite) not in ("testsuite", "testsuites"):
+            continue
+        for attr in ("failures", "errors", "skipped", "disabled"):
+            if int(suite.get(attr, "0")) > 0:
+                # Fail closed even if the producer omitted corresponding testcase details.
+                result["[suite]::" + attr] = "FAIL" if attr in ("failures", "errors") else "SKIPPED"
+    return result
+
+
+def stamp():
+    return datetime.datetime.now(datetime.timezone.utc).isoformat()
+
+
+def frozen(root, run):
+    seal = read(run / "freeze.json")
+    if digest(run / "plan.json") != seal["plan_sha256"] or snapshot(root) != seal["snapshot"]:
+        raise ValueError("plan or source changed; create a fresh run")
+    return seal
+
+
+def execute(root, run, job, seal):
+    key = job["id"]
+    record = run / (key + ".result.json")
+    log = run / (key + ".log")
+    if record.exists() or log.exists():
+        raise ValueError("job already attempted; use a new run")
+    report = safe(run, job["junit"]) if job.get("junit") else None
+    if report and report.exists():
+        raise ValueError("stale JUnit report; use a new run")
+    cwd = safe(root, job.get("cwd", "."))
+    start = stamp()
+    code, problem = None, None
+    with log.open("xb") as output:
+        try:
+            p = subprocess.run(job["argv"], cwd=cwd, stdin=subprocess.DEVNULL,
+                               stdout=output, stderr=subprocess.STDOUT,
+                               timeout=job.get("timeout", 900), check=False)
+            code = p.returncode
+        except (OSError, subprocess.TimeoutExpired) as e:
+            problem = type(e).__name__
+    artifacts = {log.name: digest(log)}
+    if report and report.is_file():
+        artifacts[report.name] = digest(report)
+    write(record, {"job": key, "plan_sha256": seal["plan_sha256"],
+                   "snapshot": seal["snapshot"], "started": start, "finished": stamp(),
+                   "exit_code": code, "execution_error": problem,
+                   "artifacts": artifacts, "source_unchanged": snapshot(root) == seal["snapshot"]})
+    return 0 if code == 0 and not problem else 1
+
+
+def gate(root, run, plan, jobs, seal):
+    failures, blocked, cases, statuses, input_hashes = [], [], {}, {}, {}
+    for key, job in jobs.items():
+        try:
+            record = run / (key + ".result.json")
+            r = read(record)
+            input_hashes[record.name] = digest(record)
+            if (r["job"] != key or r["plan_sha256"] != seal["plan_sha256"] or
+                    r["snapshot"] != seal["snapshot"] or r["source_unchanged"] is not True):
+                raise ValueError("record identity or snapshot mismatch")
+            expected = {key + ".log"}
+            if job.get("junit"):
+                expected.add(job["junit"])
+            if not expected.issubset(r["artifacts"]):
+                if r["exit_code"] not in (None, 0):
+                    failures.append(key + ": nonzero exit")
+                raise ValueError("missing native artifact")
+            for name, sha in r["artifacts"].items():
+                if digest(safe(run, name)) != sha:
+                    raise ValueError("artifact changed: " + name)
+            if r["execution_error"] or type(r["exit_code"]) is not int:
+                raise ValueError("execution incomplete")
+            failed = r["exit_code"] != 0
+            if job.get("junit"):
+                parsed = parse_junit(safe(run, job["junit"]))
+                if "FAIL" in parsed.values():
+                    failed = True
+                if "SKIPPED" in parsed.values():
+                    blocked.append(key + ": skipped mandatory testcase")
+                if not failed:
+                    cases[key] = parsed
+                statuses[key] = "FAIL" if failed else "BLOCKED" if "SKIPPED" in parsed.values() else "PASS"
+            else:
+                statuses[key] = "FAIL" if failed else "PASS"
+            if failed:
+                failures.append(key + ": command or native test failed")
+        except (OSError, ValueError, KeyError, TypeError, ET.ParseError) as e:
+            statuses[key] = "BLOCKED"
+            blocked.append(key + ": " + str(e))
+    counts = {}
+    for group in ("requirements", "scenarios", "regressions"):
+        mapping = plan[group]
+        passed = 0
+        for key, refs in mapping.items():
+            if all(statuses.get(r["job"]) == "PASS" and cases.get(r["job"], {}).get(r["case"]) == "PASS" for r in refs):
+                passed += 1
+            else:
+                blocked.append(group + ": no passing evidence for " + key)
+        counts[group] = {"passed": passed, "total": len(mapping)}
+    counts["jobs"] = {"passed": sum(v == "PASS" for v in statuses.values()), "total": len(jobs)}
+    actual_metrics = {}
+    for name, target in plan.get("metrics", {}).items():
+        try:
+            mp = run / "metrics.json"
+            item = read(mp)[name]
+            input_hashes[mp.name] = digest(mp)
+            n, d = item["numerator"], item["denominator"]
+            if type(n) is not int or type(d) is not int or not 0 <= n <= d or d == 0:
+                raise ValueError("invalid or unknown denominator")
+            evidence = safe(run, item["evidence"])
+            if not evidence.is_file() or evidence.stat().st_size == 0:
+                raise ValueError("raw metric evidence absent or empty")
+            input_hashes[item["evidence"]] = digest(evidence)
+            pct = 100 * n / d
+            actual_metrics[name] = {"actual": pct, "minimum": target["minimum"]}
+            if pct < target["minimum"]:
+                failures.append(name + ": metric below minimum")
+        except (OSError, ValueError, KeyError, TypeError) as e:
+            blocked.append(name + ": " + str(e))
+    try:
+        review = read(run / "review.json")
+        input_hashes["review.json"] = digest(run / "review.json")
+        for check in CHECKS:
+            if review.get(check) is not True:
+                blocked.append("review: " + check)
+        for field in ("design_evidence", "review_evidence"):
+            path = safe(run, review[field])
+            if not path.is_file() or path.stat().st_size == 0:
+                raise ValueError("empty " + field)
+            input_hashes[review[field]] = digest(path)
+        if review["design_evidence"] == review["review_evidence"]:
+            blocked.append("design and review evidence must be separate")
+        for field in ("blocking_defects", "high_security_defects"):
+            v = review[field]
+            if type(v) is not int or v < 0:
+                raise ValueError("invalid " + field)
+            if v:
+                failures.append(field + ": " + str(v))
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        blocked.append("review: " + str(e))
+    return {"status": "FAIL" if failures else "BLOCKED" if blocked else "PASS",
+            "target": plan["target"], "snapshot": seal["snapshot"],
+            "plan_sha256": seal["plan_sha256"], "counts": counts,
+            "job_statuses": statuses, "metrics": actual_metrics,
+            "failures": failures, "blocked": blocked, "input_hashes": input_hashes,
+            "evaluated_at": stamp()}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=("freeze", "run", "gate"))
+    parser.add_argument("--root", default=".")
+    parser.add_argument("--run-id", required=True)
+    parser.add_argument("--job")
+    args = parser.parse_args()
+    root = Path(args.root).resolve()
+    run = safe(root, RUNS + "/" + ident(args.run_id))
+    plan = read(run / "plan.json")
+    jobs = plan_jobs(plan, run)
+    if args.action == "freeze":
+        if any((run / name).exists() for name in ("freeze.json", "gate.json")):
+            raise ValueError("run already frozen")
+        write(run / "freeze.json", {"snapshot": snapshot(root),
+                                    "plan_sha256": digest(run / "plan.json"), "frozen_at": stamp()})
+        return 0
+    seal = frozen(root, run)
+    if args.action == "run":
+        return execute(root, run, jobs[args.job], seal)
+    result = gate(root, run, plan, jobs, seal)
+    # Recheck at the end to reject concurrent modification during review.
+    frozen(root, run)
+    write(run / "gate.json", result)
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return {"PASS": 0, "FAIL": 1, "BLOCKED": 2}[result["status"]]
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as e:
+        print("BLOCKED: " + str(e), file=sys.stderr)
+        sys.exit(2)

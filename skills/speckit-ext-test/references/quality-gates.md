@@ -1,0 +1,31 @@
+# Quality gates
+
+Strict defaults (apply stronger project/constitution requirements where present):
+
+| Gate | Threshold |
+| --- | --- |
+| Approved atomic requirements/acceptance criteria | 100% mapped to passing executable cases |
+| Required scenarios and identified regressions | 100% mapped to passing executable cases |
+| Mandatory jobs | 100% executed and passed; zero skipped, zero empty JUnit suites |
+| Changed business-code line coverage | >= 90% where applicable |
+| Changed business-code branch coverage | >= 85% where applicable |
+| Core domain mutation score | >= 80% where applicable |
+| Blocking defects | 0 |
+| Unresolved high/critical security defects | 0 |
+| Independent design and review | Evidence present and accepted |
+
+The project can configure thresholds before freeze according to approved quality policy; any deviation from these defaults requires recorded approval. Do not change applicability or thresholds after seeing results. Missing baselines or unknown denominators are BLOCKED, not 100%. Security, performance, architecture and concurrency checks are mandatory when the risk/project policy requires them. A pure documentation change may omit runtime/coverage checks only with explicit rationale; it still needs executable appropriate acceptance checks for strict PASS.
+
+## Mechanical checks
+
+The Python runner freezes a JSON plan plus a SHA-256 fingerprint of tracked and non-ignored untracked project files (excluding verification runs). It runs predeclared argv, records exit codes, fresh logs and native JUnit XML; gate rechecks evidence digests and plan/source fingerprint. Test case keys are classname::name (empty classname allowed only if unambiguous). Every mapped ID must refer to a uniquely reported passing case in a JUnit job. A JUnit test with failure/error/skipped is not a passing case. An exit-only job never provides case coverage.
+
+Every plan has requirements, scenarios and regressions maps of IDs to job/testcase pairs (one or more per ID; all must pass). Each requirement/scenario/regression ID must be traced to an approved source in the written matrix. Empty regressions require a reason; unknown regression scope is a review blocker. Job and run IDs use ASCII letters/digits/dot/hyphen/underscore, excluding . and ... Each mandatory job has unique output. No result from a different run is reused.
+
+Metrics: metrics.json in the run directory is an object keyed by the plan's metric names. Each entry has integer numerator/denominator, and evidence (relative path to a raw tool report inside the run). The gate computes percentage and compares to the frozen plan minimum. The reviewer must verify raw reports, numerator/denominator and calculation scope. Raw metrics must come from actual executed jobs; manual claims or whole-project coverage presented as changed-code coverage are forbidden. A missing or zero denominator is BLOCKED. See examples in assets.
+
+Review: review.json must contain independent_design, independent_review, scope_complete, assertions_valid, environment_safe, applicability_valid, metrics_valid, source_approved (each true with corresponding evidence in design/review notes), blocking_defects and high_security_defects (nonnegative counts), and design_evidence/review_evidence paths. Any false/missing review check blocks strict acceptance. Confirmed defects fail. Review and metric input hashes are recorded in gate output for traceability.
+
+## Limits
+
+The script is a fail-closed evidence checker, not a trusted attestation system or security sandbox. It cannot infer missing requirements, validate the business semantics of an assertion, prove the independence of a reviewer, prove a command did not fabricate XML, inspect ignored environment/config contents, or guarantee all possible impacts. The agent/reviewer must inspect real evidence, independently check these matters, and follow project release rules. No claim of 100% software correctness.

@@ -1,0 +1,5 @@
+interface:
+  display_name: "Spec Kit Ext Test"
+  short_description: "Manual, evidence-backed specification verification"
+policy:
+  allow_implicit_invocation: false
