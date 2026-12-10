@@ -10,30 +10,85 @@ Reusable engineering skills for AI coding agents, including Git workflows, SDD, 
 | --- | --- | --- |
 | [finishing-a-development-branch](skills/finishing-a-development-branch/SKILL.md) | Verified local commit, merge and branch cleanup / 开发收尾：提交、合并、回归验证、删除临时分支 | v0.1.0 — initial, runtime validation pending |
 
-## Install in Codex / 安装
+## Supported agents / 支持的开发工具
 
-In a Codex session with the skill installer available, request:
+One standard Agent Skills directory supports Codex, Google Antigravity and Grok Build. Maintain a single SKILL.md.
+
+| Agent | Global directory / 全局安装目录 | Invocation / 调用 |
+| --- | --- | --- |
+| Codex | `~/.agents/skills/` | `$finishing-a-development-branch` |
+| Antigravity (App, IDE, CLI) | `~/.gemini/config/skills/` | `/finishing-a-development-branch` |
+| Grok Build (local Agents Window and Terminal UI) | `~/.agents/skills/` | `/finishing-a-development-branch` |
+
+Grok Build Terminal UI also reads `~/.grok/skills/`. Codex and Grok Build can share a single user-level installation. For project-only installation, Codex, Antigravity and Grok Build Agents Window read `.agents/skills/`; Grok Terminal UI also has its own `.grok/skills/` project path.
+
+Official references: [Codex](https://developers.openai.com/codex/skills), [Antigravity](https://antigravity.google/docs/skills/), [Grok Build Agents Window](https://docs.grok.com/build/agents-window/skills), [Grok Build Terminal UI](https://github.com/xai-org/grok-build/blob/main/crates/codegen/xai-grok-pager/docs/user-guide/08-skills.md).
+
+## Install / 安装
+
+### Unified installer / 统一安装（推荐）
+
+With Node.js and npm available, run in PowerShell or Bash using the community [Vercel Skills CLI](https://github.com/vercel-labs/skills):
+
+```bash
+npx skills add xxuchen/dylanc-coding-skills --skill finishing-a-development-branch -g -a codex antigravity
+```
+
+This targets Codex and Antigravity; Grok Build discovers the shared Codex directory automatically. Review installer prompts and verify both global paths above. If the installed CLI version uses different paths, use the manual method. For a standalone Grok Terminal UI installation, use `-a grok` instead of `-a codex antigravity`. Avoid duplicate copies if Grok already detects the shared skill.
+
+### Codex native installer / Codex 原生安装
 
 ```text
 $skill-installer install https://github.com/xxuchen/dylanc-coding-skills/tree/main/skills/finishing-a-development-branch
 ```
 
-Restart or refresh Codex if needed. If the upstream skill with the same name is already installed, review and remove or rename the existing installation before installing this variant; do not overwrite it blindly.
+### Manual installation / 手动安装
 
-For other Agent Skills-compatible clients, follow the client's documented installation procedure and copy the complete skill directory, including LICENSE. Windows PowerShell 7 and Bash are intended execution environments; actual compatibility depends on the agent and repository and has not yet been runtime-tested.
+Copy the entire `skills/finishing-a-development-branch/` folder, including LICENSE, into the global directory for each agent. For all three on Windows PowerShell 7, run from a directory that does not already contain the clone:
+
+```powershell
+git clone https://github.com/xxuchen/dylanc-coding-skills.git
+if ($LASTEXITCODE -ne 0) { throw 'Clone failed' }
+Set-Location dylanc-coding-skills -ErrorAction Stop
+$source = Join-Path (Get-Location).Path 'skills/finishing-a-development-branch'
+$roots = @(
+    (Join-Path $HOME '.agents/skills')
+    (Join-Path $HOME '.gemini/config/skills')
+)
+foreach ($root in $roots) {
+    $target = Join-Path $root 'finishing-a-development-branch'
+    if (Test-Path -LiteralPath $target) {
+        Write-Warning "Already exists; review before replacing: $target"
+        continue
+    }
+    New-Item -ItemType Directory -Path $root -Force -ErrorAction Stop | Out-Null
+    Copy-Item -LiteralPath $source -Destination $target -Recurse -ErrorAction Stop
+    Get-Item -LiteralPath (Join-Path $target 'SKILL.md') -ErrorAction Stop
+}
+```
+
+Review and remove, relocate or disable any upstream or older copy of the same name before installing/updating. The manual method intentionally does not overwrite existing files. Refresh or restart the agents if needed. Local installation does not automatically sync to cloud agents or remote SSH workers; install in the actual execution environment or use the host's distribution mechanism.
+
+### Verify discovery / 检查安装
+
+- Codex: use the skill selector (`$` or `/skills`, where available).
+- Antigravity: check Customizations or the slash menu.
+- Grok Build: check Customize → Skills or the slash menu; Terminal UI supports `grok inspect`.
+
+Verify the skill source path. Do not invoke the finishing workflow just to check installation: it can commit, merge and delete a branch. Test in a disposable repository first.
 
 ## Usage / 使用
 
-After feature development or bug fixing, explicitly invoke:
+After implementation or bug fixing, explicitly invoke the skill as shown above. A natural-language fallback across clients is:
 
 ```text
-$finishing-a-development-branch
+Use the finishing-a-development-branch skill to finish the current development branch.
 ```
 
-When the parent branch is not already reliably known, give it explicitly:
+If the originating branch is not reliably known, specify it explicitly:
 
 ```text
-$finishing-a-development-branch 将当前开发分支收尾，合并回 develop
+使用 finishing-a-development-branch skill 将当前开发分支收尾，合并回 develop。
 ```
 
 Optional: after creating a feature branch, record its known parent locally (replace the examples with actual branch names):
@@ -61,7 +116,7 @@ Keep the official Git extension for branch creation and optional stage commits. 
 
 ## Validation status / 验证状态
 
-Initial release: instruction-level review only. Windows/Codex execution, project-specific test commands, conflict recovery, linked worktrees and branch cleanup require sandbox or disposable-repository testing before production use. The skill guides an agent; it is not a transactional enforcement engine.
+Skill format, discovery paths and invocation conventions checked against official documentation for Codex, Antigravity and Grok Build. The unified installer command follows Vercel Skills CLI documentation. Actual installation and end-to-end execution across all three clients, shell behavior, project-specific tests, conflict recovery, linked worktrees and cleanup still require sandbox or disposable-repository testing before production use. The skill guides an agent; it is not a transactional enforcement engine.
 
 ## Attribution / 版权来源
 
