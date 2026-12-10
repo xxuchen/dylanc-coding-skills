@@ -1,11 +1,11 @@
 ---
-name: finishing-a-development-branch
+name: speckit-ext-git-finish
 description: Finish a verified development branch by reviewing and committing scoped changes, merging locally into its confirmed parent, running regression tests, and safely deleting the temporary branch. Use when the user explicitly asks to finish a feature, optimization, or bug fix, including Spec Kit work.
 ---
 
 # Finishing a Development Branch
 
-Version: 0.1.0
+Version: 0.1.1
 
 Adapted from [Superpowers](https://github.com/obra/superpowers/tree/main/skills/finishing-a-development-branch) by Jesse Vincent (MIT). Upstream SKILL.md blob: fa8aecaf8813f1b19d19996f7957d1b0121f2d9c. See LICENSE in this directory.
 
