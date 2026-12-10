@@ -1,0 +1,14 @@
+# CI validation
+
+The workflow runs on Windows/Linux with Python 3.10/3.12 for unit tests and Python 3.12 for the real runtime fixture. It exercises actual HTTP, Chromium and isolated SQLite, not mocks. Six scenarios assert PASS, UI/data defect FAIL, and missing mapping/job/independent review BLOCKED. The synthetic review values only exercise gate mechanics. No real independent coding agent is run. The fixture does not validate Spring Boot/Vue, external integrations, all coverage/security policies, client Skill discovery or automatic dependency selection.
+
+Local reproduction (from repository root):
+
+    python -m unittest discover -s skills/speckit-ext-test/tests -v
+    python -m pip install -r ci/speckit-ext-test/requirements.txt
+    python -m playwright install chromium
+    python ci/speckit-ext-test/run_fixture.py --output ci-evidence
+
+Linux may require Playwright system dependencies (install --with-deps chromium on a disposable runner). Evidence is synthetic and uploaded for 14 days in GitHub Actions. Check actual workflow status and artifacts before claiming validation. No feature acceptance hook is installed in consumer projects.
+
+Version policy: v0.2.0 remains a preview until client and real project pilots pass.

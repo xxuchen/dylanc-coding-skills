@@ -41,6 +41,10 @@ In the project, explicitly invoke:
 
 This synthetic fixture suite tests evidence checks, not actual application correctness or agent behavior. Real installation, Windows/Linux compatibility and independent agent orchestration need pilot validation. The runner is not a sandbox or trusted attestation system. See references/quality-gates.md for limits.
 
+## Cloud validation / 云端验证
+
+[GitHub Actions](https://github.com/xxuchen/dylanc-coding-skills/actions/workflows/speckit-ext-test.yml) runs Windows/Linux self-tests and real browser/API/SQLite fixtures with injected defects and missing evidence. See [CI scope and local reproduction](../../ci/speckit-ext-test/README.md). Actual run results determine validation status; independent Agent and consumer-project pilots remain separate.
+
 ## Official references
 
 [Spec Kit](https://github.com/github/spec-kit) · [Bug workflow](https://github.github.com/spec-kit/guides/bugfix.html) · [Codex Skills](https://developers.openai.com/codex/skills) · [Agent Skills](https://agentskills.io/specification) · [Playwright](https://playwright.dev/docs/intro)
