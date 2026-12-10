@@ -20,7 +20,7 @@
 
 ## 3. Freeze and execute
 
-- Use the project config generated and completed by explicit init; run doctor as preflight. Preserve existing config and approved quality thresholds. Readiness is separate from acceptance; freeze actual feature-specific test commands and evidence in the run plan. Exclude .specify/verification/runs/ from version control (local exclude or approved .gitignore entry); keep sanitized report only if requested.
+- Use the project config generated and completed by explicit init; run static doctor preflight and required live probes after approved startup. Preserve existing config and approved quality thresholds. Readiness is separate from acceptance; freeze actual feature-specific test commands and evidence in the run plan. Exclude .specify/verification/runs/ from version control (local exclude or approved .gitignore entry); keep sanitized report only if requested.
 - Create a fresh run directory, fill assets/plan.example.json as plan.json there with real source references, command argv, expected testcase keys, risks, baseline, environment, applicability and required metrics. All jobs in the plan are mandatory. JUnit report paths are relative to this run directory; configure each command to write a fresh XML there. Use explicit absolute paths or a project-relative report destination in argv. Use Python executable appropriate to the host (python/python3/py -3).
 - Run bundled script using its actual installed absolute path:
   

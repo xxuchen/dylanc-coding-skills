@@ -151,27 +151,30 @@ def inspect_config(root):
     return blockers, probes, required
 
 
-def doctor(root, selected):
+def doctor(root, selected, probe_all=False):
     blockers, probes, required = inspect_config(root)
     result = {"status": "BLOCKED", "config": CONFIG, "blockers": blockers,
               "required_probes": sorted(required), "executed_probe": None}
-    if not selected:
+    if not selected and not probe_all:
         result["blockers"].append("live probes not executed; inventory alone cannot certify readiness")
         return result
-    if selected not in required:
+    if selected and selected not in required:
         raise ValueError("probe is not in required readiness inventory")
     if blockers:
         return result
-    item = probes[selected]
-    try:
-        proc = subprocess.run(item["argv"], cwd=safe(root, item.get("cwd", ".")),
-                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                              stderr=subprocess.DEVNULL, timeout=item.get("timeout", 60),
-                              shell=False, check=False)
-        outcome = {"id": selected, "exit_code": proc.returncode,
-                   "status": "PASS" if proc.returncode == 0 else "FAIL"}
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        outcome = {"id": selected, "status": "BLOCKED", "error": type(exc).__name__}
+    if probe_all:
+        outcomes = []
+        for key in sorted(required):
+            outcome = execute_probe(root, key, probes[key])
+            outcomes.append(outcome)
+            if outcome["status"] != "PASS":
+                result["blockers"].append("required probe failed or unavailable: " + key)
+        result["executed_probes"] = outcomes
+        if not result["blockers"]:
+            result["status"] = "READY"
+            result["note"] = "Configured probes passed; actual completeness and safety require agent review."
+        return result
+    outcome = execute_probe(root, selected, probes[selected])
     result["executed_probe"] = outcome
     if outcome["status"] == "PASS":
         result["status"] = "PROBE_PASS"
@@ -181,14 +184,29 @@ def doctor(root, selected):
     return result
 
 
+def execute_probe(root, selected, item):
+    try:
+        proc = subprocess.run(item["argv"], cwd=safe(root, item.get("cwd", ".")),
+                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL, timeout=item.get("timeout", 60),
+                              shell=False, check=False)
+        outcome = {"id": selected, "exit_code": proc.returncode,
+                   "status": "PASS" if proc.returncode == 0 else "FAIL"}
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        outcome = {"id": selected, "status": "BLOCKED", "error": type(exc).__name__}
+    return outcome
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("inventory", "init", "doctor"))
     parser.add_argument("--root", default=".")
-    parser.add_argument("--probe", help="execute one explicitly reviewed required probe; doctor only")
+    probes = parser.add_mutually_exclusive_group()
+    probes.add_argument("--probe", help="execute one explicitly reviewed required probe; doctor only")
+    probes.add_argument("--probe-all", action="store_true", help="execute all required probes after reviewing each; doctor only")
     args = parser.parse_args()
-    if args.probe and args.action != "doctor":
-        parser.error("--probe requires doctor")
+    if (args.probe or args.probe_all) and args.action != "doctor":
+        parser.error("probe options require doctor")
     root = Path(args.root).resolve()
     check_root(root)
     if args.action == "inventory":
@@ -196,7 +214,7 @@ def main():
     elif args.action == "init":
         result = init(root)
     else:
-        result = doctor(root, args.probe)
+        result = doctor(root, args.probe, args.probe_all)
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return 2 if result.get("status") == "BLOCKED" else 0
 

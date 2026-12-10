@@ -4,7 +4,7 @@
 
 - init: explicit permission to prepare project test dependencies and test-only configuration within repository policy. No feature acceptance, application logic changes, global installs, elevated permissions, container pulls/starts without reviewed isolation, production connection or external real effects. Follow host approval requirements.
 - doctor: read-only project diagnostics, no package install, configuration edits, background service startup or data writes. READY is readiness only. Actual test results still require the verification runner.
-- feature acceptance: requires a fresh successful applicable readiness check; if missing tooling or unsafe environment, BLOCKED and recommend init. Do not use READY as acceptance evidence.
+- feature acceptance: requires static preflight before startup and fresh applicable runtime probes after safe service startup; if missing tooling or unsafe environment, BLOCKED and recommend init. Do not use READY as acceptance evidence.
 
 ## Init workflow
 
@@ -35,8 +35,9 @@
 
        python <skill>/scripts/setup.py doctor --root .
        python <skill>/scripts/setup.py doctor --root . --probe <id>
+       python <skill>/scripts/setup.py doctor --root . --probe-all
 
-   Each --probe invocation runs exactly one reviewed command; run every required probe separately. The default doctor only checks structure and lists pending probes. It deliberately returns BLOCKED if executable readiness is unproven. Combine actual outcomes in the current agent session: READY only if inventory, approval, config, all required probes and applicable real smoke checks pass. Otherwise BLOCKED with specific reasons. No persistent readiness certification or reuse of stale success.
+   Each --probe invocation runs exactly one reviewed command. After explicitly reviewing every required probe, use --probe-all for one-shot execution and aggregate READY/BLOCKED; alternatively run every required probe separately. The default doctor only checks structure and lists pending probes. It deliberately returns BLOCKED if executable readiness is unproven. Combine actual outcomes in the current agent session: READY only if inventory, approval, config, all required probes and applicable real smoke checks pass. Otherwise BLOCKED with specific reasons. No persistent readiness certification or reuse of stale success.
 9. Report stack/modules, reused/installed/missing components and versions, config path, actual smoke outcomes, remaining blockers, changed files, and next command. A clean init is not proof of feature correctness.
 
 ## Config readiness example (illustrative, not runnable)
@@ -54,7 +55,7 @@
 }
 ```
 
-Do not copy placeholder argv into execution. Every probe is declared, individually reviewed, and run with shell=False. For Windows wrappers use the correct executable or explicitly reviewed trusted shell wrapper. The script cannot prove a command is read-only, validate package compatibility semantics, inspect secrets in ignored files, or enforce network isolation; the agent must verify before invoking. Probe output is discarded to avoid leaking secrets; use separately sanitized native evidence where needed. No stored results are treated as current readiness. No automatic service management or universal dependency installer is provided.
+Do not copy placeholder argv into execution. Every probe is declared, individually reviewed, and run with shell=False. Never run --probe-all before reviewing every command. For Windows wrappers use the correct executable or explicitly reviewed trusted shell wrapper. The script cannot prove a command is read-only, validate package compatibility semantics, inspect secrets in ignored files, or enforce network isolation; the agent must verify before invoking. Probe output is discarded to avoid leaking secrets; use separately sanitized native evidence where needed. No stored results are treated as current readiness. No automatic service management or universal dependency installer is provided.
 
 ## Diagnostic output
 

@@ -26,7 +26,7 @@ In the project, explicitly invoke:
     $speckit-ext-test doctor
     $speckit-ext-test 订单导出功能
 
-`init` inventories manifests, reuses installed tools, adds only required compatible test dependencies with the native project package manager, configures isolated test services and performs safe smoke checks. `doctor` is read-only and reports READY/BLOCKED with actionable missing components. It never installs dependencies. Acceptance never silently installs tools. See [setup workflow](references/setup.md) for supported stacks, safety, migration and diagnostic commands.
+`init` inventories manifests, reuses installed tools, adds only required compatible test dependencies with the native project package manager, configures isolated test services and performs safe smoke checks. `doctor` is read-only and reports READY/BLOCKED with actionable missing components. It never installs dependencies. It may run reviewed read-only live probes against already running services; acceptance starts approved services before live readiness checks. Acceptance never silently installs tools. See [setup workflow](references/setup.md) for supported stacks, safety, migration and diagnostic commands.
 
 ## Prerequisites and artifacts
 

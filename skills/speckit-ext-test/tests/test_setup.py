@@ -81,6 +81,18 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertEqual(json.loads(p.stdout)["status"], "PROBE_PASS")
 
+    def test_all_probes_ready(self):
+        self.reviewed()
+        p = self.call("doctor", "--probe-all")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(json.loads(p.stdout)["status"], "READY")
+
+    def test_all_probes_blocked_on_failure(self):
+        self.reviewed("raise SystemExit(1)")
+        p = self.call("doctor", "--probe-all")
+        self.assertEqual(p.returncode, 2)
+        self.assertEqual(json.loads(p.stdout)["status"], "BLOCKED")
+
     def test_failed_probe(self):
         self.reviewed("raise SystemExit(1)")
         self.assertEqual(self.call("doctor", "--probe", "unit").returncode, 2)
