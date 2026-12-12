@@ -183,3 +183,5 @@
 - 最终验收通过：0 / 170（未进行全部真实客户端、真实系统及交付物端到端验收）
 
 历史 CI：首次运行 49006353859 的 Linux/Python 3.10 和 3.12 各 8 个单元测试通过；Windows 两组因测试临时目录短路径未规范化而失败，已修正测试路径，重新验证以最新 Actions 为准。新增 Chromium、资产变更、压缩包测试及导入/标注能力以实际执行记录为准。
+
+第二轮 CI：Actions [49006546255](https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49006546255)，提交 `8911cca2d494afd9a168b8a6809cc1c1b7d91533`，6 个跨平台 Python helper 测试任务及 Linux/Windows 真实 Chromium fixture 测试任务均成功（8/8）。此证据仅适用于该提交，之后新增的资产哈希、打包、导入和标注等变更仍需最新提交的 CI 及相应专项验证。真实业务项目和三个 Agent 客户端尚未完成验收。
