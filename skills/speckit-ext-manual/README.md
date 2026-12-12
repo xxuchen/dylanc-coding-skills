@@ -39,3 +39,10 @@ python <installed-skill>/scripts/capture.py --plan <reviewed-walkthrough.json>
 The helper captures real screenshots under .specify/manual/runs/<run-id> and records actual step results. It does not start the app, provision data, clean up business records, or certify screenshot privacy. Review the output visually and copy only sanitized screenshots to assets. Existing project Playwright may be used instead. Secrets belong in environment variables, not JSON. For dev targets other than loopback, mark the actual remote development endpoint reviewed; no separate test environment is required.
 
 For evidence: run manual.py snapshot, hash the real runtime artifacts, record per-chapter evidence in .specify/manual/evidence/<id>.json. The helper checks metadata, hashes and snapshot but cannot prove semantic accuracy or independent review; the Agent must audit the artifacts before marking them PASS.
+
+## Import, annotation and delivery archive
+
+- Import preparation: python <installed-skill>/scripts/import_manual.py --source <existing-document>. Supported sources: Markdown, DOCX/HTML via Pandoc, PDF text via pdftotext. Review draft and original under .specify/manual/imports; PDF layout and image fidelity remain manual.
+- Screenshot annotation: install Pillow if needed, run python <installed-skill>/scripts/annotate.py --source <reviewed.png> --target <new.png> --marks <rectangles.json>. Marks are x,y,width,height; original is preserved. Review annotated result visually.
+- Export ZIP: add --package to manual.py export. Exported files remain pending render review. Evidence JSON must bind all referenced asset hashes; changed screenshots invalidate the gate.
+- Do not commit .specify/manual/evidence, runs, imports, temporary plans or generated dist unless explicitly reviewed and intended for distribution. Keep credentials in environment variables.
