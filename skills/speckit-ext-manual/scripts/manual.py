@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import zipfile
+from urllib.parse import unquote
 from datetime import datetime, timezone
 
 ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,79}$")
@@ -119,6 +120,119 @@ def inventory(cfg):
     if "pdf" in formats and not engine:
         result["pdf_engine"] = {"required": True, "status": "MISSING", "version": None}
     return result
+
+# ATX headings outside fenced code; stable explicit anchors avoid collisions
+# between identically named sections in different chapters.
+HEADING = re.compile(r"^(#{1,6})[ \t]+(.+?)\s*$")
+FENCE = re.compile(r"^\s{0,3}(\x60{3,}|~{3,})")
+EXPLICIT = re.compile(r"\s+\{#([A-Za-z][A-Za-z0-9_-]*)\}$")
+MD_LINK = re.compile(r"(!?\[[^\]\n]*\]\()([^) \t\n]+)([^)\n]*\))")
+
+def heading_rows(content):
+    fence = None
+    used = set()
+    for index, line in enumerate(content.splitlines()):
+        match = FENCE.match(line)
+        if match:
+            marker = match.group(1)
+            if fence is None:
+                fence = marker
+            elif marker[0] == fence[0] and len(marker) >= len(fence):
+                fence = None
+            continue
+        if fence:
+            continue
+        match = HEADING.match(line)
+        if not match:
+            continue
+        level, title = len(match.group(1)), match.group(2)
+        explicit = EXPLICIT.search(title)
+        if explicit:
+            title = title[:explicit.start()]
+            key = explicit.group(1)
+            if key in used:
+                raise ValueError("duplicate explicit heading anchor")
+        else:
+            key = re.sub(r"[^\w\- ]", "", title.lower(), flags=re.UNICODE).replace(" ", "-")
+            key = key.strip("-_") or "section"
+            base, n = key, 1
+            while key in used:
+                key = base + "-" + str(n)
+                n += 1
+        used.add(key)
+        yield index, level, title, key
+
+def combined_source(selected, sources, markdown_anchors=True):
+    """Build one ordered, numbered manual with chapter-scoped links."""
+    anchors = {}
+    all_rows = {}
+    for ident, content in sources.items():
+        rows = list(heading_rows(content))
+        if not rows or rows[0][1] != 1:
+            raise ValueError("missing chapter heading: " + ident)
+        all_rows[ident] = rows
+        anchors[ident] = {key: "chapter-" + ident + "-h" + str(i)
+                          for i, (_, _, _, key) in enumerate(rows, 1)}
+    toc, chunks = [], []
+    for number, (ident, entry) in enumerate(selected.items(), 1):
+        content = sources[ident]
+        rows = {i: (level, title, key) for i, level, title, key in all_rows[ident]}
+        toc.append(str(number) + ". [" + entry["title"].replace("[", "").replace("]", "") +
+                   "](#chapter-" + ident + ")")
+        lines = []
+        fence = None
+        for i, line in enumerate(content.splitlines()):
+            match = FENCE.match(line)
+            if match:
+                marker = match.group(1)
+                if fence is None:
+                    fence = marker
+                elif marker[0] == fence[0] and len(marker) >= len(fence):
+                    fence = None
+                lines.append(line)
+                continue
+            if fence:
+                lines.append(line)
+                continue
+            if i in rows:
+                level, title, key = rows[i]
+                anchor = anchors[ident][key]
+                first = i == all_rows[ident][0][0]
+                if first:
+                    anchor = "chapter-" + ident
+                    anchors[ident][key] = anchor
+                # Markdown needs explicit HTML anchors; Pandoc uses heading attributes.
+                if markdown_anchors:
+                    lines.append('<a id="' + anchor + '"></a>')
+                    lines.append("#" * level + " " + (str(number) + ". " if first else "") + title)
+                else:
+                    lines.append("#" * level + " " + title + " {#" + anchor + "}")
+                continue
+            def rewrite(m):
+                target = m.group(2)
+                if target.startswith("#"):
+                    chapter, fragment = ident, target[1:]
+                elif target.startswith("chapters/"):
+                    path, _, fragment = target.partition("#")
+                    chapter = Path(path).stem
+                else:
+                    return m.group(0)
+                if chapter not in anchors:
+                    raise ValueError("cross-chapter reference outside selection")
+                anchor = "chapter-" + chapter
+                if fragment:
+                    fragment = unquote(fragment)
+                    first_key = all_rows[chapter][0][3]
+                    if fragment == first_key:
+                        anchor = "chapter-" + chapter
+                    elif fragment in anchors[chapter]:
+                        anchor = anchors[chapter][fragment]
+                    else:
+                        raise ValueError("unknown chapter anchor: " + chapter)
+                return m.group(1) + "#" + anchor + m.group(3)
+            lines.append(MD_LINK.sub(rewrite, line))
+        chunks.append("\n".join(lines))
+    return ("## 目录 / Contents\n\n" + "\n".join(toc) + "\n\n" if markdown_anchors else "") + "\n\n".join(chunks) + "\n"
 
 class Manual:
     def __init__(self, project):
@@ -311,7 +425,14 @@ class Manual:
             if re.search(r'!\[[^\]]*\]\((?:https?://|//)', content, re.I):
                 issues.append({'id': ident, 'issue': 'remote images must be imported and reviewed locally'})
             for target in LINK.findall(content):
-                if target.startswith("#") or target.startswith(("https://", "http://", "mailto:")):
+                if target.startswith("#"):
+                    try:
+                        if unquote(target[1:]) not in {h[3] for h in heading_rows(content)}:
+                            raise ValueError("unknown local anchor")
+                    except ValueError:
+                        issues.append({"id": ident, "issue": "missing or invalid local anchor"})
+                    continue
+                if target.startswith(("https://", "http://", "mailto:")):
                     continue
                 # Source uses root-relative asset references, not arbitrary filesystem paths.
                 raw = target.split("#", 1)[0]
@@ -324,6 +445,9 @@ class Manual:
                     elif raw.startswith("chapters/"):
                         if asset.stem not in selected:
                             raise ValueError("cross-chapter reference outside selection")
+                        if "#" in target and unquote(target.split("#", 1)[1]) not in {
+                                h[3] for h in heading_rows(asset.read_text(encoding="utf-8"))}:
+                            raise ValueError("unknown cross-chapter anchor")
                     else:
                         raise ValueError("only assets/ and chapters/ links allowed")
                 except ValueError:
@@ -471,12 +595,8 @@ class Manual:
             chunks = []
             for ident, entry in selected.items():
                 text = safe(self.root, entry["source"]).read_text(encoding="utf-8")
-                # Do not leave links to absent source files in the combined output.
-                for target in LINK.findall(text):
-                    if target.startswith("chapters/"):
-                        raise ValueError("combined export requires resolving chapter links to anchors")
-                chunks.append(text)
-            combined = "\n\n".join(chunks) + "\n"
+                chunks.append((ident, text))
+            combined = combined_source(selected, dict(chunks))
             md = stage / "manual.md"
             atomic(md, combined.encode("utf-8"))
             for name in assets:
@@ -485,7 +605,10 @@ class Manual:
                 shutil.copyfile(safe(self.root, name), target)
             if fmt != "md":
                 out = stage / ("manual." + fmt)
-                args = ["pandoc", str(md), "--from=markdown-raw_html", "--standalone", "--toc", "--number-sections", "--resource-path=" + str(stage), "-o", str(out)]
+                # Use explicit Pandoc heading attributes for converted formats.
+                pandoc_input = stage / ".conversion.md"
+                atomic(pandoc_input, combined_source(selected, dict(chunks), False).encode("utf-8"))
+                args = ["pandoc", str(pandoc_input), "--from=markdown-raw_html", "--standalone", "--toc", "--number-sections", "--resource-path=" + str(stage), "-o", str(out)]
                 if fmt == "html":
                     args.append("--embed-resources")
                 if fmt == "docx" and self.cfg.get("reference_doc"):
@@ -496,6 +619,7 @@ class Manual:
                         raise ValueError("unsupported PDF engine")
                     args.extend(["--pdf-engine", engine])
                 subprocess.run(args, cwd=stage, check=True)
+                pandoc_input.unlink()
                 if not out.is_file() or out.stat().st_size == 0:
                     raise ValueError("empty conversion output")
             archive = None
