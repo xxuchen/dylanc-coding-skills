@@ -50,6 +50,15 @@ def check_root(root):
         raise ValueError("--root must be Git project root")
 
 
+def tool_catalog():
+    """Catalog entries with discovery hints only; no installation claim."""
+    catalog = read(SKILL / "assets/tool-catalog.json")
+    for item in catalog:
+        item["path_hits"] = {cmd: bool(shutil.which(cmd)) for cmd in item["path_commands"]}
+        item["installation_status"] = "UNKNOWN"
+    return catalog
+
+
 def inventory(root):
     raw = git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
     modules, locks = [], []
@@ -85,6 +94,7 @@ def inventory(root):
     return {"python_version": sys.version.split()[0], "manifests": modules,
             "lockfiles_and_wrappers": locks,
             "path_tools": {tool: bool(shutil.which(tool)) for tool in TOOLS},
+            "tool_catalog": tool_catalog(),
             "note": "Presence only; versions, installed dependencies, applicability and safety require review."}
 
 

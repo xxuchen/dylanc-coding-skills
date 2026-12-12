@@ -1,0 +1,347 @@
+[
+  {
+    "id": "git",
+    "name": "Git",
+    "stack": "base",
+    "requirement": "Always required",
+    "path_commands": [
+      "git"
+    ]
+  },
+  {
+    "id": "python",
+    "name": "Python 3.10+",
+    "stack": "base",
+    "requirement": "Always required",
+    "path_commands": [
+      "python",
+      "python3",
+      "py"
+    ]
+  },
+  {
+    "id": "java",
+    "name": "JDK",
+    "stack": "jvm",
+    "requirement": "Required for Java/JVM projects",
+    "path_commands": [
+      "java",
+      "javac"
+    ]
+  },
+  {
+    "id": "maven",
+    "name": "Maven / Maven Wrapper",
+    "stack": "java-maven",
+    "requirement": "Required if Maven is the selected build system",
+    "path_commands": [
+      "mvn"
+    ]
+  },
+  {
+    "id": "gradle",
+    "name": "Gradle / Gradle Wrapper",
+    "stack": "jvm-gradle",
+    "requirement": "Required if Gradle is the selected build system",
+    "path_commands": [
+      "gradle"
+    ]
+  },
+  {
+    "id": "junit",
+    "name": "JUnit",
+    "stack": "jvm",
+    "requirement": "Unit test framework candidate; equivalent allowed",
+    "path_commands": []
+  },
+  {
+    "id": "spring-test",
+    "name": "Spring Boot Test",
+    "stack": "jvm",
+    "requirement": "Integration test candidate for Spring Boot; equivalent allowed",
+    "path_commands": []
+  },
+  {
+    "id": "jacoco",
+    "name": "JaCoCo",
+    "stack": "jvm",
+    "requirement": "Coverage candidate when coverage gates apply",
+    "path_commands": []
+  },
+  {
+    "id": "pit",
+    "name": "PIT",
+    "stack": "jvm",
+    "requirement": "Mutation candidate when core mutation gate applies",
+    "path_commands": []
+  },
+  {
+    "id": "archunit",
+    "name": "ArchUnit",
+    "stack": "jvm",
+    "requirement": "Architecture checks where applicable",
+    "path_commands": []
+  },
+  {
+    "id": "rest-assured",
+    "name": "REST Assured",
+    "stack": "jvm",
+    "requirement": "API test candidate; equivalent allowed",
+    "path_commands": []
+  },
+  {
+    "id": "jdbc",
+    "name": "JDBC / SQL client",
+    "stack": "jvm",
+    "requirement": "DB verification candidate when DB applies",
+    "path_commands": []
+  },
+  {
+    "id": "node",
+    "name": "Node.js",
+    "stack": "node",
+    "requirement": "Required for Node-based tooling",
+    "path_commands": [
+      "node"
+    ]
+  },
+  {
+    "id": "npm",
+    "name": "npm",
+    "stack": "node",
+    "requirement": "Selected package manager or alternative",
+    "path_commands": [
+      "npm"
+    ]
+  },
+  {
+    "id": "pnpm",
+    "name": "pnpm",
+    "stack": "node",
+    "requirement": "Selected package manager or alternative",
+    "path_commands": [
+      "pnpm"
+    ]
+  },
+  {
+    "id": "yarn",
+    "name": "Yarn",
+    "stack": "node",
+    "requirement": "Selected package manager or alternative",
+    "path_commands": [
+      "yarn"
+    ]
+  },
+  {
+    "id": "bun",
+    "name": "Bun",
+    "stack": "node",
+    "requirement": "Selected package manager or alternative",
+    "path_commands": [
+      "bun"
+    ]
+  },
+  {
+    "id": "jest",
+    "name": "Jest",
+    "stack": "node",
+    "requirement": "Unit test candidate; equivalent allowed",
+    "path_commands": []
+  },
+  {
+    "id": "vitest",
+    "name": "Vitest",
+    "stack": "node",
+    "requirement": "Unit test candidate; equivalent allowed",
+    "path_commands": []
+  },
+  {
+    "id": "node-test",
+    "name": "node:test",
+    "stack": "node",
+    "requirement": "Unit test candidate; equivalent allowed",
+    "path_commands": []
+  },
+  {
+    "id": "node-coverage",
+    "name": "JS/TS coverage provider",
+    "stack": "node",
+    "requirement": "Coverage candidate when gates apply",
+    "path_commands": []
+  },
+  {
+    "id": "stryker",
+    "name": "Stryker",
+    "stack": "node",
+    "requirement": "Mutation candidate when gate applies",
+    "path_commands": []
+  },
+  {
+    "id": "unittest",
+    "name": "unittest",
+    "stack": "python",
+    "requirement": "Unit test candidate; equivalent allowed",
+    "path_commands": []
+  },
+  {
+    "id": "pytest",
+    "name": "pytest",
+    "stack": "python",
+    "requirement": "Unit/integration test candidate; equivalent allowed",
+    "path_commands": []
+  },
+  {
+    "id": "python-coverage",
+    "name": "coverage / pytest-cov",
+    "stack": "python",
+    "requirement": "Coverage candidate when gates apply",
+    "path_commands": []
+  },
+  {
+    "id": "dotnet",
+    "name": ".NET SDK",
+    "stack": "dotnet",
+    "requirement": "Required for .NET projects",
+    "path_commands": [
+      "dotnet"
+    ]
+  },
+  {
+    "id": "xunit",
+    "name": "xUnit",
+    "stack": "dotnet",
+    "requirement": "Test candidate; equivalent allowed",
+    "path_commands": []
+  },
+  {
+    "id": "nunit",
+    "name": "NUnit",
+    "stack": "dotnet",
+    "requirement": "Test candidate; equivalent allowed",
+    "path_commands": []
+  },
+  {
+    "id": "mstest",
+    "name": "MSTest",
+    "stack": "dotnet",
+    "requirement": "Test candidate; equivalent allowed",
+    "path_commands": []
+  },
+  {
+    "id": "dotnet-test-sdk",
+    "name": "Microsoft.NET.Test.Sdk",
+    "stack": "dotnet",
+    "requirement": "Test runner candidate",
+    "path_commands": []
+  },
+  {
+    "id": "dotnet-coverage",
+    "name": ".NET coverage provider",
+    "stack": "dotnet",
+    "requirement": "Coverage candidate when gates apply",
+    "path_commands": []
+  },
+  {
+    "id": "stryker-dotnet",
+    "name": "Stryker.NET",
+    "stack": "dotnet",
+    "requirement": "Mutation candidate when gate applies",
+    "path_commands": []
+  },
+  {
+    "id": "go",
+    "name": "Go SDK / go test",
+    "stack": "go",
+    "requirement": "Required for Go projects",
+    "path_commands": [
+      "go"
+    ]
+  },
+  {
+    "id": "go-http",
+    "name": "httptest",
+    "stack": "go",
+    "requirement": "API test candidate",
+    "path_commands": []
+  },
+  {
+    "id": "go-coverage",
+    "name": "Go coverage tools",
+    "stack": "go",
+    "requirement": "Coverage candidate when gates apply",
+    "path_commands": []
+  },
+  {
+    "id": "playwright",
+    "name": "Playwright",
+    "stack": "cross",
+    "requirement": "Real browser/API candidate; required capability for applicable Web UI, equivalent allowed",
+    "path_commands": []
+  },
+  {
+    "id": "chromium",
+    "name": "Chromium / compatible browser",
+    "stack": "cross",
+    "requirement": "Required runtime for selected browser tool",
+    "path_commands": [
+      "chromium",
+      "chromium-browser",
+      "chrome",
+      "google-chrome",
+      "msedge"
+    ]
+  },
+  {
+    "id": "api",
+    "name": "HTTP/API test client",
+    "stack": "cross",
+    "requirement": "Required capability for applicable APIs; native client or equivalent",
+    "path_commands": []
+  },
+  {
+    "id": "db",
+    "name": "DB driver / SQL client",
+    "stack": "cross",
+    "requirement": "Required capability for applicable DB checks; project-native or equivalent",
+    "path_commands": []
+  },
+  {
+    "id": "docker",
+    "name": "Docker / Testcontainers",
+    "stack": "cross",
+    "requirement": "Optional isolation candidate, required only when selected",
+    "path_commands": [
+      "docker"
+    ]
+  },
+  {
+    "id": "k6",
+    "name": "k6",
+    "stack": "cross",
+    "requirement": "Performance candidate when required; alternative to JMeter or equivalent",
+    "path_commands": [
+      "k6"
+    ]
+  },
+  {
+    "id": "jmeter",
+    "name": "JMeter",
+    "stack": "cross",
+    "requirement": "Performance candidate when required; alternative to k6 or equivalent",
+    "path_commands": [
+      "jmeter"
+    ]
+  },
+  {
+    "id": "zap",
+    "name": "OWASP ZAP",
+    "stack": "cross",
+    "requirement": "Security test candidate when required; equivalent allowed",
+    "path_commands": [
+      "zap",
+      "zap-cli",
+      "zap.sh",
+      "zap.bat"
+    ]
+  }
+]

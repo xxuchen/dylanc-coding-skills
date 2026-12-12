@@ -2,7 +2,7 @@
 
 Spec-driven automated acceptance / 规格驱动自动化验收
 
-Version 0.2.0 — project initialization and readiness diagnostics; real client/project validation pending.
+Version 0.2.1 — tool-first initialization and readiness reporting; real client/project validation pending.
 
 ## Install and invoke
 
@@ -27,6 +27,8 @@ In the project, explicitly invoke:
     $speckit-ext-test 订单导出功能
 
 `init` inventories manifests, reuses installed tools, adds only required compatible test dependencies with the native project package manager, configures isolated test services and performs safe smoke checks. `doctor` is read-only and reports READY/BLOCKED with actionable missing components. It never installs dependencies. It may run reviewed read-only live probes against already running services; acceptance starts approved services before live readiness checks. Acceptance never silently installs tools. See [setup workflow](references/setup.md) for supported stacks, safety, migration and diagnostic commands.
+
+Both init and doctor report the complete tool checklist first (requirement level, actual installation status, version/evidence, and action), then project status. Init publishes a preliminary checklist before changing dependencies or configuration, and refreshes it in the final response. See [reporting contract](references/tool-report.md) and [tool catalog](assets/tool-catalog.json). Local tool readiness is separate from real application readiness.
 
 ## Prerequisites and artifacts
 

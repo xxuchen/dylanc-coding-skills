@@ -5,7 +5,7 @@ description: Explicitly invoked project test initialization (init), readiness di
 
 # Spec-driven verification
 
-Version: 0.2.0
+Version: 0.2.1
 
 Run only on an explicit request to use speckit-ext-test. Otherwise stop without executing tests or installing tools. This is a standalone Agent Skill, with no Spec Kit hooks or changes to official commands.
 
@@ -13,10 +13,14 @@ Run only on an explicit request to use speckit-ext-test. Otherwise stop without 
 
 Match the entire trimmed argument, case-insensitive, for reserved modes:
 
-- `init`: read [setup](references/setup.md), inventory the project, initialize or incrementally complete test tools and configuration, run safe smoke checks, report remaining blockers. Never proceed to feature acceptance automatically.
+- `init`: read [setup](references/setup.md), inventory the project and publish the tool checklist before any installation or service startup, initialize or incrementally complete test tools and configuration, run safe smoke checks, and report tools first, project status second. Never proceed to feature acceptance automatically.
 - `doctor`: read [setup](references/setup.md), perform read-only discovery and compatibility checks. Probe only reviewed, safe test commands; no install, config edits, automatic server startup, or business writes. Report READY / BLOCKED, never acceptance PASS.
 - Any other nonempty argument: execute feature/bug/module/full verification below. Reuse configured components and run static doctor preflight, then applicable live probes after safe service startup; no implicit installation. If required capabilities are missing, report BLOCKED and suggest explicit init. An exact feature name `init` or `doctor` can be passed as `spec=init` or `spec=doctor`.
 - No argument: show usage only. No hooks or automatic invocation.
+
+## Tool-first reporting (mandatory for init and doctor)
+
+Read [tool checklist](references/tool-report.md) before performing init or doctor. First emit the complete applicable tool checklist to the user, with the Skill's requirements, requirement level, actual installation status, version/evidence, and missing/unknown items; do this immediately after read-only discovery and before dependency changes, config writes, service startup or smoke tests. Do not wait for the full initialization to finish. Use the same checklist as the first section of the final response, refreshing each status and recording newly installed tools. Show all catalog candidates for the detected stack and cross-cutting tools, including optional and unselected alternatives, plus project-specific tools. Never omit missing tools because a project/environment is blocked. Do not equate PATH presence, a manifest declaration, a successful mock test or a browser launch with verified installation/real application readiness. Report project and integration status separately; the overall initialization is BLOCKED if mandatory isolation or runtime checks are incomplete, even if all local tools are ready. If discovery is blocked, show the catalog with honest UNKNOWN statuses and explain the blocker after it. Keep output concise, in the user's language, with a table first. This reporting requirement does not change installation permissions or acceptance gates.
 
 ## Inputs and output
 

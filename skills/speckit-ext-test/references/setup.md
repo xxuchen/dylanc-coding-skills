@@ -1,4 +1,4 @@
-# Initialization and diagnostics (v0.2.0)
+# Initialization and diagnostics (v0.2.1)
 
 ## User modes
 
@@ -8,9 +8,14 @@
 
 ## Init workflow
 
+Read [tool-first reporting contract](tool-report.md) and the bundled tool catalog before starting. First perform read-only discovery and dependency inspection, publish the tool checklist to the user, then continue initialization. The final response must begin with the refreshed checklist even when blocked.
+
 1. Read repository instructions, Spec Kit layout, Git status, project manifests, lockfiles, runtime versions, build wrappers, workspace/monorepo layout, existing CI and test commands. Resolve actual module boundaries and package manager. Run the bundled inventory; it never loads project code.
 
        python <skill>/scripts/setup.py inventory --root .
+
+   Inspect the full tool catalog in the inventory output (or the bundled JSON directly if inventory cannot run). Classify each candidate for the current project, inspect installed/resolved dependencies and actual executable versions without installing anything, and send the initial tool table now. Only after this user-visible table may you run:
+
        python <skill>/scripts/setup.py init --root .
 
    The init script creates a draft config only if absent. Existing files remain untouched. If Python or Git is missing, stop and give installation guidance; use trusted local executables. The agent, not the script, performs dependency resolution and installation.
@@ -38,7 +43,7 @@
        python <skill>/scripts/setup.py doctor --root . --probe-all
 
    Each --probe invocation runs exactly one reviewed command. After explicitly reviewing every required probe, use --probe-all for one-shot execution and aggregate READY/BLOCKED; alternatively run every required probe separately. The default doctor only checks structure and lists pending probes. It deliberately returns BLOCKED if executable readiness is unproven. Combine actual outcomes in the current agent session: READY only if inventory, approval, config, all required probes and applicable real smoke checks pass. Otherwise BLOCKED with specific reasons. No persistent readiness certification or reuse of stale success.
-9. Report stack/modules, reused/installed/missing components and versions, config path, actual smoke outcomes, remaining blockers, changed files, and next command. A clean init is not proof of feature correctness.
+9. Report the refreshed tool checklist first, followed by project status, isolation/runtime smoke outcomes, changed files and blockers/next actions. Distinguish tool readiness, project readiness and feature acceptance. A clean init is not proof of feature correctness.
 
 ## Config readiness example (illustrative, not runnable)
 
@@ -59,4 +64,4 @@ Do not copy placeholder argv into execution. Every probe is declared, individual
 
 ## Diagnostic output
 
-List READY/BLOCKED per capability, actual probe exit codes and missing checks, and overall READY/BLOCKED. Do not claim READY from inventory alone. If doctor cannot safely execute the required runtime check, report BLOCKED even if components appear installed. Use existing project policies when stricter.
+Start with the same complete tool checklist as init. Then list READY/BLOCKED per capability, actual probe exit codes and missing checks, and overall READY/BLOCKED. Do not claim READY from inventory alone. If doctor cannot safely execute the required runtime check, report BLOCKED even if components appear installed. Use existing project policies when stricter.

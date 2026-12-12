@@ -51,6 +51,18 @@ class SetupTests(unittest.TestCase):
         self.assertIn("pnpm-lock.yaml", data["lockfiles_and_wrappers"])
         self.assertFalse(self.config.exists())
 
+    def test_inventory_catalog_includes_missing_and_optional_tools(self):
+        p = self.call("inventory")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        items = json.loads(p.stdout)["tool_catalog"]
+        catalog = {item["id"]: item for item in items}
+        self.assertEqual(len(catalog), len(items))
+        self.assertTrue({"git", "python", "junit", "jacoco", "pit", "playwright",
+                         "chromium", "k6", "jmeter", "zap"}.issubset(catalog))
+        self.assertTrue(all(item["installation_status"] == "UNKNOWN" for item in items))
+        self.assertTrue(all("requirement" in item and "path_hits" in item for item in items))
+        self.assertFalse(self.config.exists())
+
     def test_init_is_idempotent(self):
         data = self.init()
         self.assertEqual(data["version"], 2)
