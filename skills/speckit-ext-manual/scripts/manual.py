@@ -585,6 +585,25 @@ class Manual:
         finally:
             lock.unlink(missing_ok=True)
 
+    def revisions(self, selected):
+        """Customer-facing revision list; exclude internal reasons and commit identifiers."""
+        rows = ["## 版本信息 / Version information", "",
+                "| 功能 / Feature | 版本 / Version | 发布版本 / Release |",
+                "|---|---|---|"]
+        def cell(value):
+            return str(value).replace("|", "/").replace("\n", " ").replace("\r", " ")
+        for ident, entry in selected.items():
+            rows.append("| " + " | ".join(cell(entry[k]) for k in ("title", "version", "release")) + " |")
+        history = [h for h in self.registry()["history"] if h.get("id") in selected]
+        if history:
+            rows += ["", "## 修订记录 / Revision history", "",
+                     "| 日期 / Date | 功能 / Feature | 类型 / Change |",
+                     "|---|---|---|"]
+            for record in history:
+                rows.append("| " + " | ".join(cell(v) for v in (
+                    record["at"][:10], selected[record["id"]]["title"], record["action"])) + " |")
+        return "\n".join(rows) + "\n\n"
+
     def report(self, selected):
         """Persist an internal check report; never equate hash checks with semantic PASS."""
         result, _ = self.verify(selected)
@@ -620,7 +639,7 @@ class Manual:
         result, assets = self.verify(selected)
         if result["status"] != "EVIDENCE_PRESENT":
             return result
-        if fmt not in ("md", "html", "docx", "pdf"):
+        if fmt not in ("md", "html", "docx", "pdf", "site"):
             raise ValueError("unsupported format")
         if fmt != "md" and not shutil.which("pandoc"):
             raise ValueError("Pandoc missing")
@@ -634,7 +653,7 @@ class Manual:
             for ident, entry in selected.items():
                 text = safe(self.root, entry["source"]).read_text(encoding="utf-8")
                 chunks.append((ident, text))
-            combined = combined_source(selected, dict(chunks))
+            combined = self.revisions(selected) + combined_source(selected, dict(chunks))
             md = stage / "manual.md"
             atomic(md, combined.encode("utf-8"))
             for name in assets:
@@ -642,12 +661,12 @@ class Manual:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(safe(self.root, name), target)
             if fmt != "md":
-                out = stage / ("manual." + fmt)
+                out = stage / ("index.html" if fmt == "site" else "manual." + fmt)
                 # Use explicit Pandoc heading attributes for converted formats.
                 pandoc_input = stage / ".conversion.md"
-                atomic(pandoc_input, combined_source(selected, dict(chunks), False).encode("utf-8"))
+                atomic(pandoc_input, (self.revisions(selected) + combined_source(selected, dict(chunks), False)).encode("utf-8"))
                 args = ["pandoc", str(pandoc_input), "--from=markdown-raw_html", "--standalone", "--toc", "--number-sections", "--resource-path=" + str(stage), "-o", str(out)]
-                if fmt == "html":
+                if fmt in ("html", "site"):
                     args.append("--embed-resources")
                 if fmt == "docx" and self.cfg.get("reference_doc"):
                     args.extend(["--reference-doc", str(safe(self.project, self.cfg["reference_doc"]))])
@@ -689,7 +708,7 @@ def main(argv=None):
         c.add_argument("--role")
         c.add_argument("--lang")
         if cmd == "export":
-            c.add_argument("--format", action="append", choices=["md", "html", "docx", "pdf"])
+            c.add_argument("--format", action="append", choices=["md", "html", "docx", "pdf", "site"])
             c.add_argument("--package", action="store_true")
     a = parser.parse_args(argv)
     try:
@@ -719,7 +738,7 @@ def main(argv=None):
                 result = m.report(selected)
             else:
                 formats = a.format or m.cfg["formats"]
-                if not isinstance(formats, list) or not formats or any(f not in ("md", "html", "docx", "pdf") for f in formats):
+                if not isinstance(formats, list) or not formats or any(f not in ("md", "html", "docx", "pdf", "site") for f in formats):
                     raise ValueError("invalid configured formats")
                 outputs = [m.export(selected, f, a.package) for f in dict.fromkeys(formats)]
                 result = outputs[0] if len(outputs) == 1 else {
