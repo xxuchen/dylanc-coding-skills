@@ -5,7 +5,7 @@
 | 编号 | 原始需求 | 当前覆盖 | 依据与剩余验证 |
 |---|---|---|---|
 | FR-001 | 支持项目级 Skill 初始化 | 代码/配置已编写，待最终验收 | manual.py init；test_init_idempotent |
-| FR-002 | 自动检查所需工具及安装状态，明确已安装、未安装、不可用的工具 | 部分覆盖，尚有缺项 | init 输出 PATH 清单；workflow 要求实际版本和可用性核验，尚无自动探测器 |
+| FR-002 | 自动检查所需工具及安装状态，明确已安装、未安装、不可用的工具 | 代码/配置已编写，待最终验收 | manual.py inventory：版本命令、返回码、超时、Playwright Chromium 启动检查；仍需真实客户端环境验证 |
 | FR-003 | 自动识别项目技术栈、启动方式、访问地址 | Agent 流程已定义，待实际运行 | workflow Setup and discovery；需真实项目验证 |
 | FR-004 | 自动识别项目已有操作手册 | Agent 流程已定义，待实际运行 | workflow Setup and discovery；需实际文档发现 |
 | FR-005 | 初始化手册目录、配置文件、文档模板和索引 | 代码/配置已编写，待最终验收 | manual.py init：config、registry、templates |
@@ -64,12 +64,12 @@
 | FR-058 | 支持完整页面及指定区域截图 | 代码/配置已编写，待最终验收 | capture.py full_page/locator screenshot；需区域实测 |
 | FR-059 | 支持截图中的操作区域、按钮、字段标注 | 代码/配置已编写，待最终验收 | annotate.py 矩形标注；需实际图像测试 |
 | FR-060 | 支持截图中的操作步骤序号标注 | 代码/配置已编写，待最终验收 | annotate.py 编号；需实际图像测试 |
-| FR-061 | 支持截图中敏感信息的自动脱敏 | 部分覆盖，尚有缺项 | capture.py 显式 locator mask；自动敏感字段识别与视觉审查待验 |
+| FR-061 | 支持截图中敏感信息的自动脱敏 | 部分覆盖，尚有缺项 | capture.py 内置敏感字段、配置及显式定位器脱敏；browser_fixture 增加配置与自动遮罩验证；复杂业务PII及截图视觉审核待验 |
 | FR-062 | 支持统一截图分辨率及显示规格 | 代码/配置已编写，待最终验收 | capture.py viewport；需不同规格实测 |
 | FR-063 | 支持截图自动命名及归档 | 代码/配置已编写，待最终验收 | capture.py run_id/step_id.png |
 | FR-064 | 支持截图与操作步骤自动匹配 | 代码/配置已编写，待最终验收 | capture.json step 与 screenshot SHA |
 | FR-065 | 支持复用自动化测试产生的有效截图 | Agent 流程已定义，待实际运行 | workflow 复用 test 截图；需真实版本和角色验证 |
-| FR-066 | 支持失效截图识别与清理 | 部分覆盖，尚有缺项 | manual.py status 孤立资源；自动安全清理尚未实现 |
+| FR-066 | 支持失效截图识别与清理 | 代码/配置已编写，待最终验收 | manual.py orphan-assets/prune-assets：全量引用检查、哈希及审核清单、可恢复隔离；新增 test_orphan_asset_quarantine，待 CI |
 | FR-067 | 支持手动提供或替换截图 | Agent 流程已定义，待实际运行 | workflow 手动提供并审核；需资产导入案例 |
 | FR-068 | 支持清理本次生成的临时演示数据 | Agent 流程已定义，待实际运行 | workflow 仅清理本次数据；需真实数据清理验证 |
 | FR-069 | 校验手册与 Spec 需求的一致性 | Agent 流程已定义，待实际运行 | workflow Verification；需 Spec 对照 |
@@ -87,8 +87,8 @@
 | FR-081 | 校验文档中的敏感信息、内部地址及凭据泄露问题 | 部分覆盖，尚有缺项 | manual.py SECRET/HTML 检查 + capture mask；完整敏感信息检测待补 |
 | FR-082 | 校验客户操作语言的准确性、易读性及统一性 | Agent 流程已定义，待实际运行 | workflow 客户语言审校；需实际文本评审 |
 | FR-083 | 支持自动修复可明确定位的文档问题 | Agent 流程已定义，待实际运行 | workflow 明确问题修复；需实际修复用例 |
-| FR-084 | 支持输出手册质量验证报告 | 部分覆盖，尚有缺项 | manual.py check JSON + workflow；完整可读质量报告未实现 |
-| FR-085 | 支持通过、失败、部分通过、无法验证等状态标识 | 部分覆盖，尚有缺项 | workflow 定义 PASS/FAIL/PARTIAL/BLOCKED；helper 状态粒度不完整 |
+| FR-084 | 支持输出手册质量验证报告 | 代码/配置已编写，待最终验收 | manual.py report：逐章节状态、问题、快照及内部 Markdown/JSON 报告；新增 test_quality_report_is_internal，待 CI 和真实项目验证 |
+| FR-085 | 支持通过、失败、部分通过、无法验证等状态标识 | 部分覆盖，尚有缺项 | report 支持逐章节 FAIL/PARTIAL/BLOCKED/EVIDENCE_PRESENT；真实语义 PASS 必须独立核验，尚需真实运行 |
 | FR-086 | 禁止将未经实际验证的操作内容标记为已验证 | 部分覆盖，尚有缺项 | manual.py verify 绑定快照及证据 hash；语义证据真实性仍需独立审核 |
 | FR-087 | 支持手册人工审核及确认 | 代码/配置已编写，待最终验收 | require_human_review 配置及证据字段；需真实审批测试 |
 | FR-088 | 支持按业务模块管理操作手册 | 代码/配置已编写，待最终验收 | registry module + select |
@@ -101,7 +101,7 @@
 | FR-095 | 支持手册版本管理 | 代码/配置已编写，待最终验收 | registry version/history |
 | FR-096 | 支持手册与系统发布版本关联 | 代码/配置已编写，待最终验收 | registry release |
 | FR-097 | 支持手册与代码提交版本关联 | 代码/配置已编写，待最终验收 | registry code_ref + snapshot |
-| FR-098 | 支持历史版本查询、比较与恢复 | 部分覆盖，尚有缺项 | workflow Git 历史比较恢复；专用历史查询/恢复命令未实现 |
+| FR-098 | 支持历史版本查询、比较与恢复 | 部分覆盖，尚有缺项 | manual.py history 查询变更历史；Git 比较恢复由 Agent 执行，专用恢复命令仍缺 |
 | FR-099 | 支持手册变更记录自动生成 | 代码/配置已编写，待最终验收 | manual.py apply history 自动追加 |
 | FR-100 | 支持手册索引自动维护 | 代码/配置已编写，待最终验收 | manual.py apply registry 原子写入 |
 | FR-101 | 支持重复章节、失效章节及孤立资源识别 | 部分覆盖，尚有缺项 | 重复 ID/孤立资源检查；语义重复和失效章节需 Agent |
@@ -151,15 +151,15 @@
 | FR-145 | help：查看命令及使用说明 | Agent 流程已定义，待实际运行 | SKILL.md help；需客户端实测 |
 | FR-146 | 支持项目级配置及全局默认配置 | 代码/配置已编写，待最终验收 | manual.py 全局及项目 config 合并 |
 | FR-147 | 支持指定手册存储目录及交付目录 | 代码/配置已编写，待最终验收 | config root/dist 路径 |
-| FR-148 | 支持指定手册语言及输出格式 | 部分覆盖，尚有缺项 | config language/formats；Agent 默认格式应用待验 |
+| FR-148 | 支持指定手册语言及输出格式 | 部分覆盖，尚有缺项 | manual.py export 支持多格式配置默认值及显式多格式参数，新增 test_export_uses_configured_formats；语言默认生成仍需客户端验收 |
 | FR-149 | 支持配置客户文档模板 | 部分覆盖，尚有缺项 | reference_doc；完整多格式模板待补 |
-| FR-150 | 支持配置系统访问地址及登录账号 | 部分覆盖，尚有缺项 | walkthrough base_url/fill_env；项目级登录配置尚无独立标准 |
+| FR-150 | 支持配置系统访问地址及登录账号 | 代码/配置已编写，待最终验收 | manual.py runtime 配置；capture.py base_url、按角色账号环境变量及 fill_account；browser_fixture 更新，待 CI 和实际登录 |
 | FR-151 | 支持复用项目开发环境及测试配置 | Agent 流程已定义，待实际运行 | workflow 复用现有开发环境与测试配置 |
-| FR-152 | 支持配置截图规格及脱敏规则 | 部分覆盖，尚有缺项 | config viewport + capture masks；全局自动脱敏规则待补 |
+| FR-152 | 支持配置截图规格及脱敏规则 | 代码/配置已编写，待最终验收 | 配置 viewport/mask_selectors，capture.py 自动基线掩码及每步显式掩码；真实图像隐私审核待验 |
 | FR-153 | 支持配置手册生成范围及排除范围 | 部分覆盖，尚有缺项 | CLI scope/excluded_specs；全面配置过滤规则待补 |
 | FR-154 | 支持配置人工审核要求 | 代码/配置已编写，待最终验收 | require_human_review |
 | FR-155 | 支持运行失败后的重试及断点续作 | 部分覆盖，尚有缺项 | workflow 重试及新证据；自动断点续作未实现 |
-| FR-156 | 支持重复执行，避免重复生成章节及资源 | 部分覆盖，尚有缺项 | init 幂等及重复 ID 拒绝；完整重复运行 no-op 待补 |
+| FR-156 | 支持重复执行，避免重复生成章节及资源 | 代码/配置已编写，待最终验收 | manual.py 不变 update 返回 NO_CHANGES，不重复写历史；重复 add 拒绝；新增 test_repeat_update_is_noop，待 CI |
 | FR-157 | 支持运行过程日志及执行结果记录 | 部分覆盖，尚有缺项 | capture.json/history；完整每次执行日志和汇总待补 |
 | FR-158 | 支持执行异常时保护原有手册 | 代码/配置已编写，待最终验收 | apply 预检查、hash、防并发、异常回滚；进程崩溃恢复待验 |
 | FR-159 | 支持部分功能生成失败时保留已完成成果 | Agent 流程已定义，待实际运行 | workflow 按章节批次保留已完成成果；需部分失败验证 |
@@ -177,11 +177,13 @@
 
 ## 汇总
 
-- 代码/配置已编写：59
+- 代码/配置已编写：65
 - Agent 流程已定义：77
-- 部分覆盖或缺项：34
+- 部分覆盖或缺项：28
 - 最终验收通过：0 / 170（未进行全部真实客户端、真实系统及交付物端到端验收）
 
 历史 CI：首次运行 49006353859 的 Linux/Python 3.10 和 3.12 各 8 个单元测试通过；Windows 两组因测试临时目录短路径未规范化而失败，已修正测试路径，重新验证以最新 Actions 为准。新增 Chromium、资产变更、压缩包测试及导入/标注能力以实际执行记录为准。
 
 第二轮 CI：Actions [49006546255](https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49006546255)，提交 `8911cca2d494afd9a168b8a6809cc1c1b7d91533`，6 个跨平台 Python helper 测试任务及 Linux/Windows 真实 Chromium fixture 测试任务均成功（8/8）。此证据仅适用于该提交，之后新增的资产哈希、打包、导入和标注等变更仍需最新提交的 CI 及相应专项验证。真实业务项目和三个 Agent 客户端尚未完成验收。
+
+本轮补齐记录：提交 f913cb858e759e6eef3493066aeb4b075db80ae2 至 5ef09c3fb2558f58bf06feda2d49330f104d65a5：工具探测、质量报告、无变化更新保护、多格式配置、资产隔离、历史查询、账号配置和截图掩码。新增单元与 Chromium fixture 测试，结果以相应提交的 Actions 为准；尚未获得真实业务系统及三个 Agent 客户端验收证据，最终验收仍为 0/170。需求原文保持不变。
