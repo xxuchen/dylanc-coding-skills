@@ -79,8 +79,10 @@ class Manual:
         self.dist = safe(self.project, self.cfg["dist"])
         if self.root == self.project or self.dist == self.project or self.root == self.dist:
             raise ValueError("manual and delivery roots must be distinct project subdirectories")
-        if self.dist in self.root.parents or self.dist == self.meta or self.meta in self.dist.parents or self.root == self.meta or self.meta in self.root.parents:
+        if self.dist in self.root.parents or self.dist == self.meta or self.meta in self.dist.parents or self.root == self.meta or self.meta in self.root.parents or self.root in self.meta.parents:
             raise ValueError("overlapping source, internal and delivery roots")
+        if any(self.dist == safe(self.root, x) or safe(self.root, x) in self.dist.parents for x in ('chapters', 'assets', 'templates')):
+            raise ValueError('delivery cannot overlap source folders')
         self.reg = safe(self.root, "registry.json")
 
     def init(self):
@@ -140,6 +142,7 @@ class Manual:
         return result
 
     def apply(self, plan):
+        original_registry_sha = sha(self.reg.read_bytes())
         reg = self.registry()
         changes = plan.get("changes")
         if not isinstance(changes, list) or not changes:
@@ -201,9 +204,7 @@ class Manual:
                     raise ValueError("concurrent add")
                 if change["action"] != "add" and (old[p] is None or sha(old[p]) != expected):
                     raise ValueError("concurrent source change")
-            current = self.registry()
-            # Check registry entry count/history against the plan's prior snapshot length.
-            if len(current["history"]) != len(reg["history"]) - len(changes):
+            if sha(self.reg.read_bytes()) != original_registry_sha:
                 raise ValueError("registry changed during apply")
             try:
                 for p, content in writes.items():
@@ -238,8 +239,12 @@ class Manual:
             content = data.decode("utf-8")
             if not re.search(r"(?m)^#\s+\S", content):
                 issues.append({"id": ident, "issue": "missing chapter title"})
+            if re.search(r'<\s*(?:script|iframe|img|object|embed)\b', content, re.I):
+                issues.append({'id': ident, 'issue': 'raw active content or unmanaged image'})
             if SECRET.search(content):
                 issues.append({"id": ident, "issue": "possible credential; inspect manually"})
+            if re.search(r'!\[[^\]]*\]\((?:https?://|//)', content, re.I):
+                issues.append({'id': ident, 'issue': 'remote images must be imported and reviewed locally'})
             for target in LINK.findall(content):
                 if target.startswith("#") or target.startswith(("https://", "http://", "mailto:")):
                     continue
