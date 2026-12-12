@@ -1,0 +1,25 @@
+schema_version: "1.0"
+extension:
+  id: manual
+  name: Customer Operation Manual
+  version: "0.1.0"
+  description: "Opt-in post-implementation manual delivery adapter."
+  author: DylanC
+  repository: "https://github.com/xxuchen/dylanc-coding-skills"
+  license: MIT
+requires:
+  speckit_version: ">=1.5.0"
+provides:
+  commands:
+    - name: "speckit.manual.deliver"
+      file: "commands/deliver.md"
+      description: "Verify feature then generate or update the customer operation manual."
+hooks:
+  after_implement:
+    command: "speckit.manual.deliver"
+    optional: true
+    prompt: "Run feature verification and customer manual delivery?"
+    description: "Opt-in manual delivery after implementation."
+tags:
+  - documentation
+  - verification
