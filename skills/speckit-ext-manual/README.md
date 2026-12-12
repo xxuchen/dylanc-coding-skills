@@ -21,6 +21,15 @@ python <installed-skill>/scripts/manual.py apply --plan reviewed-plan.json
 python <installed-skill>/scripts/manual.py check
 python <installed-skill>/scripts/manual.py export --format md --id order-create-zh
 ~~~
+Additional maintenance operations:
+~~~text
+python <installed-skill>/scripts/manual.py history
+python <installed-skill>/scripts/manual.py orphan-assets
+python <installed-skill>/scripts/manual.py prune-assets --plan reviewed-assets.json
+python <installed-skill>/scripts/manual.py export --format md --format html
+~~~
+Initialization probes tool versions and Chromium launch, classifying required/optional tools as INSTALLED, MISSING or UNUSABLE. Check writes internal Markdown and JSON quality reports under .specify/manual/reports. Export uses configured formats when omitted. An unchanged update is a no-op. Asset pruning requires a reviewed JSON object with approved=true and assets mapping each relative asset path to its expected SHA-256; only unreferenced assets are quarantined under .specify/manual/quarantine for recovery.
+
 The helper never interprets business requirements or executes browser steps. The Agent follows workflow.md for those tasks. Import, generation, rebuild and update are Agent commands; apply accepts explicitly reviewed JSON changes. See assets/change-plan.example.json and assets/evidence.example.json. A structural check cannot independently verify live evidence; export requires per-chapter evidence and an explicit review decision, and the Agent must inspect evidence authenticity. Do not commit private runtime artifacts.
 
 Spec Kit extension adapter is optional, separately installed and disabled by default; consult its README. Runtime installation and multi-client validation pending.
@@ -36,7 +45,22 @@ Review the project's actual non-production endpoints, scope and mask selectors; 
 ~~~powershell
 python <installed-skill>/scripts/capture.py --plan <reviewed-walkthrough.json>
 ~~~
-The helper captures real screenshots under .specify/manual/runs/<run-id> and records actual step results. It does not start the app, provision data, clean up business records, or certify screenshot privacy. Review the output visually and copy only sanitized screenshots to assets. Existing project Playwright may be used instead. Secrets belong in environment variables, not JSON. For dev targets other than loopback, mark the actual remote development endpoint reviewed; no separate test environment is required.
+The helper captures real screenshots under .specify/manual/runs/<run-id> and records actual step results. It does not start the app, provision data, clean up business records, or certify screenshot privacy. Review the output visually and copy only sanitized screenshots to assets. Existing project Playwright may be used instead. Secrets belong in environment variables, not JSON. Optional project config fields:
+~~~json
+{
+  "runtime": {
+    "base_url": "http://127.0.0.1:8080",
+    "accounts": {
+      "customer": {
+        "username_env": "MANUAL_CUSTOMER_USER",
+        "password_env": "MANUAL_CUSTOMER_PASSWORD"
+      }
+    }
+  },
+  "mask_selectors": ["#customer-phone", "[data-private]"]
+}
+~~~
+A walkthrough may omit base_url and use the project value. The fill_account action accepts field=username or password and reads the selected role's environment variable. The browser masks password fields, marked sensitive elements, configured matching selectors, and explicit per-step selectors. This baseline does not replace visual privacy review. For dev targets other than loopback, mark the actual remote development endpoint reviewed; no separate test environment is required.
 
 For evidence: run manual.py snapshot, hash the real runtime artifacts, record per-chapter evidence in .specify/manual/evidence/<id>.json. The helper checks metadata, hashes and snapshot but cannot prove semantic accuracy or independent review; the Agent must audit the artifacts before marking them PASS.
 
