@@ -97,15 +97,32 @@ class ManualTests(unittest.TestCase):
         artifact.write_text("synthetic test artifact")
         entry=selected["order"]
         ev=dict(id="order",status="PASS",reviewed=True,source_sha256=entry["sha256"],
-                snapshot=self.x.snapshot(),code_ref=entry["code_ref"],
+                snapshot=self.x.snapshot(),code_ref=entry["code_ref"],asset_hashes={},
                 runtime_evidence=[dict(path=artifact.relative_to(self.root).as_posix(),sha256=m.sha(artifact.read_bytes()))])
         evidence.write_text(json.dumps(ev))
         # A fixture tests gate plumbing only, never actual browser verification.
-        result=self.x.export(selected,"md")
+        result=self.x.export(selected,"md",package=True)
         self.assertEqual("EXPORTED_PENDING_RENDER_REVIEW",result["status"])
         self.assertTrue((Path(result["path"])/"manual.md").is_file())
+        self.assertTrue(Path(result["archive"]).is_file())
         (self.root/"app.txt").write_text("v2")
         self.assertEqual("BLOCKED",self.x.export(selected,"md")["status"])
+
+    def test_asset_changed_after_review_blocks(self):
+        image=self.x.root/"assets/example.png"
+        image.write_bytes(b"fixture1")
+        self.add(md="# Order\n![Image](assets/example.png)")
+        entry=self.x.select()["order"]
+        artifact=self.x.meta/"trace.txt"
+        artifact.write_bytes(b"fixture")
+        ev=dict(id="order",status="PASS",reviewed=True,source_sha256=entry["sha256"],
+                snapshot=self.x.snapshot(),code_ref=entry["code_ref"],
+                asset_hashes={"assets/example.png":m.sha(image.read_bytes())},
+                runtime_evidence=[dict(path=artifact.relative_to(self.root).as_posix(),sha256=m.sha(artifact.read_bytes()))])
+        (self.x.meta/"evidence/order.json").write_text(json.dumps(ev))
+        self.assertEqual("EVIDENCE_PRESENT",self.x.verify(self.x.select())[0]["status"])
+        image.write_bytes(b"fixture2")
+        self.assertEqual("BLOCKED",self.x.verify(self.x.select())[0]["status"])
 
     def test_broken_and_unsafe_links_block(self):
         self.add(md="# Order\n![Missing](assets/missing.png)\n![Remote](https://example.com/a.png)")
