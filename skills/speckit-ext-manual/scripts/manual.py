@@ -22,7 +22,9 @@ DEFAULT = {"root": "docs/manuals", "dist": "docs/manuals/dist", "language": "zh-
            "formats": ["md"], "auto": False, "excluded_specs": [],
            "require_human_review": False, "reference_doc": None,
            "pdf_engine": None, "viewport": {"width": 1440, "height": 900},
-           "runtime": {"base_url": None, "accounts": {}}, "mask_selectors": []}
+           "runtime": {"base_url": None, "accounts": {}}, "mask_selectors": [],
+           "required_sections": [], "blocked_hosts": [], "required_review_checks": [],
+           "include_modules": [], "exclude_modules": [], "exclude_roles": []}
 FIELDS = ("module", "title", "role", "lang", "specs", "routes", "version", "release", "code_ref")
 
 def sha(data):
@@ -302,7 +304,7 @@ class Manual:
             digest.update(b"\0")
         return digest.hexdigest()
 
-    def select(self, ids=None, module=None, role=None, lang=None):
+    def select(self, ids=None, module=None, role=None, lang=None, apply_scope=False):
         entries = self.registry()["chapters"]
         ids = ids or []
         if set(ids) - set(entries):
@@ -310,6 +312,13 @@ class Manual:
         result = {k: v for k, v in entries.items() if
                   (not ids or k in ids) and (not module or v["module"] == module)
                   and (not role or v["role"] == role) and (not lang or v["lang"] == lang)}
+        if apply_scope:
+            included = self.cfg.get("include_modules", [])
+            excluded = self.cfg.get("exclude_modules", [])
+            roles = self.cfg.get("exclude_roles", [])
+            result = {k: v for k, v in result.items()
+                      if (not included or v["module"] in included)
+                      and v["module"] not in excluded and v["role"] not in roles}
         return result
 
     def apply(self, plan):
@@ -420,8 +429,34 @@ class Manual:
                 issues.append({"id": ident, "issue": "missing chapter title"})
             if re.search(r'<\s*(?:script|iframe|img|object|embed)\b', content, re.I):
                 issues.append({'id': ident, 'issue': 'raw active content or unmanaged image'})
-            if SECRET.search(content):
+            if SECRET.search(content) or re.search(
+                    r"(?i)(?:\bBearer\s+[A-Za-z0-9_.-]{16,}|https?://[^/\s:@]+:[^/\s@]+@|"
+                    r"\b(?:ghp_|github_pat_|sk-)[A-Za-z0-9_-]{16,})", content):
                 issues.append({"id": ident, "issue": "possible credential; inspect manually"})
+            try:
+                headings = list(heading_rows(content))
+                titles = {h[2].strip().casefold() for h in headings}
+                for required in self.cfg.get("required_sections", []):
+                    if required.casefold() not in titles:
+                        issues.append({"id": ident, "issue": "missing required section: " + required})
+            except ValueError:
+                issues.append({"id": ident, "issue": "invalid heading anchors"})
+            from urllib.parse import urlsplit
+            import ipaddress
+            for url in re.findall(r"https?://[^\s<>()\]]+", content):
+                try:
+                    host = (urlsplit(url).hostname or "").lower().rstrip(".")
+                    try:
+                        addr = ipaddress.ip_address(host)
+                        private = not addr.is_global
+                    except ValueError:
+                        private = host == "localhost" or host.endswith((".local", ".internal", ".localhost"))
+                    blocked = any(host == h.lower() or host.endswith("." + h.lower())
+                                  for h in self.cfg.get("blocked_hosts", []))
+                    if private or blocked:
+                        issues.append({"id": ident, "issue": "internal or disallowed URL"})
+                except ValueError:
+                    issues.append({"id": ident, "issue": "invalid URL"})
             if re.search(r'!\[[^\]]*\]\((?:https?://|//)', content, re.I):
                 issues.append({'id': ident, 'issue': 'remote images must be imported and reviewed locally'})
             for target in LINK.findall(content):
@@ -481,6 +516,9 @@ class Manual:
             good = good and ev.get("asset_hashes") == expected_assets
             if self.cfg.get("require_human_review"):
                 good = good and ev.get("human_approved") is True
+            checks = ev.get("review_checks", {})
+            good = good and isinstance(checks, dict) and all(
+                checks.get(name) == "PASS" for name in self.cfg.get("required_review_checks", []))
             evidence = ev.get("runtime_evidence")
             if not isinstance(evidence, list) or not evidence:
                 good = False
@@ -676,7 +714,7 @@ def main(argv=None):
         elif a.command == "apply":
             result = m.apply(read_json(Path(a.plan)))
         else:
-            selected = m.select(a.id, a.module, a.role, a.lang)
+            selected = m.select(a.id, a.module, a.role, a.lang, apply_scope=True)
             if a.command == "check":
                 result = m.report(selected)
             else:
