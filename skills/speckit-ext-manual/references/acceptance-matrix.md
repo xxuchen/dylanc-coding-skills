@@ -9,7 +9,7 @@
 | FR-003 | 自动识别项目技术栈、启动方式、访问地址 | Agent 流程已定义，待实际运行 | workflow Setup and discovery；需真实项目验证 |
 | FR-004 | 自动识别项目已有操作手册 | Agent 流程已定义，待实际运行 | workflow Setup and discovery；需实际文档发现 |
 | FR-005 | 初始化手册目录、配置文件、文档模板和索引 | 代码/配置已编写，待最终验收 | manual.py init：config、registry、templates |
-| FR-006 | 支持已有操作手册导入 | 部分覆盖，尚有缺项 | import_manual.py 准备转换；章节识别和入库需 Agent |
+| FR-006 | 支持已有操作手册导入 | 部分覆盖，尚有缺项 | import_manual.py prepare/commit_import：原件保留、哈希、审核章节范围、入库和重复拒绝；图片导入及 PDF 版式还需人工处理 |
 | FR-007 | 支持自定义客户交付文档模板 | 部分覆盖，尚有缺项 | manual.py reference_doc；完整自定义模板需渲染验证 |
 | FR-008 | 自动识别当前 Spec 及本次开发范围 | Agent 流程已定义，待实际运行 | SKILL.md Execution 1；需实际 Spec 解析 |
 | FR-009 | 自动识别本次新增、修改、删除的功能 | Agent 流程已定义，待实际运行 | workflow Setup and discovery；需 Git 变更样例 |
@@ -36,7 +36,7 @@
 | FR-030 | 自动生成操作结果及状态说明 | Agent 流程已定义，待实际运行 | workflow Source and chapters；需状态断言 |
 | FR-031 | 自动生成异常处理及常见问题说明 | Agent 流程已定义，待实际运行 | workflow Source and chapters；需异常场景 |
 | FR-032 | 自动生成操作注意事项 | Agent 流程已定义，待实际运行 | workflow Source and chapters；需注意事项审核 |
-| FR-033 | 自动生成手册目录及章节编号 | 部分覆盖，尚有缺项 | Pandoc --toc/--number-sections；Markdown 目录及统一编号不完整 |
+| FR-033 | 自动生成手册目录及章节编号 | 代码/配置已编写，待最终验收 | manual.py combined_source：Markdown 编号目录和章节标题；Pandoc 格式目录；新增跨章节目录测试，待 CI |
 | FR-034 | 支持中英文及其他指定语言的手册生成 | Agent 流程已定义，待实际运行 | registry lang + workflow；需多语言输出审核 |
 | FR-035 | 支持已有操作手册增量更新 | 代码/配置已编写，待最终验收 | manual.py apply(update)；test_update_preserves_other_chapter |
 | FR-036 | 支持新增功能章节 | 代码/配置已编写，待最终验收 | manual.py apply(add)；test_add_select_and_duplicate_rejected |
@@ -48,7 +48,7 @@
 | FR-042 | 支持用户角色及权限变更后的说明更新 | Agent 流程已定义，待实际运行 | workflow 角色权限变更验证 |
 | FR-043 | 支持跨模块关联章节同步更新 | Agent 流程已定义，待实际运行 | workflow related chapter；需实际跨模块案例 |
 | FR-044 | 支持受影响截图的重新生成与替换 | Agent 流程已定义，待实际运行 | capture.py + workflow 重新捕获与替换；需实际更新 |
-| FR-045 | 自动维护目录、章节编号及内部引用 | 部分覆盖，尚有缺项 | Pandoc 目录/编号；跨章节引用自动重写尚不完整 |
+| FR-045 | 自动维护目录、章节编号及内部引用 | 代码/配置已编写，待最终验收 | manual.py combined_source：选中章节锚点、编号及内部引用转换；不完整选区阻断，待真实导出 |
 | FR-046 | 保留未受影响的章节和截图 | 代码/配置已编写，待最终验收 | manual.py apply 仅写变更章节；test_update_preserves_other_chapter |
 | FR-047 | 保留人工编写及人工修订的内容 | 部分覆盖，尚有缺项 | hash 和 human_edit_reviewed；人工内容自动合并保留未验证 |
 | FR-048 | 支持纯技术重构等无客户操作影响的变更自动跳过 | Agent 流程已定义，待实际运行 | SKILL.md 自动跳过；需纯技术重构对照 |
@@ -82,9 +82,9 @@
 | FR-076 | 校验截图与当前系统页面的一致性 | Agent 流程已定义，待实际运行 | workflow Verification + asset_hashes；需视觉对照 |
 | FR-077 | 校验截图与文字说明的一致性 | Agent 流程已定义，待实际运行 | workflow Verification；需截图与文字人工/Agent 校验 |
 | FR-078 | 校验功能覆盖的完整性 | Agent 流程已定义，待实际运行 | workflow 独立功能清单；需完整覆盖证据 |
-| FR-079 | 校验文档结构及章节完整性 | 部分覆盖，尚有缺项 | manual.py inspect 基础标题检查；模板完整性语义验证待实测 |
-| FR-080 | 校验图片、链接及章节引用的有效性 | 部分覆盖，尚有缺项 | manual.py inspect 局部链接；锚点与远程链接完整验证未实现 |
-| FR-081 | 校验文档中的敏感信息、内部地址及凭据泄露问题 | 部分覆盖，尚有缺项 | manual.py SECRET/HTML 检查 + capture mask；完整敏感信息检测待补 |
+| FR-079 | 校验文档结构及章节完整性 | 代码/配置已编写，待最终验收 | manual.py inspect：标题、唯一显式锚点、可配置 required_sections、链接与结构；语义内容完整性仍需 Agent |
+| FR-080 | 校验图片、链接及章节引用的有效性 | 部分覆盖，尚有缺项 | manual.py inspect 新增本地与跨章节锚点校验；外部链接在线验证仍需独立审核 |
+| FR-081 | 校验文档中的敏感信息、内部地址及凭据泄露问题 | 部分覆盖，尚有缺项 | manual.py inspect 新增内部地址、blocked_hosts、Bearer、常见 token 和 URL 内凭据检查；PII 与业务敏感内容仍需审核 |
 | FR-082 | 校验客户操作语言的准确性、易读性及统一性 | Agent 流程已定义，待实际运行 | workflow 客户语言审校；需实际文本评审 |
 | FR-083 | 支持自动修复可明确定位的文档问题 | Agent 流程已定义，待实际运行 | workflow 明确问题修复；需实际修复用例 |
 | FR-084 | 支持输出手册质量验证报告 | 代码/配置已编写，待最终验收 | manual.py report：逐章节状态、问题、快照及内部 Markdown/JSON 报告；新增 test_quality_report_is_internal，待 CI 和真实项目验证 |
@@ -110,7 +110,7 @@
 | FR-104 | 支持 Word（DOCX）格式输出 | 代码/配置已编写，待最终验收 | manual.py export docx via Pandoc；实际转换待验 |
 | FR-105 | 支持 PDF 格式输出 | 代码/配置已编写，待最终验收 | manual.py export pdf via configured engine；实际转换待验 |
 | FR-106 | 支持 HTML 格式输出 | 代码/配置已编写，待最终验收 | manual.py export html via Pandoc；实际转换待验 |
-| FR-107 | 支持在线操作手册网站生成 | 部分覆盖，尚有缺项 | workflow MkDocs 指引；站点生成及链接检查未实现 |
+| FR-107 | 支持在线操作手册网站生成 | 代码/配置已编写，待最终验收 | manual.py export --format site：生成可独立部署的 index.html；Pandoc 真实渲染测试待 CI，不自动发布 |
 | FR-108 | 支持单功能、单模块手册独立导出 | 代码/配置已编写，待最终验收 | manual.py export --id/--module |
 | FR-109 | 支持多个模块合并导出 | 代码/配置已编写，待最终验收 | manual.py 多次 --id 合并跨模块选择 |
 | FR-110 | 支持完整系统操作手册导出 | 代码/配置已编写，待最终验收 | manual.py export 默认选择全部 |
@@ -118,9 +118,9 @@
 | FR-112 | 支持指定语言手册导出 | 代码/配置已编写，待最终验收 | manual.py export --lang |
 | FR-113 | 支持自定义封面、Logo、字体及配色 | 部分覆盖，尚有缺项 | Pandoc reference_doc；全格式封面/Logo/字体/配色控制未完整实现 |
 | FR-114 | 支持自定义页眉、页脚、水印及页码 | 部分覆盖，尚有缺项 | Word reference_doc；页眉页脚水印页码跨格式未完整实现 |
-| FR-115 | 支持自动生成文档版本信息及修订记录 | 部分覆盖，尚有缺项 | registry version/history；交付文档自动修订记录未完整实现 |
+| FR-115 | 支持自动生成文档版本信息及修订记录 | 代码/配置已编写，待最终验收 | manual.py revisions：客户版功能/版本/发布信息及修订记录，排除内部变更原因；待真实渲染 |
 | FR-116 | 支持图文混排及图片自动排版 | 部分覆盖，尚有缺项 | Pandoc 图文转换；图片排版和分页质量需渲染验证 |
-| FR-117 | 支持可跳转目录及章节索引 | 部分覆盖，尚有缺项 | Pandoc TOC；跨章节可跳转锚点未完整实现 |
+| FR-117 | 支持可跳转目录及章节索引 | 代码/配置已编写，待最终验收 | manual.py combined_source：Markdown 可跳转目录与 Pandoc 显式标题 ID；实际 HTML 链接及 DOCX 测试待 CI |
 | FR-118 | 支持本次功能变更说明生成 | Agent 流程已定义，待实际运行 | workflow reviewed impact/change notes；需客户版变更说明样例 |
 | FR-119 | 支持客户交付文件自动打包 | 代码/配置已编写，待最终验收 | manual.py export --package |
 | FR-120 | 支持客户交付文档与内部验证报告分离 | 代码/配置已编写，待最终验收 | dist 与 .specify/manual 内部证据分离 |
@@ -135,7 +135,7 @@
 | FR-129 | 支持与 speckit-ext-git-finish 配套使用 | Agent 流程已定义，待实际运行 | deliver.md handoff Git finish；需串联实测 |
 | FR-130 | 支持手册成果物随功能代码统一提交 | Agent 流程已定义，待实际运行 | workflow Git finish 随代码提交；需实际分支验证 |
 | FR-131 | 支持 CI/CD 流程调用 | 代码/配置已编写，待最终验收 | CLI 及 .github/workflows/manual-skill.yml；业务 CI 集成待验 |
-| FR-132 | 支持手册交付质量门禁配置 | 部分覆盖，尚有缺项 | require_human_review + evidence gate；完整可配置交付门禁未实现 |
+| FR-132 | 支持手册交付质量门禁配置 | 代码/配置已编写，待最终验收 | manual.py verify 支持 required_review_checks、required_sections、blocked_hosts、require_human_review；门禁测试待 CI，语义审核仍需真实证据 |
 | FR-133 | 支持项目级自动触发开关配置 | 代码/配置已编写，待最终验收 | config auto + deliver.md |
 | FR-134 | 支持指定 Spec 启用或禁用手册生成 | 代码/配置已编写，待最终验收 | config excluded_specs + deliver.md；需真实 Hook 测试 |
 | FR-135 | init：初始化及环境检查 | 代码/配置已编写，待最终验收 | SKILL.md init + manual.py init |
@@ -145,7 +145,7 @@
 | FR-139 | rebuild：全量重建操作手册 | Agent 流程已定义，待实际运行 | SKILL.md rebuild |
 | FR-140 | check：执行手册质量验证 | 代码/配置已编写，待最终验收 | manual.py check + SKILL.md 语义审核 |
 | FR-141 | export：导出客户交付文档 | 代码/配置已编写，待最终验收 | manual.py export |
-| FR-142 | import：导入已有操作手册 | 部分覆盖，尚有缺项 | import_manual.py 准备转换；完整 Agent 导入待验 |
+| FR-142 | import：导入已有操作手册 | 部分覆盖，尚有缺项 | import_manual.py --commit-plan：审核后的章节注册；图片与版式导入仍待补 |
 | FR-143 | status：查看手册覆盖情况及维护状态 | 代码/配置已编写，待最终验收 | manual.py status；实际功能覆盖率还需 Agent inventory |
 | FR-144 | diff：查看手册变更差异 | 代码/配置已编写，待最终验收 | manual.py diff |
 | FR-145 | help：查看命令及使用说明 | Agent 流程已定义，待实际运行 | SKILL.md help；需客户端实测 |
@@ -156,7 +156,7 @@
 | FR-150 | 支持配置系统访问地址及登录账号 | 代码/配置已编写，待最终验收 | manual.py runtime 配置；capture.py base_url、按角色账号环境变量及 fill_account；browser_fixture 更新，待 CI 和实际登录 |
 | FR-151 | 支持复用项目开发环境及测试配置 | Agent 流程已定义，待实际运行 | workflow 复用现有开发环境与测试配置 |
 | FR-152 | 支持配置截图规格及脱敏规则 | 代码/配置已编写，待最终验收 | 配置 viewport/mask_selectors，capture.py 自动基线掩码及每步显式掩码；真实图像隐私审核待验 |
-| FR-153 | 支持配置手册生成范围及排除范围 | 部分覆盖，尚有缺项 | CLI scope/excluded_specs；全面配置过滤规则待补 |
+| FR-153 | 支持配置手册生成范围及排除范围 | 部分覆盖，尚有缺项 | manual.py select(apply_scope=True) 提供模块包含/排除及角色排除；生成阶段由 Agent 执行，需集成验证 |
 | FR-154 | 支持配置人工审核要求 | 代码/配置已编写，待最终验收 | require_human_review |
 | FR-155 | 支持运行失败后的重试及断点续作 | 部分覆盖，尚有缺项 | workflow 重试及新证据；自动断点续作未实现 |
 | FR-156 | 支持重复执行，避免重复生成章节及资源 | 代码/配置已编写，待最终验收 | manual.py 不变 update 返回 NO_CHANGES，不重复写历史；重复 add 拒绝；新增 test_repeat_update_is_noop，待 CI |
@@ -177,9 +177,9 @@
 
 ## 汇总
 
-- 代码/配置已编写：65
+- 代码/配置已编写：72
 - Agent 流程已定义：77
-- 部分覆盖或缺项：28
+- 部分覆盖或缺项：21
 - 最终验收通过：0 / 170（未进行全部真实客户端、真实系统及交付物端到端验收）
 
 历史 CI：首次运行 49006353859 的 Linux/Python 3.10 和 3.12 各 8 个单元测试通过；Windows 两组因测试临时目录短路径未规范化而失败，已修正测试路径，重新验证以最新 Actions 为准。新增 Chromium、资产变更、压缩包测试及导入/标注能力以实际执行记录为准。
@@ -187,3 +187,5 @@
 第二轮 CI：Actions [49006546255](https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49006546255)，提交 `8911cca2d494afd9a168b8a6809cc1c1b7d91533`，6 个跨平台 Python helper 测试任务及 Linux/Windows 真实 Chromium fixture 测试任务均成功（8/8）。此证据仅适用于该提交，之后新增的资产哈希、打包、导入和标注等变更仍需最新提交的 CI 及相应专项验证。真实业务项目和三个 Agent 客户端尚未完成验收。
 
 本轮补齐记录：提交 f913cb858e759e6eef3493066aeb4b075db80ae2 至 5ef09c3fb2558f58bf06feda2d49330f104d65a5：工具探测、质量报告、无变化更新保护、多格式配置、资产隔离、历史查询、账号配置和截图掩码。新增单元与 Chromium fixture 测试，结果以相应提交的 Actions 为准；尚未获得真实业务系统及三个 Agent 客户端验收证据，最终验收仍为 0/170。需求原文保持不变。
+
+本轮开发：提交 23c8003bfb5c2a7ebb0984519faa48b1ab92a739 至 f87297a6c87e0083be146f496814ec3ab605b1d3，增加目录和跨章节引用、配置化质量检查与交付门禁、修订记录、单页静态站点、审核导入入库；新增测试及实际 Pandoc 文档 CI job。上一轮 Chromium/跨平台 CI 49007359806 已确认 8/8 全通过。本轮新增代码等待对应 CI，最终验收仍为 0/170。需求原文保持不变。
