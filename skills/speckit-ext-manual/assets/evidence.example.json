@@ -11,5 +11,8 @@
     }
   ],
   "notes": "Example only; real evidence required.",
-  "snapshot": "REPLACE_WITH_ACTUAL_FINGERPRINT"
+  "snapshot": "REPLACE_WITH_ACTUAL_FINGERPRINT",
+  "asset_hashes": {
+    "assets/example.png": "REPLACE_WITH_REVIEWED_SHA256"
+  }
 }
