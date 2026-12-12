@@ -167,5 +167,21 @@ class ManualTests(unittest.TestCase):
             self.assertEqual(0, m.main(["--project", str(self.root), "export"]))
             self.assertEqual(["md","html"], [c.args[1] for c in export.call_args_list])
 
+    def test_orphan_asset_quarantine(self):
+        self.add(md="# Order\n![Used](assets/used.png)")
+        used = self.x.root / "assets/used.png"
+        unused = self.x.root / "assets/unused.png"
+        used.write_bytes(b"used")
+        unused.write_bytes(b"unused")
+        candidates = self.x.orphan_assets()
+        self.assertEqual({"assets/unused.png": m.sha(b"unused")}, candidates)
+        with self.assertRaises(ValueError):
+            self.x.prune_assets({"approved": True, "assets": {"assets/used.png": m.sha(b"used")}})
+        self.assertTrue(used.is_file())
+        result = self.x.prune_assets({"approved": True, "assets": candidates})
+        self.assertEqual("QUARANTINED", result["status"])
+        self.assertFalse(unused.exists())
+        self.assertEqual(b"unused", (Path(result["path"])/"assets/unused.png").read_bytes())
+
 if __name__ == "__main__":
     unittest.main()
