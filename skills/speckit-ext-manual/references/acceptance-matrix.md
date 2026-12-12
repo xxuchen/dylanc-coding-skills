@@ -1,0 +1,185 @@
+# FR-001～FR-170 逐项对照（开发预览）
+
+**当前不是正式验收通过报告。** C=代码/配置已编写，A=Agent 流程已定义，P=部分覆盖/缺项。170 项最终端到端验收状态均为未完成；已有单元测试只验证具体机制，不代替对应功能在真实客户端和真实业务项目的验收。不得将 C/A 解释为 PASS。
+
+| 编号 | 原始需求 | 当前覆盖 | 依据与剩余验证 |
+|---|---|---|---|
+| FR-001 | 支持项目级 Skill 初始化 | 代码/配置已编写，待最终验收 | manual.py init；test_init_idempotent |
+| FR-002 | 自动检查所需工具及安装状态，明确已安装、未安装、不可用的工具 | 部分覆盖，尚有缺项 | init 输出 PATH 清单；workflow 要求实际版本和可用性核验，尚无自动探测器 |
+| FR-003 | 自动识别项目技术栈、启动方式、访问地址 | Agent 流程已定义，待实际运行 | workflow Setup and discovery；需真实项目验证 |
+| FR-004 | 自动识别项目已有操作手册 | Agent 流程已定义，待实际运行 | workflow Setup and discovery；需实际文档发现 |
+| FR-005 | 初始化手册目录、配置文件、文档模板和索引 | 代码/配置已编写，待最终验收 | manual.py init：config、registry、templates |
+| FR-006 | 支持已有操作手册导入 | 部分覆盖，尚有缺项 | import_manual.py 准备转换；章节识别和入库需 Agent |
+| FR-007 | 支持自定义客户交付文档模板 | 部分覆盖，尚有缺项 | manual.py reference_doc；完整自定义模板需渲染验证 |
+| FR-008 | 自动识别当前 Spec 及本次开发范围 | Agent 流程已定义，待实际运行 | SKILL.md Execution 1；需实际 Spec 解析 |
+| FR-009 | 自动识别本次新增、修改、删除的功能 | Agent 流程已定义，待实际运行 | workflow Setup and discovery；需 Git 变更样例 |
+| FR-010 | 自动识别受影响的业务模块、菜单、页面、字段、按钮 | Agent 流程已定义，待实际运行 | workflow 影响清单；需真实路由、页面和字段分析 |
+| FR-011 | 自动识别受影响的业务流程和操作步骤 | Agent 流程已定义，待实际运行 | workflow 影响清单；需真实流程样例 |
+| FR-012 | 自动识别受影响的用户角色及操作权限 | Agent 流程已定义，待实际运行 | workflow 角色权限分析；需角色验证 |
+| FR-013 | 自动定位受影响的已有手册及章节 | Agent 流程已定义，待实际运行 | registry + workflow 定位；需实际变更 |
+| FR-014 | 自动判断本次变更是否需要更新操作手册 | Agent 流程已定义，待实际运行 | SKILL.md generate/update/skip；需无影响样例 |
+| FR-015 | 支持指定 Spec、业务模块或功能生成手册 | Agent 流程已定义，待实际运行 | SKILL.md 参数分发；需客户端调用 |
+| FR-016 | 支持无 Spec 的存量项目生成操作手册 | Agent 流程已定义，待实际运行 | SKILL.md legacy；需无 Spec 项目验证 |
+| FR-017 | 支持输出手册变更影响分析清单 | Agent 流程已定义，待实际运行 | workflow impact.json；需真实 Agent 输出 |
+| FR-018 | 支持新增业务模块操作手册生成 | Agent 流程已定义，待实际运行 | SKILL.md generate + apply；需真实生成 |
+| FR-019 | 支持单个功能操作手册生成 | Agent 流程已定义，待实际运行 | SKILL.md generate + apply；需单功能样例 |
+| FR-020 | 支持整个系统操作手册生成 | Agent 流程已定义，待实际运行 | SKILL.md generate all；需完整系统样例 |
+| FR-021 | 支持跨模块完整业务流程操作手册生成 | Agent 流程已定义，待实际运行 | workflow cross-module；需多模块流程 |
+| FR-022 | 支持根据不同用户角色生成操作手册 | Agent 流程已定义，待实际运行 | registry role + workflow；需多角色实际生成 |
+| FR-023 | 自动生成功能介绍及业务用途 | Agent 流程已定义，待实际运行 | workflow Source and chapters；需实际内容审核 |
+| FR-024 | 自动生成操作前置条件及权限要求 | Agent 流程已定义，待实际运行 | workflow Source and chapters；需权限验证 |
+| FR-025 | 自动生成菜单访问路径 | Agent 流程已定义，待实际运行 | workflow Source and chapters；需菜单验证 |
+| FR-026 | 自动生成完整操作步骤 | Agent 流程已定义，待实际运行 | workflow Source and chapters；需执行步骤验证 |
+| FR-027 | 自动生成页面字段及填写要求说明 | Agent 流程已定义，待实际运行 | workflow Source and chapters；需字段对照 |
+| FR-028 | 自动生成按钮及操作项说明 | Agent 流程已定义，待实际运行 | workflow Source and chapters；需按钮对照 |
+| FR-029 | 自动生成业务规则及操作限制说明 | Agent 流程已定义，待实际运行 | workflow Source and chapters；需业务规则验证 |
+| FR-030 | 自动生成操作结果及状态说明 | Agent 流程已定义，待实际运行 | workflow Source and chapters；需状态断言 |
+| FR-031 | 自动生成异常处理及常见问题说明 | Agent 流程已定义，待实际运行 | workflow Source and chapters；需异常场景 |
+| FR-032 | 自动生成操作注意事项 | Agent 流程已定义，待实际运行 | workflow Source and chapters；需注意事项审核 |
+| FR-033 | 自动生成手册目录及章节编号 | 部分覆盖，尚有缺项 | Pandoc --toc/--number-sections；Markdown 目录及统一编号不完整 |
+| FR-034 | 支持中英文及其他指定语言的手册生成 | Agent 流程已定义，待实际运行 | registry lang + workflow；需多语言输出审核 |
+| FR-035 | 支持已有操作手册增量更新 | 代码/配置已编写，待最终验收 | manual.py apply(update)；test_update_preserves_other_chapter |
+| FR-036 | 支持新增功能章节 | 代码/配置已编写，待最终验收 | manual.py apply(add)；test_add_select_and_duplicate_rejected |
+| FR-037 | 支持修改已有功能章节 | 代码/配置已编写，待最终验收 | manual.py apply(update)；test_update_preserves_other_chapter |
+| FR-038 | 支持删除已下线功能章节 | 代码/配置已编写，待最终验收 | manual.py apply(remove)；test_removal_requires_approval |
+| FR-039 | 支持功能重命名及章节迁移 | 部分覆盖，尚有缺项 | 稳定 ID 与元数据可改；章节迁移/引用重写未完整实现 |
+| FR-040 | 支持业务流程变更后的完整操作步骤更新 | Agent 流程已定义，待实际运行 | workflow 影响分析与真实流程重跑 |
+| FR-041 | 支持菜单、页面、字段、按钮变更后的说明更新 | Agent 流程已定义，待实际运行 | workflow 影响分析与真实 UI 验证 |
+| FR-042 | 支持用户角色及权限变更后的说明更新 | Agent 流程已定义，待实际运行 | workflow 角色权限变更验证 |
+| FR-043 | 支持跨模块关联章节同步更新 | Agent 流程已定义，待实际运行 | workflow related chapter；需实际跨模块案例 |
+| FR-044 | 支持受影响截图的重新生成与替换 | Agent 流程已定义，待实际运行 | capture.py + workflow 重新捕获与替换；需实际更新 |
+| FR-045 | 自动维护目录、章节编号及内部引用 | 部分覆盖，尚有缺项 | Pandoc 目录/编号；跨章节引用自动重写尚不完整 |
+| FR-046 | 保留未受影响的章节和截图 | 代码/配置已编写，待最终验收 | manual.py apply 仅写变更章节；test_update_preserves_other_chapter |
+| FR-047 | 保留人工编写及人工修订的内容 | 部分覆盖，尚有缺项 | hash 和 human_edit_reviewed；人工内容自动合并保留未验证 |
+| FR-048 | 支持纯技术重构等无客户操作影响的变更自动跳过 | Agent 流程已定义，待实际运行 | SKILL.md 自动跳过；需纯技术重构对照 |
+| FR-049 | 支持手册更新前后差异对比 | 代码/配置已编写，待最终验收 | manual.py diff；Git HEAD 变更统计，Agent 可查看完整差异 |
+| FR-050 | 支持无法明确更新范围时输出待确认事项 | Agent 流程已定义，待实际运行 | SKILL.md ambiguous => BLOCKED；需真实歧义案例 |
+| FR-051 | 支持自动启动或连接项目运行环境 | Agent 流程已定义，待实际运行 | workflow Real walkthrough；复用项目启动脚本，capture 不负责启动 |
+| FR-052 | 支持自动登录系统 | 代码/配置已编写，待最终验收 | capture.py fill_env/click；登录流程由实际计划提供 |
+| FR-053 | 支持不同角色账号登录及操作 | 代码/配置已编写，待最终验收 | capture.py role/locale；需真实多账号验证 |
+| FR-054 | 支持自动准备手册演示所需的业务数据 | Agent 流程已定义，待实际运行 | workflow unique demonstration records；需项目数据准备 |
+| FR-055 | 支持自动执行真实业务操作流程 | 代码/配置已编写，待最终验收 | capture.py goto/click/fill/select/assert；browser_fixture.py |
+| FR-056 | 支持自动截取真实系统页面 | 代码/配置已编写，待最终验收 | capture.py screenshot；browser_fixture.py |
+| FR-057 | 支持截取弹窗、表单、列表、详情及操作结果 | 代码/配置已编写，待最终验收 | capture.py locator/page screenshot；需各种页面实测 |
+| FR-058 | 支持完整页面及指定区域截图 | 代码/配置已编写，待最终验收 | capture.py full_page/locator screenshot；需区域实测 |
+| FR-059 | 支持截图中的操作区域、按钮、字段标注 | 代码/配置已编写，待最终验收 | annotate.py 矩形标注；需实际图像测试 |
+| FR-060 | 支持截图中的操作步骤序号标注 | 代码/配置已编写，待最终验收 | annotate.py 编号；需实际图像测试 |
+| FR-061 | 支持截图中敏感信息的自动脱敏 | 部分覆盖，尚有缺项 | capture.py 显式 locator mask；自动敏感字段识别与视觉审查待验 |
+| FR-062 | 支持统一截图分辨率及显示规格 | 代码/配置已编写，待最终验收 | capture.py viewport；需不同规格实测 |
+| FR-063 | 支持截图自动命名及归档 | 代码/配置已编写，待最终验收 | capture.py run_id/step_id.png |
+| FR-064 | 支持截图与操作步骤自动匹配 | 代码/配置已编写，待最终验收 | capture.json step 与 screenshot SHA |
+| FR-065 | 支持复用自动化测试产生的有效截图 | Agent 流程已定义，待实际运行 | workflow 复用 test 截图；需真实版本和角色验证 |
+| FR-066 | 支持失效截图识别与清理 | 部分覆盖，尚有缺项 | manual.py status 孤立资源；自动安全清理尚未实现 |
+| FR-067 | 支持手动提供或替换截图 | Agent 流程已定义，待实际运行 | workflow 手动提供并审核；需资产导入案例 |
+| FR-068 | 支持清理本次生成的临时演示数据 | Agent 流程已定义，待实际运行 | workflow 仅清理本次数据；需真实数据清理验证 |
+| FR-069 | 校验手册与 Spec 需求的一致性 | Agent 流程已定义，待实际运行 | workflow Verification；需 Spec 对照 |
+| FR-070 | 校验手册与实际系统功能的一致性 | Agent 流程已定义，待实际运行 | workflow Verification；需运行系统对照 |
+| FR-071 | 校验操作步骤的真实性及可执行性 | Agent 流程已定义，待实际运行 | capture.py + workflow replay；需完整手册步骤回放 |
+| FR-072 | 校验菜单名称及访问路径的准确性 | Agent 流程已定义，待实际运行 | workflow Verification；需真实菜单对照 |
+| FR-073 | 校验页面字段、按钮及提示信息的准确性 | Agent 流程已定义，待实际运行 | workflow Verification；需字段按钮对照 |
+| FR-074 | 校验业务规则及操作限制的准确性 | Agent 流程已定义，待实际运行 | workflow Verification；需业务规则断言 |
+| FR-075 | 校验用户角色及操作权限的准确性 | Agent 流程已定义，待实际运行 | workflow Verification；需不同权限账号 |
+| FR-076 | 校验截图与当前系统页面的一致性 | Agent 流程已定义，待实际运行 | workflow Verification + asset_hashes；需视觉对照 |
+| FR-077 | 校验截图与文字说明的一致性 | Agent 流程已定义，待实际运行 | workflow Verification；需截图与文字人工/Agent 校验 |
+| FR-078 | 校验功能覆盖的完整性 | Agent 流程已定义，待实际运行 | workflow 独立功能清单；需完整覆盖证据 |
+| FR-079 | 校验文档结构及章节完整性 | 部分覆盖，尚有缺项 | manual.py inspect 基础标题检查；模板完整性语义验证待实测 |
+| FR-080 | 校验图片、链接及章节引用的有效性 | 部分覆盖，尚有缺项 | manual.py inspect 局部链接；锚点与远程链接完整验证未实现 |
+| FR-081 | 校验文档中的敏感信息、内部地址及凭据泄露问题 | 部分覆盖，尚有缺项 | manual.py SECRET/HTML 检查 + capture mask；完整敏感信息检测待补 |
+| FR-082 | 校验客户操作语言的准确性、易读性及统一性 | Agent 流程已定义，待实际运行 | workflow 客户语言审校；需实际文本评审 |
+| FR-083 | 支持自动修复可明确定位的文档问题 | Agent 流程已定义，待实际运行 | workflow 明确问题修复；需实际修复用例 |
+| FR-084 | 支持输出手册质量验证报告 | 部分覆盖，尚有缺项 | manual.py check JSON + workflow；完整可读质量报告未实现 |
+| FR-085 | 支持通过、失败、部分通过、无法验证等状态标识 | 部分覆盖，尚有缺项 | workflow 定义 PASS/FAIL/PARTIAL/BLOCKED；helper 状态粒度不完整 |
+| FR-086 | 禁止将未经实际验证的操作内容标记为已验证 | 部分覆盖，尚有缺项 | manual.py verify 绑定快照及证据 hash；语义证据真实性仍需独立审核 |
+| FR-087 | 支持手册人工审核及确认 | 代码/配置已编写，待最终验收 | require_human_review 配置及证据字段；需真实审批测试 |
+| FR-088 | 支持按业务模块管理操作手册 | 代码/配置已编写，待最终验收 | registry module + select |
+| FR-089 | 支持按业务功能管理手册章节 | 代码/配置已编写，待最终验收 | 稳定 chapter ID 和独立 Markdown |
+| FR-090 | 支持按用户角色管理操作手册 | 代码/配置已编写，待最终验收 | registry role + select |
+| FR-091 | 支持手册及功能章节的唯一标识 | 代码/配置已编写，待最终验收 | ID 格式及唯一性；test_add_select_and_duplicate_rejected |
+| FR-092 | 支持手册与 Spec 的关联管理 | 代码/配置已编写，待最终验收 | registry specs |
+| FR-093 | 支持手册与系统功能、菜单、页面的关联管理 | 代码/配置已编写，待最终验收 | registry routes；菜单字段由正文与 Agent 维护 |
+| FR-094 | 支持手册与截图的关联管理 | 代码/配置已编写，待最终验收 | Markdown assets + capture.json + asset_hashes |
+| FR-095 | 支持手册版本管理 | 代码/配置已编写，待最终验收 | registry version/history |
+| FR-096 | 支持手册与系统发布版本关联 | 代码/配置已编写，待最终验收 | registry release |
+| FR-097 | 支持手册与代码提交版本关联 | 代码/配置已编写，待最终验收 | registry code_ref + snapshot |
+| FR-098 | 支持历史版本查询、比较与恢复 | 部分覆盖，尚有缺项 | workflow Git 历史比较恢复；专用历史查询/恢复命令未实现 |
+| FR-099 | 支持手册变更记录自动生成 | 代码/配置已编写，待最终验收 | manual.py apply history 自动追加 |
+| FR-100 | 支持手册索引自动维护 | 代码/配置已编写，待最终验收 | manual.py apply registry 原子写入 |
+| FR-101 | 支持重复章节、失效章节及孤立资源识别 | 部分覆盖，尚有缺项 | 重复 ID/孤立资源检查；语义重复和失效章节需 Agent |
+| FR-102 | 支持 Markdown 手册维护源的统一管理 | 代码/配置已编写，待最终验收 | docs/manuals/chapters Markdown 维护源 |
+| FR-103 | 支持 Markdown 格式输出 | 代码/配置已编写，待最终验收 | manual.py export md |
+| FR-104 | 支持 Word（DOCX）格式输出 | 代码/配置已编写，待最终验收 | manual.py export docx via Pandoc；实际转换待验 |
+| FR-105 | 支持 PDF 格式输出 | 代码/配置已编写，待最终验收 | manual.py export pdf via configured engine；实际转换待验 |
+| FR-106 | 支持 HTML 格式输出 | 代码/配置已编写，待最终验收 | manual.py export html via Pandoc；实际转换待验 |
+| FR-107 | 支持在线操作手册网站生成 | 部分覆盖，尚有缺项 | workflow MkDocs 指引；站点生成及链接检查未实现 |
+| FR-108 | 支持单功能、单模块手册独立导出 | 代码/配置已编写，待最终验收 | manual.py export --id/--module |
+| FR-109 | 支持多个模块合并导出 | 代码/配置已编写，待最终验收 | manual.py 多次 --id 合并跨模块选择 |
+| FR-110 | 支持完整系统操作手册导出 | 代码/配置已编写，待最终验收 | manual.py export 默认选择全部 |
+| FR-111 | 支持指定用户角色手册导出 | 代码/配置已编写，待最终验收 | manual.py export --role |
+| FR-112 | 支持指定语言手册导出 | 代码/配置已编写，待最终验收 | manual.py export --lang |
+| FR-113 | 支持自定义封面、Logo、字体及配色 | 部分覆盖，尚有缺项 | Pandoc reference_doc；全格式封面/Logo/字体/配色控制未完整实现 |
+| FR-114 | 支持自定义页眉、页脚、水印及页码 | 部分覆盖，尚有缺项 | Word reference_doc；页眉页脚水印页码跨格式未完整实现 |
+| FR-115 | 支持自动生成文档版本信息及修订记录 | 部分覆盖，尚有缺项 | registry version/history；交付文档自动修订记录未完整实现 |
+| FR-116 | 支持图文混排及图片自动排版 | 部分覆盖，尚有缺项 | Pandoc 图文转换；图片排版和分页质量需渲染验证 |
+| FR-117 | 支持可跳转目录及章节索引 | 部分覆盖，尚有缺项 | Pandoc TOC；跨章节可跳转锚点未完整实现 |
+| FR-118 | 支持本次功能变更说明生成 | Agent 流程已定义，待实际运行 | workflow reviewed impact/change notes；需客户版变更说明样例 |
+| FR-119 | 支持客户交付文件自动打包 | 代码/配置已编写，待最终验收 | manual.py export --package |
+| FR-120 | 支持客户交付文档与内部验证报告分离 | 代码/配置已编写，待最终验收 | dist 与 .specify/manual 内部证据分离 |
+| FR-121 | 支持独立 Skill 调用 | Agent 流程已定义，待实际运行 | 标准 SKILL.md；需真实客户端调用 |
+| FR-122 | 支持 Spec Kit Extension 集成 | 代码/配置已编写，待最终验收 | extensions/manual/extension.yml、deliver.md；需 Specify 安装验证 |
+| FR-123 | 支持 Spec Kit Hook 自动触发 | 代码/配置已编写，待最终验收 | extension.yml after_implement；默认 opt-in |
+| FR-124 | 支持功能开发及测试完成后自动执行 | Agent 流程已定义，待实际运行 | deliver.md 先验收 PASS 再运行 manual；需 Hook 实测 |
+| FR-125 | 支持读取 spec.md、plan.md、tasks.md 等规格成果物 | Agent 流程已定义，待实际运行 | SKILL.md Execution 1 读取规格成果物 |
+| FR-126 | 支持读取代码及本次 Git 变更内容 | Agent 流程已定义，待实际运行 | SKILL.md Execution 1 Git 变更分析 |
+| FR-127 | 支持读取 speckit-ext-test 的测试结果及验证成果物 | Agent 流程已定义，待实际运行 | deliver.md + workflow 读取 test 结果；需真实结果格式验证 |
+| FR-128 | 支持自动判断生成、更新或跳过手册 | Agent 流程已定义，待实际运行 | SKILL.md no command 生成/更新/跳过 |
+| FR-129 | 支持与 speckit-ext-git-finish 配套使用 | Agent 流程已定义，待实际运行 | deliver.md handoff Git finish；需串联实测 |
+| FR-130 | 支持手册成果物随功能代码统一提交 | Agent 流程已定义，待实际运行 | workflow Git finish 随代码提交；需实际分支验证 |
+| FR-131 | 支持 CI/CD 流程调用 | 代码/配置已编写，待最终验收 | CLI 及 .github/workflows/manual-skill.yml；业务 CI 集成待验 |
+| FR-132 | 支持手册交付质量门禁配置 | 部分覆盖，尚有缺项 | require_human_review + evidence gate；完整可配置交付门禁未实现 |
+| FR-133 | 支持项目级自动触发开关配置 | 代码/配置已编写，待最终验收 | config auto + deliver.md |
+| FR-134 | 支持指定 Spec 启用或禁用手册生成 | 代码/配置已编写，待最终验收 | config excluded_specs + deliver.md；需真实 Hook 测试 |
+| FR-135 | init：初始化及环境检查 | 代码/配置已编写，待最终验收 | SKILL.md init + manual.py init |
+| FR-136 | 默认命令：自动判断并执行手册生成或更新 | Agent 流程已定义，待实际运行 | SKILL.md no command 自动分析 |
+| FR-137 | generate：生成操作手册 | Agent 流程已定义，待实际运行 | SKILL.md generate |
+| FR-138 | update：增量更新操作手册 | Agent 流程已定义，待实际运行 | SKILL.md update |
+| FR-139 | rebuild：全量重建操作手册 | Agent 流程已定义，待实际运行 | SKILL.md rebuild |
+| FR-140 | check：执行手册质量验证 | 代码/配置已编写，待最终验收 | manual.py check + SKILL.md 语义审核 |
+| FR-141 | export：导出客户交付文档 | 代码/配置已编写，待最终验收 | manual.py export |
+| FR-142 | import：导入已有操作手册 | 部分覆盖，尚有缺项 | import_manual.py 准备转换；完整 Agent 导入待验 |
+| FR-143 | status：查看手册覆盖情况及维护状态 | 代码/配置已编写，待最终验收 | manual.py status；实际功能覆盖率还需 Agent inventory |
+| FR-144 | diff：查看手册变更差异 | 代码/配置已编写，待最终验收 | manual.py diff |
+| FR-145 | help：查看命令及使用说明 | Agent 流程已定义，待实际运行 | SKILL.md help；需客户端实测 |
+| FR-146 | 支持项目级配置及全局默认配置 | 代码/配置已编写，待最终验收 | manual.py 全局及项目 config 合并 |
+| FR-147 | 支持指定手册存储目录及交付目录 | 代码/配置已编写，待最终验收 | config root/dist 路径 |
+| FR-148 | 支持指定手册语言及输出格式 | 部分覆盖，尚有缺项 | config language/formats；Agent 默认格式应用待验 |
+| FR-149 | 支持配置客户文档模板 | 部分覆盖，尚有缺项 | reference_doc；完整多格式模板待补 |
+| FR-150 | 支持配置系统访问地址及登录账号 | 部分覆盖，尚有缺项 | walkthrough base_url/fill_env；项目级登录配置尚无独立标准 |
+| FR-151 | 支持复用项目开发环境及测试配置 | Agent 流程已定义，待实际运行 | workflow 复用现有开发环境与测试配置 |
+| FR-152 | 支持配置截图规格及脱敏规则 | 部分覆盖，尚有缺项 | config viewport + capture masks；全局自动脱敏规则待补 |
+| FR-153 | 支持配置手册生成范围及排除范围 | 部分覆盖，尚有缺项 | CLI scope/excluded_specs；全面配置过滤规则待补 |
+| FR-154 | 支持配置人工审核要求 | 代码/配置已编写，待最终验收 | require_human_review |
+| FR-155 | 支持运行失败后的重试及断点续作 | 部分覆盖，尚有缺项 | workflow 重试及新证据；自动断点续作未实现 |
+| FR-156 | 支持重复执行，避免重复生成章节及资源 | 部分覆盖，尚有缺项 | init 幂等及重复 ID 拒绝；完整重复运行 no-op 待补 |
+| FR-157 | 支持运行过程日志及执行结果记录 | 部分覆盖，尚有缺项 | capture.json/history；完整每次执行日志和汇总待补 |
+| FR-158 | 支持执行异常时保护原有手册 | 代码/配置已编写，待最终验收 | apply 预检查、hash、防并发、异常回滚；进程崩溃恢复待验 |
+| FR-159 | 支持部分功能生成失败时保留已完成成果 | Agent 流程已定义，待实际运行 | workflow 按章节批次保留已完成成果；需部分失败验证 |
+| FR-160 | 支持输出执行结果汇总及待处理事项 | Agent 流程已定义，待实际运行 | SKILL.md Execution 6 汇总与待处理；需真实输出 |
+| FR-161 | 支持 Codex | Agent 流程已定义，待实际运行 | 标准 Skill + README Codex；需实际安装调用 |
+| FR-162 | 支持 Antigravity（反重力） | Agent 流程已定义，待实际运行 | README Antigravity；需实际安装调用 |
+| FR-163 | 支持 Grok Build | Agent 流程已定义，待实际运行 | README Grok Build；需实际安装调用 |
+| FR-164 | 支持 Windows、Linux、macOS | 部分覆盖，尚有缺项 | Python 跨平台设计与 CI；完整三系统实测未完成 |
+| FR-165 | 支持项目级安装与卸载 | Agent 流程已定义，待实际运行 | README -p 安装/卸载；需实际安装器测试 |
+| FR-166 | 支持全局安装与卸载 | Agent 流程已定义，待实际运行 | README -g 安装/卸载；需实际安装器测试 |
+| FR-167 | 支持 Skill 独立安装及版本升级 | Agent 流程已定义，待实际运行 | README 单独安装及 update；需实际安装器测试 |
+| FR-168 | 支持通过 GitHub 仓库分发 | 代码/配置已编写，待最终验收 | GitHub 开发分支已提交；正式发布未合并 |
+| FR-169 | 支持通过 find-skills 发现 | Agent 流程已定义，待实际运行 | 标准 SKILL.md 可发现结构；find-skills 实际检索待验 |
+| FR-170 | 支持通过兼容的 Skill 安装工具安装 | Agent 流程已定义，待实际运行 | README Vercel Skills CLI；实际兼容验证待验 |
+
+## 汇总
+
+- 代码/配置已编写：59
+- Agent 流程已定义：77
+- 部分覆盖或缺项：34
+- 最终验收通过：0 / 170（未进行全部真实客户端、真实系统及交付物端到端验收）
+
+历史 CI：首次运行 49006353859 的 Linux/Python 3.10 和 3.12 各 8 个单元测试通过；Windows 两组因测试临时目录短路径未规范化而失败，已修正测试路径，重新验证以最新 Actions 为准。新增 Chromium、资产变更、压缩包测试及导入/标注能力以实际执行记录为准。
