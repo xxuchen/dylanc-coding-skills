@@ -370,6 +370,58 @@ class Manual:
                 issues.append({"id": ident, "issue": "runtime evidence/review missing, stale or invalid"})
         return {"status": "BLOCKED" if issues else "EVIDENCE_PRESENT", "issues": issues, "snapshot": snapshot, "chapters": list(selected)}, assets
 
+    def orphan_assets(self):
+        entries = self.registry()["chapters"]
+        issues, referenced = self.inspect(entries)
+        if issues:
+            raise ValueError("resolve structural issues before pruning assets")
+        result = {}
+        for path in safe(self.root, "assets").rglob("*"):
+            if path.is_symlink():
+                raise ValueError("symlink in asset directory")
+            if path.is_file():
+                rel = path.relative_to(self.root).as_posix()
+                if rel not in referenced:
+                    result[rel] = sha(path.read_bytes())
+        return result
+
+    def prune_assets(self, plan):
+        """Quarantine only explicitly reviewed, unchanged, unreferenced assets."""
+        approved = plan.get("assets")
+        if plan.get("approved") is not True or not isinstance(approved, dict) or not approved:
+            raise ValueError("asset pruning requires explicit reviewed path/hash list")
+        lock = safe(self.meta, "apply.lock")
+        lock.parent.mkdir(parents=True, exist_ok=True)
+        fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        os.close(fd)
+        moved = []
+        stage = None
+        try:
+            candidates = self.orphan_assets()
+            if any(candidates.get(name) != digest for name, digest in approved.items()):
+                raise ValueError("asset is referenced, missing or changed since review")
+            root = safe(self.meta, "quarantine")
+            root.mkdir(parents=True, exist_ok=True)
+            stage = Path(tempfile.mkdtemp(prefix="assets-", dir=root))
+            atomic(stage / "manifest.json", jbytes({"assets": approved, "at": stamp()}))
+            for name in approved:
+                source = safe(self.root, name)
+                dest = safe(stage, name)
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                if sha(source.read_bytes()) != approved[name]:
+                    raise ValueError("asset changed during quarantine")
+                os.replace(source, dest)
+                moved.append((source, dest))
+            return {"status": "QUARANTINED", "assets": sorted(approved), "path": str(stage)}
+        except Exception:
+            for source, dest in reversed(moved):
+                # Never overwrite a file created by a concurrent human editor.
+                if not source.exists():
+                    os.replace(dest, source)
+            raise
+        finally:
+            lock.unlink(missing_ok=True)
+
     def report(self, selected):
         """Persist an internal check report; never equate hash checks with semantic PASS."""
         result, _ = self.verify(selected)
@@ -461,8 +513,10 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project", default=".")
     sub = parser.add_subparsers(dest="command", required=True)
-    for cmd in ("init", "status", "diff", "snapshot"):
+    for cmd in ("init", "status", "diff", "snapshot", "orphan-assets", "history"):
         sub.add_parser(cmd)
+    prune = sub.add_parser("prune-assets")
+    prune.add_argument("--plan", required=True)
     apply = sub.add_parser("apply")
     apply.add_argument("--plan", required=True)
     for cmd in ("check", "export"):
@@ -488,6 +542,12 @@ def main(argv=None):
             result = {"working_tree": git(m.project, "status", "--short", "--", str(m.root.relative_to(m.project))).decode("utf-8", "replace"), "diff_stat": git(m.project, "diff", "--stat", "HEAD", "--", str(m.root.relative_to(m.project))).decode("utf-8", "replace")}
         elif a.command == "snapshot":
             result = {"snapshot": m.snapshot()}
+        elif a.command == "history":
+            result = {"history": m.registry()["history"]}
+        elif a.command == "orphan-assets":
+            result = {"assets": m.orphan_assets(), "status": "REVIEW_REQUIRED"}
+        elif a.command == "prune-assets":
+            result = m.prune_assets(read_json(Path(a.plan)))
         elif a.command == "apply":
             result = m.apply(read_json(Path(a.plan)))
         else:
