@@ -28,7 +28,7 @@ class Handler(BaseHTTPRequestHandler):
 class CaptureTests(unittest.TestCase):
     def test_real_browser_and_masked_screenshot(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root=Path(tmp)
+            root=Path(tmp).resolve()
             home=root/"home"
             home.mkdir()
             with patch.object(Path,"home",return_value=home):
