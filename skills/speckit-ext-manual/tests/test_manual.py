@@ -183,5 +183,50 @@ class ManualTests(unittest.TestCase):
         self.assertFalse(unused.exists())
         self.assertEqual(b"unused", (Path(result["path"])/"assets/unused.png").read_bytes())
 
+    def test_combined_source_scopes_anchors_and_toc(self):
+        self.add(md="# Order\n[Other](chapters/other.md#steps)\n## Steps\n[Local](#steps)")
+        self.add("other", "# Other\n## Steps\n[Back](chapters/order.md)")
+        selected = self.x.select()
+        sources = {k:(self.x.root/v["source"]).read_text(encoding="utf-8") for k,v in selected.items()}
+        combined = m.combined_source(selected, sources)
+        self.assertIn("1. [Order](#chapter-order)", combined)
+        self.assertIn("[Other](#chapter-other-h2)", combined)
+        self.assertIn("[Local](#chapter-order-h2)", combined)
+        self.assertIn("[Back](#chapter-order)", combined)
+        self.assertIn('<a id="chapter-other-h2"></a>', combined)
+        converted = m.combined_source(selected, sources, False)
+        self.assertIn("## Steps {#chapter-other-h2}", converted)
+        self.assertEqual([], self.x.inspect(selected)[0])
+
+    def test_missing_anchor_and_internal_address(self):
+        self.add(md="# Order\n[Bad](#absent)\n[Dev](http://192.168.1.5/app)")
+        issues, _ = self.x.inspect(self.x.select())
+        self.assertIn("missing or invalid local anchor", [i["issue"] for i in issues])
+        self.assertIn("internal or disallowed URL", [i["issue"] for i in issues])
+
+    def test_required_sections_and_scope(self):
+        self.add()
+        self.x.cfg["required_sections"] = ["Steps"]
+        self.assertIn("missing required section: Steps", [i["issue"] for i in self.x.inspect(self.x.select())[0]])
+        self.x.cfg["exclude_modules"] = ["order"]
+        self.assertEqual({}, self.x.select(apply_scope=True))
+        self.assertEqual(1, len(self.x.select()))
+
+    def test_required_review_checks(self):
+        self.add()
+        entry = self.x.select()["order"]
+        artifact = self.x.meta/"trace.txt"
+        artifact.write_text("fixture", encoding="utf-8")
+        ev = dict(id="order",status="PASS",reviewed=True,source_sha256=entry["sha256"],
+                  snapshot=self.x.snapshot(),code_ref=entry["code_ref"],asset_hashes={},
+                  runtime_evidence=[dict(path=artifact.relative_to(self.root).as_posix(),sha256=m.sha(artifact.read_bytes()))])
+        path = self.x.meta/"evidence/order.json"
+        self.x.cfg["required_review_checks"] = ["privacy"]
+        path.write_text(json.dumps(ev),encoding="utf-8")
+        self.assertEqual("BLOCKED",self.x.verify(self.x.select())[0]["status"])
+        ev["review_checks"] = {"privacy":"PASS"}
+        path.write_text(json.dumps(ev),encoding="utf-8")
+        self.assertEqual("EVIDENCE_PRESENT",self.x.verify(self.x.select())[0]["status"])
+
 if __name__ == "__main__":
     unittest.main()
