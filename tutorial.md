@@ -343,3 +343,24 @@ npx skills remove speckit-ext-test
 - [Grok Build Agents Window Skills](https://docs.grok.com/build/agents-window/skills)
 - [Grok Build Terminal UI Skills](https://github.com/xai-org/grok-build/blob/main/crates/codegen/xai-grok-pager/docs/user-guide/08-skills.md)
 - [Spec Kit](https://github.com/github/spec-kit)
+
+## 9. speckit-ext-manual（开发预览）
+
+待验收及合并后，从主分支安装：
+
+~~~powershell
+npx skills add xxuchen/dylanc-coding-skills --skill speckit-ext-manual -g -a codex antigravity
+~~~
+
+功能开发完成后，在 Agent 对话框执行：
+
+~~~text
+$speckit-ext-test spec=023-order-export
+$speckit-ext-manual init
+$speckit-ext-manual spec=023-order-export
+$speckit-ext-git-finish 将当前分支合并回 develop
+~~~
+
+仅当实际测试 PASS、手册校验及交付审核满足项目要求后进入 Git 收尾。init 只需在每个项目首次执行或配置变化时执行。反重力/Grok Build 按实际客户端命令注册方式使用斜杠或明确自然语言调用。
+
+可选命令：generate、update、rebuild、check、export、import、status、diff、help。手册维护源默认 docs/manuals，内部证据 .specify/manual，客户交付 docs/manuals/dist。安装及使用详见 [Skill README](skills/speckit-ext-manual/README.md)，自动触发见 [Spec Kit Extension](extensions/manual/README.md)。170 项需求完整验收前不得作为正式版本发布。
