@@ -24,3 +24,18 @@ python <installed-skill>/scripts/manual.py export --format md --id order-create-
 The helper never interprets business requirements or executes browser steps. The Agent follows workflow.md for those tasks. Import, generation, rebuild and update are Agent commands; apply accepts explicitly reviewed JSON changes. See assets/change-plan.example.json and assets/evidence.example.json. A structural check cannot independently verify live evidence; export requires per-chapter evidence and an explicit review decision, and the Agent must inspect evidence authenticity. Do not commit private runtime artifacts.
 
 Spec Kit extension adapter is optional, separately installed and disabled by default; consult its README. Runtime installation and multi-client validation pending.
+
+## Real browser capture
+
+Install Python Playwright and Chromium only if this project does not already have a compatible browser runner:
+~~~powershell
+python -m pip install playwright
+python -m playwright install chromium
+~~~
+Review the project's actual non-production endpoints, scope and mask selectors; fill assets/walkthrough.example.json with actual locators and executable assertions. Execute:
+~~~powershell
+python <installed-skill>/scripts/capture.py --plan <reviewed-walkthrough.json>
+~~~
+The helper captures real screenshots under .specify/manual/runs/<run-id> and records actual step results. It does not start the app, provision data, clean up business records, or certify screenshot privacy. Review the output visually and copy only sanitized screenshots to assets. Existing project Playwright may be used instead. Secrets belong in environment variables, not JSON. For dev targets other than loopback, mark the actual remote development endpoint reviewed; no separate test environment is required.
+
+For evidence: run manual.py snapshot, hash the real runtime artifacts, record per-chapter evidence in .specify/manual/evidence/<id>.json. The helper checks metadata, hashes and snapshot but cannot prove semantic accuracy or independent review; the Agent must audit the artifacts before marking them PASS.
