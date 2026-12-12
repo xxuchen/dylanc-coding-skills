@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
 from datetime import datetime, timezone
 
 ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,79}$")
@@ -280,6 +281,10 @@ class Manual:
             good = (ev.get("id") == ident and ev.get("status") == "PASS" and
                     ev.get("reviewed") is True and ev.get("source_sha256") == entry["sha256"] and
                     ev.get("snapshot") == snapshot and ev.get("code_ref") == entry["code_ref"])
+            _, chapter_assets = self.inspect({ident: entry})
+            # Source bytes alone do not protect screenshots or other linked assets.
+            expected_assets = {name: sha(safe(self.root, name).read_bytes()) for name in chapter_assets}
+            good = good and ev.get("asset_hashes") == expected_assets
             if self.cfg.get("require_human_review"):
                 good = good and ev.get("human_approved") is True
             evidence = ev.get("runtime_evidence")
@@ -296,7 +301,7 @@ class Manual:
                 issues.append({"id": ident, "issue": "runtime evidence/review missing, stale or invalid"})
         return {"status": "BLOCKED" if issues else "EVIDENCE_PRESENT", "issues": issues, "snapshot": snapshot, "chapters": list(selected)}, assets
 
-    def export(self, selected, fmt):
+    def export(self, selected, fmt, package=False):
         result, assets = self.verify(selected)
         if result["status"] != "EVIDENCE_PRESENT":
             return result
@@ -340,7 +345,14 @@ class Manual:
                 subprocess.run(args, cwd=stage, check=True)
                 if not out.is_file() or out.stat().st_size == 0:
                     raise ValueError("empty conversion output")
-            return {"status": "EXPORTED_PENDING_RENDER_REVIEW", "path": str(stage), "format": fmt, "chapters": list(selected)}
+            archive = None
+            if package:
+                archive = stage / "manual.zip"
+                with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as z:
+                    for file in sorted(stage.rglob("*")):
+                        if file.is_file() and file != archive:
+                            z.write(file, file.relative_to(stage).as_posix())
+            return {"status": "EXPORTED_PENDING_RENDER_REVIEW", "path": str(stage), "format": fmt, "archive": str(archive) if archive else None, "chapters": list(selected)}
         except Exception:
             shutil.rmtree(stage)
             raise
@@ -361,6 +373,7 @@ def main(argv=None):
         c.add_argument("--lang")
         if cmd == "export":
             c.add_argument("--format", default="md", choices=["md", "html", "docx", "pdf"])
+            c.add_argument("--package", action="store_true")
     a = parser.parse_args(argv)
     try:
         m = Manual(a.project)
@@ -382,7 +395,7 @@ def main(argv=None):
             if a.command == "check":
                 result, _ = m.verify(selected)
             else:
-                result = m.export(selected, a.format)
+                result = m.export(selected, a.format, a.package)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 2 if result.get("status") == "BLOCKED" else 0
     except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError) as e:
