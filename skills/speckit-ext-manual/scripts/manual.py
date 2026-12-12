@@ -20,7 +20,8 @@ SECRET = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----|(?i:\b(?:password|api[_
 DEFAULT = {"root": "docs/manuals", "dist": "docs/manuals/dist", "language": "zh-CN",
            "formats": ["md"], "auto": False, "excluded_specs": [],
            "require_human_review": False, "reference_doc": None,
-           "pdf_engine": None, "viewport": {"width": 1440, "height": 900}}
+           "pdf_engine": None, "viewport": {"width": 1440, "height": 900},
+           "runtime": {"base_url": None, "accounts": {}}, "mask_selectors": []}
 FIELDS = ("module", "title", "role", "lang", "specs", "routes", "version", "release", "code_ref")
 
 def sha(data):
