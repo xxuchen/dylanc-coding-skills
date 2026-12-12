@@ -16,7 +16,7 @@ from capture import run
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
-        body=b"""<!doctype html><html><body><h1>Order</h1><input id="name"><span id="private">DEMO PRIVATE</span><button id="save" onclick="document.querySelector('#result').textContent='Saved'">Save</button><p id="result"></p></body></html>"""
+        body=b"""<!doctype html><html><body><h1>Order</h1><input id="name"><span id="private">DEMO PRIVATE</span><span data-sensitive>DEMO SENSITIVE</span><button id="save" onclick="document.querySelector('#result').textContent='Saved'">Save</button><p id="result"></p></body></html>"""
         self.send_response(200)
         self.send_header("Content-Type","text/html")
         self.send_header("Content-Length",str(len(body)))
@@ -38,22 +38,28 @@ class CaptureTests(unittest.TestCase):
                 thread=threading.Thread(target=server.serve_forever,daemon=True)
                 thread.start()
                 try:
-                    plan={"run_id":"browser-fixture","base_url":"http://127.0.0.1:"+str(server.server_port),
+                    m.cfg["runtime"]={"base_url":"http://127.0.0.1:"+str(server.server_port),
+                                      "accounts":{"customer":{"username_env":"MANUAL_DEMO_USER"}}}
+                    m.cfg["mask_selectors"]=["#private"]
+                    plan={"run_id":"browser-fixture",
                           "non_production_reviewed":True,"role":"customer","locale":"en-US",
                           "steps":[{"id":"open","action":"goto","path":"/"},
                                    {"id":"title","action":"expect_text","selector":"h1","text":"Order"},
-                                   {"id":"name","action":"fill","selector":"#name","value":"Demo"},
+                                   {"id":"name","action":"fill_account","selector":"#name","field":"username"},
                                    {"id":"save","action":"click","selector":"#save"},
                                    {"id":"result","action":"expect_text","selector":"#result","text":"Saved"},
-                                   {"id":"shot","action":"screenshot","masks":["#private"],"privacy_reviewed_plan":True}]}
-                    report=run(m,plan)
+                                   {"id":"shot","action":"screenshot","masks":[],"privacy_reviewed_plan":True}]}
+                    with patch.dict(os.environ, {"MANUAL_DEMO_USER":"Demo"}):
+                        report=run(m,plan)
                     self.assertEqual("PASS_PENDING_VISUAL_REVIEW",report["status"])
                     self.assertEqual(6,len(report["steps"]))
+                    self.assertEqual(2,report["screenshots"][0]["mask_locator_count"])
                     self.assertTrue((root/report["screenshots"][0]["path"]).read_bytes().startswith(b"\x89PNG"))
                     self.assertEqual("PENDING_VISUAL_REVIEW",report["screenshots"][0]["privacy_status"])
                     plan["run_id"]="negative-fixture"
                     plan["steps"][4]["text"]="Incorrect"
-                    self.assertEqual("FAIL",run(m,plan)["status"])
+                    with patch.dict(os.environ, {"MANUAL_DEMO_USER":"Demo"}):
+                        self.assertEqual("FAIL",run(m,plan)["status"])
                 finally:
                     server.shutdown()
                     server.server_close()
