@@ -150,7 +150,8 @@ def run(m, plan):
                                 page.screenshot(full_page=bool(step.get("full_page", False)), **args)
                             screenshots.append({"step":ident, "path":f.relative_to(m.project).as_posix(),
                                                 "sha256":hashlib.sha256(f.read_bytes()).hexdigest(),
-                                                "privacy_status":"PENDING_VISUAL_REVIEW"})
+                                                "privacy_status":"PENDING_VISUAL_REVIEW",
+                                                "mask_locator_count":len(masks)})
                         else:
                             raise ValueError("unsupported action")
                         if origin(page.url) not in allowed:
