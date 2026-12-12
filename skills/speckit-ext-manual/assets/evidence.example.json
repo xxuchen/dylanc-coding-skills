@@ -4,6 +4,12 @@
   "code_ref": "REPLACE",
   "status": "BLOCKED",
   "reviewed": false,
-  "runtime_evidence": [],
-  "notes": "Example only; real evidence required."
+  "runtime_evidence": [
+    {
+      "path": ".specify/manual/runs/example/capture.json",
+      "sha256": "REPLACE"
+    }
+  ],
+  "notes": "Example only; real evidence required.",
+  "snapshot": "REPLACE_WITH_ACTUAL_FINGERPRINT"
 }
