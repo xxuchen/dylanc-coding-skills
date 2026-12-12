@@ -2,6 +2,7 @@
 """Deterministic manual source manager; semantic verification is performed by an Agent."""
 import argparse
 import hashlib
+import importlib.metadata
 import json
 import os
 from pathlib import Path
@@ -65,6 +66,59 @@ def git(project, *args):
     p = subprocess.run(["git", "-C", str(project), *args], capture_output=True, check=True)
     return p.stdout
 
+def inventory(cfg):
+    """Probe actual executable availability, not only PATH presence."""
+    formats = cfg.get("formats", ["md"])
+    specs = [
+        ("git", ["git", "--version"], True),
+        ("python", [sys.executable, "--version"], True),
+        ("node", ["node", "--version"], False),
+        ("npx", ["npx", "--version"], False),
+        ("pandoc", ["pandoc", "--version"], any(f != "md" for f in formats)),
+        ("pdftotext", ["pdftotext", "-v"], False),
+        ("mkdocs", ["mkdocs", "--version"], False),
+        ("playwright", [sys.executable, "-m", "playwright", "--version"], True),
+    ]
+    engine = cfg.get("pdf_engine")
+    if engine in ("xelatex", "lualatex", "pdflatex"):
+        specs.append((engine, [engine, "--version"], "pdf" in formats))
+    result = {}
+    for name, command, required in specs:
+        item = {"required": required, "status": "MISSING", "version": None}
+        if name == "playwright":
+            try:
+                importlib.metadata.version("playwright")
+            except importlib.metadata.PackageNotFoundError:
+                result[name] = item
+                continue
+        if shutil.which(command[0]):
+            try:
+                proc = subprocess.run(command, capture_output=True, text=True,
+                                      encoding="utf-8", errors="replace", timeout=10)
+                output = (proc.stdout or proc.stderr).strip().splitlines()
+                item.update(status="INSTALLED" if proc.returncode == 0 else "UNUSABLE",
+                            version=output[0][:300] if output and proc.returncode == 0 else None)
+            except (OSError, subprocess.TimeoutExpired):
+                item["status"] = "UNUSABLE"
+        result[name] = item
+    # Probe Chromium separately: the Playwright package alone is insufficient.
+    browser = {"required": True, "status": "MISSING", "version": None}
+    if result["playwright"]["status"] == "INSTALLED":
+        probe = ("from playwright.sync_api import sync_playwright\n"
+                 "with sync_playwright() as p:\n"
+                 " b=p.chromium.launch(headless=True); print(b.version); b.close()\n")
+        try:
+            proc = subprocess.run([sys.executable, "-c", probe], capture_output=True,
+                                  text=True, encoding="utf-8", errors="replace", timeout=20)
+            browser.update(status="INSTALLED" if proc.returncode == 0 else "UNUSABLE",
+                           version=proc.stdout.strip()[:300] if proc.returncode == 0 else None)
+        except (OSError, subprocess.TimeoutExpired):
+            browser["status"] = "UNUSABLE"
+    result["chromium"] = browser
+    if "pdf" in formats and not engine:
+        result["pdf_engine"] = {"required": True, "status": "MISSING", "version": None}
+    return result
+
 class Manual:
     def __init__(self, project):
         self.project = Path(project).resolve()
@@ -87,8 +141,8 @@ class Manual:
         self.reg = safe(self.root, "registry.json")
 
     def init(self):
-        tools = {x: shutil.which(x) is not None for x in ["git", "python", "python3", "node", "npx", "pandoc", "xelatex", "mkdocs"]}
-        print(json.dumps({"python_version": sys.version.split()[0], "tool_path_presence_only": tools}, ensure_ascii=False))
+        tools = inventory(self.cfg)
+        print(json.dumps({"tool_inventory": tools}, ensure_ascii=False), flush=True)
         if not self.cfg_path.exists():
             atomic(self.cfg_path, jbytes(self.cfg))
         if not self.reg.exists():
@@ -99,7 +153,8 @@ class Manual:
         template = safe(self.root, "templates/chapter.md")
         if not template.exists():
             atomic(template, "# 功能名称\n\n## 功能介绍\n\n## 前置条件\n\n## 操作步骤\n\n## 字段与规则\n\n## 操作结果\n\n## 常见问题与注意事项\n".encode("utf-8"))
-        return {"status": "INITIALIZED", "root": str(self.root), "config": str(self.cfg_path)}
+        return {"status": "INITIALIZED", "root": str(self.root), "config": str(self.cfg_path),
+                "tools": tools}
 
     def registry(self):
         obj = read_json(self.reg)
@@ -150,6 +205,7 @@ class Manual:
             raise ValueError("empty change plan")
         writes = {}
         seen = set()
+        unchanged = []
         for change in changes:
             ident, action = change["id"], change["action"]
             if not ID.fullmatch(ident) or ident in seen:
@@ -183,9 +239,14 @@ class Manual:
                 if not content.strip() or SECRET.search(content.decode("utf-8")):
                     raise ValueError("empty or potentially sensitive source: " + ident)
                 entry.update({"source": "chapters/" + ident + ".md", "sha256": sha(content)})
+                if action == "update" and before == content and prior == entry:
+                    unchanged.append(ident)
+                    continue
                 reg["chapters"][ident] = entry
                 writes[path] = content
             reg["history"].append({"id": ident, "action": action, "at": stamp(), "reason": change.get("reason", ""), "before": sha(before) if before is not None else None, "after": sha(writes[path]) if writes[path] is not None else None})
+        if not writes:
+            return {"status": "NO_CHANGES", "changes": [], "unchanged": unchanged}
         writes[self.reg] = jbytes(reg)
         # A project-local lock prevents simultaneous helper writes. It does not lock human editors.
         lock = safe(self.meta, "apply.lock")
@@ -199,6 +260,8 @@ class Manual:
             old = {p: p.read_bytes() if p.is_file() else None for p in writes}
             # Recheck preconditions while locked; registry edits by another process must be detected.
             for change in changes:
+                if change["id"] in unchanged:
+                    continue
                 p = safe(self.root, "chapters/" + change["id"] + ".md")
                 expected = change.get("expected_sha256")
                 if change["action"] == "add" and old[p] is not None:
@@ -222,7 +285,7 @@ class Manual:
                 raise
         finally:
             lock.unlink(missing_ok=True)
-        return {"status": "APPLIED", "changes": list(seen)}
+        return {"status": "APPLIED", "changes": sorted(seen - set(unchanged)), "unchanged": unchanged}
 
     def inspect(self, selected):
         issues = []
@@ -277,7 +340,13 @@ class Manual:
             if not evpath.is_file() or snapshot is None:
                 issues.append({"id": ident, "issue": "missing evidence or Git snapshot"})
                 continue
-            ev = read_json(evpath)
+            try:
+                ev = read_json(evpath)
+                if not isinstance(ev, dict):
+                    raise ValueError("invalid evidence")
+            except (OSError, ValueError):
+                issues.append({"id": ident, "issue": "invalid evidence file"})
+                continue
             good = (ev.get("id") == ident and ev.get("status") == "PASS" and
                     ev.get("reviewed") is True and ev.get("source_sha256") == entry["sha256"] and
                     ev.get("snapshot") == snapshot and ev.get("code_ref") == entry["code_ref"])
@@ -300,6 +369,37 @@ class Manual:
             if not good:
                 issues.append({"id": ident, "issue": "runtime evidence/review missing, stale or invalid"})
         return {"status": "BLOCKED" if issues else "EVIDENCE_PRESENT", "issues": issues, "snapshot": snapshot, "chapters": list(selected)}, assets
+
+    def report(self, selected):
+        """Persist an internal check report; never equate hash checks with semantic PASS."""
+        result, _ = self.verify(selected)
+        rows = []
+        for ident in selected:
+            problems = [x["issue"] for x in result["issues"] if x["id"] in (ident, "*")]
+            evpath = safe(self.meta, "evidence/" + ident + ".json")
+            declared = None
+            if evpath.is_file():
+                try:
+                    declared = read_json(evpath).get("status")
+                except (ValueError, OSError, AttributeError):
+                    pass
+            status = "EVIDENCE_PRESENT" if not problems else (
+                declared if declared in ("FAIL", "PARTIAL", "BLOCKED") else "BLOCKED")
+            rows.append({"id": ident, "status": status, "issues": problems})
+        report = dict(result, at=stamp(), chapter_results=rows,
+                      note="Evidence presence does not establish semantic or customer-delivery acceptance.")
+        directory = safe(self.meta, "reports")
+        directory.mkdir(parents=True, exist_ok=True)
+        dest = Path(tempfile.mkdtemp(prefix="check-", dir=directory))
+        atomic(dest / "report.json", jbytes(report))
+        lines = ["# Manual quality check", "", "Status: " + report["status"], "",
+                 report["note"], "", "| Chapter | Status | Issues |", "|---|---|---|"]
+        for row in rows:
+            lines.append("| " + row["id"] + " | " + row["status"] + " | " +
+                         "; ".join(row["issues"]).replace("|", "/").replace("\n", " ") + " |")
+        atomic(dest / "report.md", ("\n".join(lines) + "\n").encode("utf-8"))
+        report["report_path"] = str(dest)
+        return report
 
     def export(self, selected, fmt, package=False):
         result, assets = self.verify(selected)
@@ -372,7 +472,7 @@ def main(argv=None):
         c.add_argument("--role")
         c.add_argument("--lang")
         if cmd == "export":
-            c.add_argument("--format", default="md", choices=["md", "html", "docx", "pdf"])
+            c.add_argument("--format", action="append", choices=["md", "html", "docx", "pdf"])
             c.add_argument("--package", action="store_true")
     a = parser.parse_args(argv)
     try:
@@ -393,9 +493,15 @@ def main(argv=None):
         else:
             selected = m.select(a.id, a.module, a.role, a.lang)
             if a.command == "check":
-                result, _ = m.verify(selected)
+                result = m.report(selected)
             else:
-                result = m.export(selected, a.format, a.package)
+                formats = a.format or m.cfg["formats"]
+                if not isinstance(formats, list) or not formats or any(f not in ("md", "html", "docx", "pdf") for f in formats):
+                    raise ValueError("invalid configured formats")
+                outputs = [m.export(selected, f, a.package) for f in dict.fromkeys(formats)]
+                result = outputs[0] if len(outputs) == 1 else {
+                    "status": "BLOCKED" if any(o["status"] == "BLOCKED" for o in outputs) else "EXPORTED_PENDING_RENDER_REVIEW",
+                    "outputs": outputs}
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 2 if result.get("status") == "BLOCKED" else 0
     except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError) as e:
