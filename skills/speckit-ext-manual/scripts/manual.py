@@ -1,0 +1,388 @@
+#!/usr/bin/env python3
+"""Deterministic manual source manager; semantic verification is performed by an Agent."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from datetime import datetime, timezone
+
+ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,79}$")
+LINK = re.compile(r"!?\[[^\]\n]*\]\(([^)\s]+)(?:\s+[^)]*)?\)")
+SECRET = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----|(?i:\b(?:password|api[_-]?key|access[_-]?token)\s*[:=]\s*['\"]?[^\s'\"<>]{8,})")
+DEFAULT = {"root": "docs/manuals", "dist": "docs/manuals/dist", "language": "zh-CN",
+           "formats": ["md"], "auto": False, "excluded_specs": [],
+           "require_human_review": False, "reference_doc": None,
+           "pdf_engine": None, "viewport": {"width": 1440, "height": 900}}
+FIELDS = ("module", "title", "role", "lang", "specs", "routes", "version", "release", "code_ref")
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+def stamp():
+    return datetime.now(timezone.utc).isoformat()
+
+def read_json(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+def safe(base, value):
+    base = base.resolve()
+    rel = Path(value)
+    if rel.is_absolute() or ".." in rel.parts:
+        raise ValueError("unsafe path: " + str(value))
+    p = base / rel
+    for q in [p, *p.parents]:
+        if q == base:
+            break
+        if q.is_symlink():
+            raise ValueError("symlink is not allowed: " + str(value))
+    p = p.resolve()
+    if not p.is_relative_to(base):
+        raise ValueError("path escapes root")
+    return p
+
+def atomic(path, content):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, name = tempfile.mkstemp(prefix=".manual-", dir=path.parent)
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(content)
+        os.replace(name, path)
+    finally:
+        if os.path.exists(name):
+            os.unlink(name)
+
+def jbytes(obj):
+    return (json.dumps(obj, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+
+def git(project, *args):
+    p = subprocess.run(["git", "-C", str(project), *args], capture_output=True, check=True)
+    return p.stdout
+
+class Manual:
+    def __init__(self, project):
+        self.project = Path(project).resolve()
+        self.meta = safe(self.project, ".specify/manual")
+        self.cfg_path = safe(self.meta, "config.json")
+        self.cfg = dict(DEFAULT)
+        global_cfg = Path.home() / ".config" / "speckit-ext-manual" / "config.json"
+        if global_cfg.is_file():
+            self.cfg.update(read_json(global_cfg))
+        if self.cfg_path.is_file():
+            self.cfg.update(read_json(self.cfg_path))
+        self.root = safe(self.project, self.cfg["root"])
+        self.dist = safe(self.project, self.cfg["dist"])
+        if self.root == self.project or self.dist == self.project or self.root == self.dist:
+            raise ValueError("manual and delivery roots must be distinct project subdirectories")
+        if self.dist in self.root.parents or self.dist == self.meta or self.meta in self.dist.parents or self.root == self.meta or self.meta in self.root.parents:
+            raise ValueError("overlapping source, internal and delivery roots")
+        self.reg = safe(self.root, "registry.json")
+
+    def init(self):
+        tools = {x: shutil.which(x) is not None for x in ["git", "python", "python3", "node", "npx", "pandoc", "xelatex", "mkdocs"]}
+        print(json.dumps({"python_version": sys.version.split()[0], "tool_path_presence_only": tools}, ensure_ascii=False))
+        if not self.cfg_path.exists():
+            atomic(self.cfg_path, jbytes(self.cfg))
+        if not self.reg.exists():
+            atomic(self.reg, jbytes({"schema": 1, "chapters": {}, "history": []}))
+        for directory in ["chapters", "assets", "templates"]:
+            safe(self.root, directory).mkdir(parents=True, exist_ok=True)
+        safe(self.meta, "evidence").mkdir(parents=True, exist_ok=True)
+        template = safe(self.root, "templates/chapter.md")
+        if not template.exists():
+            atomic(template, "# 功能名称\n\n## 功能介绍\n\n## 前置条件\n\n## 操作步骤\n\n## 字段与规则\n\n## 操作结果\n\n## 常见问题与注意事项\n".encode("utf-8"))
+        return {"status": "INITIALIZED", "root": str(self.root), "config": str(self.cfg_path)}
+
+    def registry(self):
+        obj = read_json(self.reg)
+        if obj.get("schema") != 1 or not isinstance(obj.get("chapters"), dict):
+            raise ValueError("invalid registry")
+        for ident, entry in obj["chapters"].items():
+            if not ID.fullmatch(ident) or entry.get("source") != "chapters/" + ident + ".md":
+                raise ValueError("invalid chapter registry entry: " + ident)
+        return obj
+
+    def snapshot(self):
+        # Track current contents, including unstaged and untracked non-ignored files.
+        # Exclude generated manual source, delivery and test/manual evidence.
+        raw = git(self.project, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+        exclude = [self.root, self.dist, self.meta, safe(self.project, ".specify/verification/runs")]
+        digest = hashlib.sha256()
+        for name in sorted(set(os.fsdecode(x) for x in raw.split(b"\0") if x)):
+            path = self.project / name
+            if any(path == e or e in path.parents for e in exclude):
+                continue
+            digest.update(os.fsencode(name) + b"\0")
+            if path.is_symlink():
+                digest.update(os.fsencode(os.readlink(path)))
+            elif path.is_file():
+                with path.open("rb") as f:
+                    for chunk in iter(lambda: f.read(1048576), b""):
+                        digest.update(chunk)
+            else:
+                digest.update(b"MISSING_OR_NONFILE")
+            digest.update(b"\0")
+        return digest.hexdigest()
+
+    def select(self, ids=None, module=None, role=None, lang=None):
+        entries = self.registry()["chapters"]
+        ids = ids or []
+        if set(ids) - set(entries):
+            raise ValueError("unknown chapter ID")
+        result = {k: v for k, v in entries.items() if
+                  (not ids or k in ids) and (not module or v["module"] == module)
+                  and (not role or v["role"] == role) and (not lang or v["lang"] == lang)}
+        return result
+
+    def apply(self, plan):
+        reg = self.registry()
+        changes = plan.get("changes")
+        if not isinstance(changes, list) or not changes:
+            raise ValueError("empty change plan")
+        writes = {}
+        seen = set()
+        for change in changes:
+            ident, action = change["id"], change["action"]
+            if not ID.fullmatch(ident) or ident in seen:
+                raise ValueError("invalid or duplicate chapter ID")
+            seen.add(ident)
+            prior = reg["chapters"].get(ident)
+            path = safe(self.root, "chapters/" + ident + ".md")
+            before = path.read_bytes() if path.is_file() else None
+            if action == "add":
+                if prior or path.exists():
+                    raise ValueError("chapter already exists: " + ident)
+            elif action in ("update", "remove"):
+                if not prior or before is None:
+                    raise ValueError("chapter not found: " + ident)
+                if change.get("expected_sha256") != sha(before):
+                    raise ValueError("unexpected source hash: " + ident)
+                if sha(before) != prior.get("sha256") and change.get("human_edit_reviewed") is not True:
+                    raise ValueError("human edit requires explicit review: " + ident)
+            else:
+                raise ValueError("unknown action")
+            if action == "remove":
+                if change.get("approved_removal") is not True or not change.get("reason"):
+                    raise ValueError("removal requires reviewed reason")
+                del reg["chapters"][ident]
+                writes[path] = None
+            else:
+                entry = dict(change["entry"])
+                if any(not entry.get(k) for k in FIELDS if k not in ("specs", "routes")) or any(not isinstance(entry.get(k), list) for k in ("specs", "routes")):
+                    raise ValueError("incomplete entry: " + ident)
+                content = change["markdown"].encode("utf-8")
+                if not content.strip() or SECRET.search(content.decode("utf-8")):
+                    raise ValueError("empty or potentially sensitive source: " + ident)
+                entry.update({"source": "chapters/" + ident + ".md", "sha256": sha(content)})
+                reg["chapters"][ident] = entry
+                writes[path] = content
+            reg["history"].append({"id": ident, "action": action, "at": stamp(), "reason": change.get("reason", ""), "before": sha(before) if before is not None else None, "after": sha(writes[path]) if writes[path] is not None else None})
+        writes[self.reg] = jbytes(reg)
+        # A project-local lock prevents simultaneous helper writes. It does not lock human editors.
+        lock = safe(self.meta, "apply.lock")
+        lock.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except FileExistsError:
+            raise ValueError("another apply may be running; inspect lock before recovery")
+        os.close(fd)
+        try:
+            old = {p: p.read_bytes() if p.is_file() else None for p in writes}
+            # Recheck preconditions while locked; registry edits by another process must be detected.
+            for change in changes:
+                p = safe(self.root, "chapters/" + change["id"] + ".md")
+                expected = change.get("expected_sha256")
+                if change["action"] == "add" and old[p] is not None:
+                    raise ValueError("concurrent add")
+                if change["action"] != "add" and (old[p] is None or sha(old[p]) != expected):
+                    raise ValueError("concurrent source change")
+            current = self.registry()
+            # Check registry entry count/history against the plan's prior snapshot length.
+            if len(current["history"]) != len(reg["history"]) - len(changes):
+                raise ValueError("registry changed during apply")
+            try:
+                for p, content in writes.items():
+                    if content is None:
+                        p.unlink()
+                    else:
+                        atomic(p, content)
+            except Exception:
+                for p, content in old.items():
+                    if content is None:
+                        p.unlink(missing_ok=True)
+                    else:
+                        atomic(p, content)
+                raise
+        finally:
+            lock.unlink(missing_ok=True)
+        return {"status": "APPLIED", "changes": list(seen)}
+
+    def inspect(self, selected):
+        issues = []
+        if not selected:
+            issues.append({"id": "*", "issue": "no chapters selected"})
+        referenced = set()
+        for ident, entry in selected.items():
+            path = safe(self.root, entry["source"])
+            if not path.is_file():
+                issues.append({"id": ident, "issue": "missing source"})
+                continue
+            data = path.read_bytes()
+            if sha(data) != entry["sha256"]:
+                issues.append({"id": ident, "issue": "source hash differs from registry"})
+            content = data.decode("utf-8")
+            if not re.search(r"(?m)^#\s+\S", content):
+                issues.append({"id": ident, "issue": "missing chapter title"})
+            if SECRET.search(content):
+                issues.append({"id": ident, "issue": "possible credential; inspect manually"})
+            for target in LINK.findall(content):
+                if target.startswith("#") or target.startswith(("https://", "http://", "mailto:")):
+                    continue
+                # Source uses root-relative asset references, not arbitrary filesystem paths.
+                raw = target.split("#", 1)[0]
+                try:
+                    asset = safe(self.root, raw)
+                    if not asset.is_file():
+                        raise ValueError("missing target")
+                    if raw.startswith("assets/"):
+                        referenced.add(raw)
+                    elif raw.startswith("chapters/"):
+                        if asset.stem not in selected:
+                            raise ValueError("cross-chapter reference outside selection")
+                    else:
+                        raise ValueError("only assets/ and chapters/ links allowed")
+                except ValueError:
+                    issues.append({"id": ident, "issue": "missing or unsafe local reference", "target": raw})
+        return issues, referenced
+
+    def verify(self, selected):
+        issues, assets = self.inspect(selected)
+        try:
+            snapshot = self.snapshot()
+        except (OSError, subprocess.CalledProcessError):
+            snapshot = None
+        for ident, entry in selected.items():
+            evpath = safe(self.meta, "evidence/" + ident + ".json")
+            if not evpath.is_file() or snapshot is None:
+                issues.append({"id": ident, "issue": "missing evidence or Git snapshot"})
+                continue
+            ev = read_json(evpath)
+            good = (ev.get("id") == ident and ev.get("status") == "PASS" and
+                    ev.get("reviewed") is True and ev.get("source_sha256") == entry["sha256"] and
+                    ev.get("snapshot") == snapshot and ev.get("code_ref") == entry["code_ref"])
+            if self.cfg.get("require_human_review"):
+                good = good and ev.get("human_approved") is True
+            evidence = ev.get("runtime_evidence")
+            if not isinstance(evidence, list) or not evidence:
+                good = False
+            else:
+                for item in evidence:
+                    try:
+                        f = safe(self.project, item["path"])
+                        good = good and f.is_file() and sha(f.read_bytes()) == item["sha256"]
+                    except (ValueError, OSError, KeyError, TypeError):
+                        good = False
+            if not good:
+                issues.append({"id": ident, "issue": "runtime evidence/review missing, stale or invalid"})
+        return {"status": "BLOCKED" if issues else "EVIDENCE_PRESENT", "issues": issues, "snapshot": snapshot, "chapters": list(selected)}, assets
+
+    def export(self, selected, fmt):
+        result, assets = self.verify(selected)
+        if result["status"] != "EVIDENCE_PRESENT":
+            return result
+        if fmt not in ("md", "html", "docx", "pdf"):
+            raise ValueError("unsupported format")
+        if fmt != "md" and not shutil.which("pandoc"):
+            raise ValueError("Pandoc missing")
+        if fmt == "pdf" and not self.cfg.get("pdf_engine"):
+            raise ValueError("configure trusted PDF engine first")
+        # New delivery directory per export; never replace previous deliveries.
+        self.dist.mkdir(parents=True, exist_ok=True)
+        stage = Path(tempfile.mkdtemp(prefix="manual-", dir=self.dist))
+        try:
+            chunks = []
+            for ident, entry in selected.items():
+                text = safe(self.root, entry["source"]).read_text(encoding="utf-8")
+                # Do not leave links to absent source files in the combined output.
+                for target in LINK.findall(text):
+                    if target.startswith("chapters/"):
+                        raise ValueError("combined export requires resolving chapter links to anchors")
+                chunks.append(text)
+            combined = "\n\n".join(chunks) + "\n"
+            md = stage / "manual.md"
+            atomic(md, combined.encode("utf-8"))
+            for name in assets:
+                target = safe(stage, name)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(safe(self.root, name), target)
+            if fmt != "md":
+                out = stage / ("manual." + fmt)
+                args = ["pandoc", str(md), "--from=markdown-raw_html", "--standalone", "--toc", "--number-sections", "--resource-path=" + str(stage), "-o", str(out)]
+                if fmt == "html":
+                    args.append("--embed-resources")
+                if fmt == "docx" and self.cfg.get("reference_doc"):
+                    args.extend(["--reference-doc", str(safe(self.project, self.cfg["reference_doc"]))])
+                if fmt == "pdf":
+                    engine = self.cfg["pdf_engine"]
+                    if engine not in ("xelatex", "lualatex", "pdflatex"):
+                        raise ValueError("unsupported PDF engine")
+                    args.extend(["--pdf-engine", engine])
+                subprocess.run(args, cwd=stage, check=True)
+                if not out.is_file() or out.stat().st_size == 0:
+                    raise ValueError("empty conversion output")
+            return {"status": "EXPORTED_PENDING_RENDER_REVIEW", "path": str(stage), "format": fmt, "chapters": list(selected)}
+        except Exception:
+            shutil.rmtree(stage)
+            raise
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--project", default=".")
+    sub = parser.add_subparsers(dest="command", required=True)
+    for cmd in ("init", "status", "diff", "snapshot"):
+        sub.add_parser(cmd)
+    apply = sub.add_parser("apply")
+    apply.add_argument("--plan", required=True)
+    for cmd in ("check", "export"):
+        c = sub.add_parser(cmd)
+        c.add_argument("--id", action="append")
+        c.add_argument("--module")
+        c.add_argument("--role")
+        c.add_argument("--lang")
+        if cmd == "export":
+            c.add_argument("--format", default="md", choices=["md", "html", "docx", "pdf"])
+    a = parser.parse_args(argv)
+    try:
+        m = Manual(a.project)
+        if a.command == "init":
+            result = m.init()
+        elif a.command == "status":
+            entries = m.registry()["chapters"]
+            issues, refs = m.inspect(entries)
+            orphan = [p.relative_to(m.root).as_posix() for p in safe(m.root, "assets").rglob("*") if p.is_file() and p.relative_to(m.root).as_posix() not in refs]
+            result = {"chapters": entries, "structural_issues": issues, "unreferenced_assets_review_only": orphan}
+        elif a.command == "diff":
+            result = {"working_tree": git(m.project, "status", "--short", "--", str(m.root.relative_to(m.project))).decode("utf-8", "replace"), "diff_stat": git(m.project, "diff", "--stat", "HEAD", "--", str(m.root.relative_to(m.project))).decode("utf-8", "replace")}
+        elif a.command == "snapshot":
+            result = {"snapshot": m.snapshot()}
+        elif a.command == "apply":
+            result = m.apply(read_json(Path(a.plan)))
+        else:
+            selected = m.select(a.id, a.module, a.role, a.lang)
+            if a.command == "check":
+                result, _ = m.verify(selected)
+            else:
+                result = m.export(selected, a.format)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 2 if result.get("status") == "BLOCKED" else 0
+    except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError) as e:
+        print(json.dumps({"status": "BLOCKED", "reason": str(e)}, ensure_ascii=False), file=sys.stderr)
+        return 2
+
+if __name__ == "__main__":
+    sys.exit(main())
