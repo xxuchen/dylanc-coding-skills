@@ -2,7 +2,7 @@
 
 Spec-driven automated acceptance / 规格驱动自动化验收
 
-Version 0.2.1 — tool-first initialization and readiness reporting; real client/project validation pending.
+Version 0.2.2 — tool-first reporting, reuse development environment by default; real client/project validation pending.
 
 ## Install and invoke
 
@@ -26,13 +26,13 @@ In the project, explicitly invoke:
     $speckit-ext-test doctor
     $speckit-ext-test 订单导出功能
 
-`init` inventories manifests, reuses installed tools, adds only required compatible test dependencies with the native project package manager, configures isolated test services and performs safe smoke checks. `doctor` is read-only and reports READY/BLOCKED with actionable missing components. It never installs dependencies. It may run reviewed read-only live probes against already running services; acceptance starts approved services before live readiness checks. Acceptance never silently installs tools. See [setup workflow](references/setup.md) for supported stacks, safety, migration and diagnostic commands.
+`init` inventories manifests, reuses installed tools, adds only required compatible test dependencies with the native project package manager, reuses the existing non-production development configuration/services and performs actual availability checks. `doctor` is read-only and reports READY/BLOCKED with actionable missing components. It never installs dependencies. It may run reviewed read-only live probes against already running services; acceptance starts approved services before live readiness checks. Acceptance never silently installs tools. See [setup workflow](references/setup.md) for supported stacks, safety, migration and diagnostic commands.
 
 Both init and doctor report the complete tool checklist first (requirement level, actual installation status, version/evidence, and action), then project status. Init publishes a preliminary checklist before changing dependencies or configuration, and refreshes it in the final response. See [reporting contract](references/tool-report.md) and [tool catalog](assets/tool-catalog.json). Local tool readiness is separate from real application readiness.
 
 ## Prerequisites and artifacts
 
-- Git and Python 3.10+ for the evidence runner; application-specific test frameworks and a safe isolated environment for real checks.
+- Git and Python 3.10+ for the evidence runner; application-specific test frameworks and a usable non-production development or test environment for real checks. Dev/test may share the database, schema and configuration; no isolation approval is required in default development mode. See [environment policy](references/environment-policy.md).
 - Run explicit init before acceptance; see assets/project-config.example.json. Existing v1 configurations are preserved and migrated explicitly. A unique run plan is frozen after test design, before real execution.
 - Artifacts: .specify/verification/runs/<run-id>/ with plan, snapshot, job logs, JUnit XML, review, metrics, gate.json and report.md. Keep raw artifacts local and free of secrets. Test assets remain in project test directories.
 - PASS / FAIL / BLOCKED. Independent design/review, real UI/API/DB as applicable, regression, coverage and project risk gates. Missing evidence blocks strict PASS.

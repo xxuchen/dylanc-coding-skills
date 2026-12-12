@@ -87,7 +87,7 @@ def fixture(name, fault, expected, code, output):
             command(root, SETUP, "init", env=env)
             cfg = root / ".specify/verification/config.json"
             config = json.loads(cfg.read_text(encoding="utf-8"))
-            config["environment"].update(approved=True, approval_reference="synthetic loopback CI fixture",
+            config["environment"].update(mode="development", name="dev",
                                          frontend_url=env["FIXTURE_BASE_URL"], backend_url=env["FIXTURE_BASE_URL"],
                                          database_identity="disposable SQLite file")
             config["readiness"] = {"assessment_complete": True,
@@ -105,7 +105,7 @@ def fixture(name, fault, expected, code, output):
             invalid = ref("test_invalid_quantity")
             regression = ref("test_existing_order_regression")
             plan = {"target": "CI synthetic fixture: " + name, "baseline": "fixture commit",
-                    "environment": "loopback, isolated SQLite", "requirements": {
+                    "environment": "loopback development HTTP and SQLite reused for test checks", "requirements": {
                         "FR-001": ref("missing_case") if name == "missing_mapping" else browser,
                         "FR-002": api, "FR-003": invalid},
                     "scenarios": {"SC-001": browser, "SC-002": invalid, "SC-003": regression},

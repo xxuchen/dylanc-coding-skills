@@ -12,3 +12,5 @@ Local reproduction (from repository root):
 Linux may require Playwright system dependencies (install --with-deps chromium on a disposable runner). Evidence is synthetic and uploaded for 14 days in GitHub Actions. Check actual workflow status and artifacts before claiming validation. No feature acceptance hook is installed in consumer projects.
 
 Version policy: v0.2.0 remains a preview until client and real project pilots pass.
+
+Development mode regression (v0.2.2): the real fixture uses the same running local application/database for readiness and acceptance without an isolation approval field. Unit tests cover legacy v2 config, explicit isolated policy and production rejection. The fixture is disposable; consumer projects must protect existing development data.

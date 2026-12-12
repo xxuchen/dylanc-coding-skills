@@ -1,6 +1,6 @@
 # DylanC Coding Skills 安装与使用教程
 
-版本：speckit-ext-test v0.2.1 / speckit-ext-git-finish v0.1.1  
+版本：speckit-ext-test v0.2.2 / speckit-ext-git-finish v0.1.1  
 更新日期：2026-12-11  
 仓库：https://github.com/xxuchen/dylanc-coding-skills
 
@@ -127,7 +127,7 @@ npx skills list
 $speckit-ext-test init
 ```
 
-Agent 先输出完整工具清单（要求级别、安装状态、版本及依据、本次操作），再复用或按需补齐兼容的测试组件、配置启动方式及隔离环境，并执行安全冒烟检查。最终报告先展示更新后的工具清单，再汇报项目及真实联调状态；工具就绪与项目就绪分别判断。配置保存在 .specify/verification/config.json。需提供可用的测试账号、数据库及第三方沙箱；禁止连接生产数据库或触发真实外部业务。init 可重复执行，保留已有配置。
+Agent 先输出完整工具清单（要求级别、安装状态、版本及依据、本次操作），再复用或按需补齐兼容的测试组件、复用现有开发配置和启动方式，并检查组件、服务及连接的实际可用性。最终报告先展示更新后的工具清单，再汇报项目及真实联调状态；工具就绪与项目就绪分别判断。配置保存在 .specify/verification/config.json。默认 environment.mode=development，允许开发与测试共用数据库、Schema、账号、缓存及服务，不要求独立测试环境或隔离审批。旧版 v2 配置没有 mode 时按 development 处理，approved=false 不再阻断。仅项目明确要求隔离时启用 isolated-test 模式。禁止连接生产数据库或触发真实外部业务；初始化数据库检查采用只读查询，功能验收保护已有数据并仅清理本次测试数据。init 可重复执行，保留已有配置。
 
 ```text
 $speckit-ext-test doctor
@@ -333,7 +333,7 @@ npx skills remove speckit-ext-test
 
 ## 8. 验证状态与官方参考
 
-测试 Skill v0.2.0 的 GitHub Actions 六个任务均通过；v0.2.1 的新增工具清单及报告规则需以最新 CI 和实际客户端验证结果为准。历史验证覆盖：Windows/Linux × Python 3.10/3.12 自测，以及 Windows/Linux 的真实 Chromium + HTTP + SQLite 示例工程和故障注入验证。真实 Coding Agent 的独立协作、复杂企业级项目、依赖自动初始化及各客户端完整安装仍需试点。Git 收尾 Skill 的实际客户端及复杂分支场景也需进一步验证。当前均为工程试点版本。
+测试 Skill v0.2.0 的 GitHub Actions 六个任务均通过；v0.2.2 的新增工具清单、报告规则及开发环境复用机制需以最新 CI 和实际客户端验证结果为准。历史验证覆盖：Windows/Linux × Python 3.10/3.12 自测，以及 Windows/Linux 的真实 Chromium + HTTP + SQLite 示例工程和故障注入验证。真实 Coding Agent 的独立协作、复杂企业级项目、依赖自动初始化及各客户端完整安装仍需试点。Git 收尾 Skill 的实际客户端及复杂分支场景也需进一步验证。当前均为工程试点版本。
 
 - [仓库源码](https://github.com/xxuchen/dylanc-coding-skills)
 - [云端验证记录](https://github.com/xxuchen/dylanc-coding-skills/actions/runs/48620063158)
