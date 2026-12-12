@@ -1,0 +1,25 @@
+{
+  "run_id": "order-demo-001",
+  "base_url": "http://127.0.0.1:8080",
+  "non_production_reviewed": false,
+  "role": "customer",
+  "locale": "zh-CN",
+  "steps": [
+    {
+      "id": "open",
+      "action": "goto",
+      "path": "/orders"
+    },
+    {
+      "id": "heading",
+      "action": "expect_visible",
+      "selector": "h1"
+    },
+    {
+      "id": "capture",
+      "action": "screenshot",
+      "masks": [],
+      "privacy_reviewed_plan": false
+    }
+  ]
+}
