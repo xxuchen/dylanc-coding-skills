@@ -11,6 +11,12 @@ Reusable engineering skills for AI coding agents, including Git workflows, SDD, 
 | [speckit-ext-git-finish](skills/speckit-ext-git-finish/SKILL.md) | Verified local commit, merge and branch cleanup / 开发收尾：提交、合并、回归验证、删除临时分支 | v0.1.1 — renamed, runtime validation pending |
 | [speckit-ext-test](skills/speckit-ext-test/SKILL.md) | Spec-driven manual acceptance, real runtime tests and evidence gates / 手动触发规格驱动测试与验收 | v0.2.2 — shared development environment support, client validation pending |
 
+| [speckit-ext-manual](skills/speckit-ext-manual/SKILL.md) | Customer operation manuals / 客户操作手册生成与增量更新 | v0.1.0-dev — acceptance incomplete |
+
+## Customer manuals / 客户操作手册
+
+Initialize and run speckit-ext-manual after successful feature verification and before Git finish. See [usage](skills/speckit-ext-manual/README.md), [requirements baseline](skills/speckit-ext-manual/references/requirements.md), and [optional Spec Kit adapter](extensions/manual/README.md). Existing test and Git finish skills remain independent.
+
 ## Spec-driven verification / 规格驱动测试
 
 Install and use `speckit-ext-test` independently of the finishing skill:
