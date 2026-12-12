@@ -53,13 +53,45 @@ def prepare(m, source):
         shutil.rmtree(dest)
         raise
 
+def commit_import(m, plan):
+    """Register reviewed text chapters from a prepared import; never overwrite existing IDs."""
+    if plan.get("reviewed") is not True:
+        raise ValueError("import requires review of conversion losses and chapter mapping")
+    draft = safe(m.meta, plan["draft"])
+    if not draft.is_relative_to(safe(m.meta, "imports")) or draft.name != "draft.md":
+        raise ValueError("draft must be a prepared import")
+    data = draft.read_bytes()
+    if hashlib.sha256(data).hexdigest() != plan.get("draft_sha256"):
+        raise ValueError("draft changed since review")
+    records = plan.get("chapters")
+    if not isinstance(records, list) or not records:
+        raise ValueError("reviewed chapter mapping required")
+    lines = data.decode("utf-8").splitlines(keepends=True)
+    changes = []
+    previous_end = 0
+    for record in records:
+        first, end = record["first_line"], record["last_line"]
+        if type(first) is not int or type(end) is not int or not previous_end < first <= end <= len(lines):
+            raise ValueError("invalid or overlapping chapter ranges")
+        previous_end = end
+        content = "".join(lines[first-1:end]).strip() + "\n"
+        # Images and links must be normalized and assets copied/reviewed separately.
+        content = record.get("reviewed_markdown", content)
+        changes.append({"id":record["id"],"action":"add","entry":record["entry"],
+                        "markdown":content,"reason":"reviewed existing manual import"})
+    return m.apply({"changes":changes})
+
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project",default=".")
-    parser.add_argument("--source",required=True)
+    mode=parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--source")
+    mode.add_argument("--commit-plan")
     args=parser.parse_args()
     try:
-        print(json.dumps(prepare(Manual(args.project),args.source),ensure_ascii=False,indent=2))
-    except (OSError,ValueError,subprocess.CalledProcessError) as exc:
+        m=Manual(args.project)
+        result=prepare(m,args.source) if args.source else commit_import(m,json.loads(Path(args.commit_plan).read_text(encoding="utf-8")))
+        print(json.dumps(result,ensure_ascii=False,indent=2))
+    except (OSError,ValueError,KeyError,TypeError,subprocess.CalledProcessError) as exc:
         print(json.dumps({"status":"BLOCKED","reason":str(exc)},ensure_ascii=False),file=sys.stderr)
         sys.exit(2)
