@@ -26,6 +26,10 @@ class ManualTests(unittest.TestCase):
         (self.root / "app.txt").write_text("v1")
         subprocess.run(["git", "-C", str(self.root), "add", "app.txt"], check=True)
         self.x = m.Manual(self.root)
+        # Unit tests must not repeatedly launch a browser or depend on local tools.
+        probe = patch.object(m, "inventory", return_value={})
+        probe.start()
+        self.addCleanup(probe.stop)
         self.x.init()
 
     def entry(self, title="Order"):
@@ -130,6 +134,38 @@ class ManualTests(unittest.TestCase):
         self.assertGreaterEqual(len(issues),2)
         with self.assertRaises(ValueError):
             m.safe(self.root,"../escape")
+
+    def test_repeat_update_is_noop(self):
+        self.add()
+        before = self.x.reg.read_bytes()
+        prior = self.x.select()["order"]
+        result = self.x.apply({"changes":[dict(action="update", id="order",
+            expected_sha256=prior["sha256"], entry=self.entry(),
+            markdown="# Order\n\nClick Create.")]})
+        self.assertEqual("NO_CHANGES", result["status"])
+        self.assertEqual(before, self.x.reg.read_bytes())
+
+    def test_quality_report_is_internal(self):
+        self.add()
+        path = self.x.meta / "evidence/order.json"
+        path.write_text(json.dumps({"status":"PARTIAL"}), encoding="utf-8")
+        result = self.x.report(self.x.select())
+        self.assertEqual("BLOCKED", result["status"])
+        self.assertEqual("PARTIAL", result["chapter_results"][0]["status"])
+        folder = Path(result["report_path"])
+        self.assertTrue(folder.is_relative_to(self.x.meta))
+        self.assertTrue((folder/"report.md").is_file())
+        self.assertTrue((folder/"report.json").is_file())
+        path.write_text("{broken json", encoding="utf-8")
+        self.assertEqual("BLOCKED", self.x.report(self.x.select())["status"])
+
+    def test_export_uses_configured_formats(self):
+        self.add()
+        cfg = dict(self.x.cfg, formats=["md", "html"])
+        m.atomic(self.x.cfg_path, m.jbytes(cfg))
+        with patch.object(m.Manual, "export", return_value={"status":"EXPORTED_PENDING_RENDER_REVIEW"}) as export:
+            self.assertEqual(0, m.main(["--project", str(self.root), "export"]))
+            self.assertEqual(["md","html"], [c.args[1] for c in export.call_args_list])
 
 if __name__ == "__main__":
     unittest.main()
