@@ -3,6 +3,8 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import shutil
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -227,6 +229,46 @@ class ManualTests(unittest.TestCase):
         ev["review_checks"] = {"privacy":"PASS"}
         path.write_text(json.dumps(ev),encoding="utf-8")
         self.assertEqual("EVIDENCE_PRESENT",self.x.verify(self.x.select())[0]["status"])
+
+    def test_reviewed_import(self):
+        # Load import helper against the same Manual module.
+        spec = importlib.util.spec_from_file_location("manual_import_fixture", P.with_name("import_manual.py"))
+        imp = importlib.util.module_from_spec(spec)
+        with patch.dict(sys.modules, {"manual":m}):
+            spec.loader.exec_module(imp)
+        source = self.root/"existing.md"
+        source.write_text("# Existing\nDo this.\n\n# Second\nDo that.\n",encoding="utf-8")
+        prepared = imp.prepare(self.x, source)
+        draft = Path(prepared["draft"])
+        plan = dict(reviewed=True,draft=draft.relative_to(self.x.meta).as_posix(),
+                    draft_sha256=m.sha(draft.read_bytes()),chapters=[
+                        dict(id="existing",entry=self.entry("Existing"),first_line=1,last_line=3),
+                        dict(id="second",entry=self.entry("Second"),first_line=4,last_line=5)])
+        self.assertEqual("APPLIED",imp.commit_import(self.x,plan)["status"])
+        self.assertEqual({"existing","second"},set(self.x.select()))
+        self.assertEqual("# Existing\nDo this.\n",(self.x.root/"chapters/existing.md").read_text(encoding="utf-8"))
+        with self.assertRaises(ValueError):
+            imp.commit_import(self.x,plan)
+        self.assertEqual("# Existing\nDo this.\n\n# Second\nDo that.\n",source.read_text(encoding="utf-8"))
+
+    @unittest.skipUnless(shutil.which("pandoc"), "Pandoc unavailable")
+    def test_real_site_and_docx_export(self):
+        self.add(md="# Order\n[Steps](#steps)\n## Steps\nClick Save.")
+        entry = self.x.select()["order"]
+        artifact = self.x.meta/"trace.txt"
+        artifact.write_text("synthetic gate fixture",encoding="utf-8")
+        ev=dict(id="order",status="PASS",reviewed=True,source_sha256=entry["sha256"],
+                snapshot=self.x.snapshot(),code_ref=entry["code_ref"],asset_hashes={},
+                runtime_evidence=[dict(path=artifact.relative_to(self.root).as_posix(),sha256=m.sha(artifact.read_bytes()))])
+        m.atomic(self.x.meta/"evidence/order.json",m.jbytes(ev))
+        site=self.x.export(self.x.select(),"site")
+        self.assertEqual("EXPORTED_PENDING_RENDER_REVIEW",site["status"])
+        html=(Path(site["path"])/"index.html").read_text(encoding="utf-8")
+        self.assertIn('id="chapter-order-h2"',html)
+        self.assertIn('href="#chapter-order-h2"',html)
+        self.assertIn("Revision history",html)
+        doc=self.x.export(self.x.select(),"docx")
+        self.assertTrue((Path(doc["path"])/"manual.docx").read_bytes().startswith(b"PK"))
 
 if __name__ == "__main__":
     unittest.main()
