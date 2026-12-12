@@ -29,7 +29,15 @@ def run(m, plan):
     root = safe(m.meta, "runs/" + run_id)
     if root.exists():
         raise ValueError("run ID already exists")
-    base = plan["base_url"]
+    runtime = m.cfg.get("runtime", {})
+    base = plan.get("base_url") or runtime.get("base_url")
+    if not base:
+        raise ValueError("configure development base URL")
+    role = plan.get("role", "unspecified")
+    account = runtime.get("accounts", {}).get(role, {})
+    mask_selectors = m.cfg.get("mask_selectors", [])
+    if not isinstance(mask_selectors, list) or not all(isinstance(v, str) and v.strip() for v in mask_selectors):
+        raise ValueError("invalid configured mask selectors")
     main_origin = origin(base)
     allowed = {main_origin, *(origin(s) for s in plan.get("dev_origins", []))}
     # Review actual target against project config; never assume a hostname is safe by name.
@@ -90,6 +98,14 @@ def run(m, plan):
                         elif action == "fill_env":
                             # Do not record names or values in runtime output.
                             loc.fill(os.environ[step["env"]])
+                        elif action == "fill_account":
+                            field = step.get("field")
+                            if field not in ("username", "password"):
+                                raise ValueError("unsupported account field")
+                            env = account.get(field + "_env")
+                            if not isinstance(env, str) or not env:
+                                raise ValueError("account environment variable not configured")
+                            loc.fill(os.environ[env])
                         elif action == "select":
                             loc.select_option(value=step["value"])
                         elif action == "check":
@@ -113,6 +129,17 @@ def run(m, plan):
                                 if candidate.count() == 0:
                                     raise ValueError("configured mask not found")
                                 masks.append(candidate)
+                            # Built-in privacy masks and project rules apply whenever present.
+                            # This is a baseline; visual review must still cover business PII.
+                            automatic = [
+                                "input[type=password]", "input[autocomplete=current-password]",
+                                "input[autocomplete=new-password]", "[data-sensitive]",
+                                "[data-private]", "[data-pii]",
+                            ] + mask_selectors
+                            for selector in dict.fromkeys(automatic):
+                                candidate = page.locator(selector)
+                                if candidate.count():
+                                    masks.append(candidate)
                             if step.get("privacy_reviewed_plan") is not True:
                                 raise ValueError("screenshot masking plan requires review")
                             f = safe(root, ident + ".png")
