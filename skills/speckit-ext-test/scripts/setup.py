@@ -123,8 +123,19 @@ def inspect_config(root):
     if config.get("version") != 2:
         raise ValueError("explicit v2 config migration required")
     environment = config.get("environment", {})
-    if environment.get("approved") is not True or not str(environment.get("approval_reference", "")).strip():
-        blockers.append("isolated environment approval missing")
+    # Legacy v2 configurations without mode use the development policy.
+    # The old approval fields are advisory in development mode, not a gate.
+    if not isinstance(environment, dict):
+        raise ValueError("environment must be an object")
+    mode = environment.get("mode", "development")
+    name = str(environment.get("name", "")).strip().lower()
+    if mode not in ("development", "isolated-test"):
+        blockers.append("unsupported or production environment mode")
+    if name in ("prod", "production", "live"):
+        blockers.append("production environment is not supported")
+    if mode == "isolated-test" and (environment.get("approved") is not True
+                                    or not str(environment.get("approval_reference", "")).strip()):
+        blockers.append("explicit isolated-test policy approval missing")
     readiness = config.get("readiness", {})
     if readiness.get("assessment_complete") is not True:
         blockers.append("applicability assessment incomplete")
@@ -182,7 +193,7 @@ def doctor(root, selected, probe_all=False):
         result["executed_probes"] = outcomes
         if not result["blockers"]:
             result["status"] = "READY"
-            result["note"] = "Configured probes passed; actual completeness and safety require agent review."
+            result["note"] = "Configured probes passed; actual non-production targets and completeness require agent review. Shared development/test resources are allowed."
         return result
     outcome = execute_probe(root, selected, probes[selected])
     result["executed_probe"] = outcome

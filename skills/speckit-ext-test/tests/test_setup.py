@@ -31,7 +31,7 @@ class SetupTests(unittest.TestCase):
 
     def reviewed(self, code="pass"):
         data = self.init()
-        data["environment"].update(approved=True, approval_reference="synthetic fixture")
+        data["environment"].update(name="dev", database_identity="shared-development-database")
         data["readiness"] = {"assessment_complete": True,
                              "capabilities": [{"id": "unit", "required": True,
                                                "reason": "fixture", "probe_ids": ["unit"]}],
@@ -109,11 +109,47 @@ class SetupTests(unittest.TestCase):
         self.reviewed("raise SystemExit(1)")
         self.assertEqual(self.call("doctor", "--probe", "unit").returncode, 2)
 
-    def test_unapproved_environment(self):
+    def test_development_without_isolation_approval(self):
         data = self.reviewed()
-        data["environment"]["approved"] = False
+        self.assertEqual(data["environment"]["mode"], "development")
+        self.assertNotIn("approved", data["environment"])
+        self.assertNotIn("approval_reference", data["environment"])
+        p = self.call("doctor", "--probe-all")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(json.loads(p.stdout)["status"], "READY")
+
+    def test_legacy_v2_shared_database_not_blocked_by_old_approval(self):
+        data = self.reviewed()
+        data["environment"].pop("mode")
+        data["environment"].update(name="isolated-test", approved=False, approval_reference="")
+        self.put(data)
+        p = self.call("doctor", "--probe-all")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(json.loads(p.stdout)["status"], "READY")
+
+    def test_explicit_isolated_policy_requires_approval(self):
+        data = self.reviewed()
+        data["environment"].update(mode="isolated-test", approved=False)
         self.put(data)
         self.assertEqual(self.call("doctor", "--probe", "unit").returncode, 2)
+        data["environment"].update(approved=True, approval_reference="explicit project policy")
+        self.put(data)
+        self.assertEqual(self.call("doctor", "--probe-all").returncode, 0)
+
+    def test_explicit_production_mode_blocks_probe(self):
+        marker = self.root / "marker"
+        data = self.reviewed("from pathlib import Path; Path('marker').touch()")
+        data["environment"]["mode"] = "production"
+        self.put(data)
+        self.assertEqual(self.call("doctor", "--probe-all").returncode, 2)
+        self.assertFalse(marker.exists())
+
+    def test_legacy_production_name_blocks_probe(self):
+        data = self.reviewed()
+        data["environment"].pop("mode")
+        data["environment"]["name"] = "prod"
+        self.put(data)
+        self.assertEqual(self.call("doctor", "--probe-all").returncode, 2)
 
     def test_outside_cwd_rejected(self):
         data = self.reviewed()

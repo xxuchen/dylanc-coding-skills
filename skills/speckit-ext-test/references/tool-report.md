@@ -28,7 +28,7 @@ A PATH hit is discovery only, not proof of runnable compatible version. A PATH m
 ## After the table
 
 - 工具就绪: READY/BLOCKED, list missing mandatory tools or unverified required tooling.
-- 项目情况: stack, configuration changes, actual smoke checks, isolation status (real UI/API/DB independently), blockers and next actions. Overall init readiness READY only with all existing mandatory conditions; otherwise BLOCKED. Never claim feature acceptance from init/doctor.
-- Keep mutation/coverage smoke metrics separate from feature acceptance gates. Do not relax gates. If an isolated environment is missing, explicitly report the blocked runtime checks, even when all local tools pass.
+- 项目情况: stack, configuration changes, actual smoke checks, development profile and actual component/service availability (real UI/API/DB independently), blockers and next actions. Overall init readiness READY only with all existing mandatory conditions; otherwise BLOCKED. Never claim feature acceptance from init/doctor.
+- Keep mutation/coverage smoke metrics separate from feature acceptance gates. Do not relax gates. Do not block because development and testing share a database/configuration or because there is no isolation approval. Report actual failed/unverified connectivity or unsafe operation specifically. Use existing development configuration by default. Keep tool readiness independent of service readiness; feature acceptance remains separate.
 
 No mandatory new package or test framework is introduced by this catalog; it enumerates alternatives and cross-cutting candidates already used in the verification workflow. The catalog is a checklist, not an installer or compatibility certification.

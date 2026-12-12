@@ -1,16 +1,15 @@
 {
   "version": 2,
   "environment": {
-    "name": "isolated-test",
-    "approved": false,
+    "mode": "development",
+    "name": "development",
     "frontend_url": "",
     "backend_url": "",
     "database_identity": "",
-    "external_services": "sandbox only",
+    "external_services": "sandbox or no real external effects",
     "startup_commands": [],
     "health_checks": [],
-    "cleanup_commands": [],
-    "approval_reference": ""
+    "cleanup_commands": []
   },
   "quality": {
     "changed_line_min": 90,
@@ -18,7 +17,7 @@
     "core_mutation_min": 80,
     "approval_reference": ""
   },
-  "notes": "Draft only. Fill trusted project commands, capabilities and safe environment; do not store secrets. setup.py doctor is read-only; --probe executes one reviewed probe; --probe-all executes all individually reviewed required probes. verify.py executes frozen acceptance plan argv.",
+  "notes": "Draft only. Reuse existing non-production development configuration; shared dev/test DB is allowed. No isolation approval required in development mode. Complete reviewed commands and actual probes; do not store secrets. setup.py doctor is read-only; --probe executes one reviewed probe; --probe-all executes all individually reviewed required probes. verify.py executes frozen acceptance plan argv.",
   "readiness": {
     "assessment_complete": false,
     "capabilities": [],

@@ -1,7 +1,7 @@
 {
   "target": "replace with confirmed feature",
   "baseline": "replace with verified comparison scope",
-  "environment": "replace with verified isolated environment",
+  "environment": "replace with actual verified non-production development or test environment",
   "requirements": {
     "FR-001": [
       {
