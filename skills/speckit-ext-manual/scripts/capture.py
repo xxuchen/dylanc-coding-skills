@@ -204,11 +204,19 @@ def main():
     parser.add_argument("--project", default=".")
     parser.add_argument("--plan", required=True)
     args = parser.parse_args()
+    journal=None
     try:
-        result=run(Manual(args.project),json.loads(Path(args.plan).read_text(encoding="utf-8")))
+        m=Manual(args.project)
+        from runlog import RunLog
+        journal=RunLog(m,"capture")
+        result=run(m,json.loads(Path(args.plan).read_text(encoding="utf-8")))
+        journal.event("walkthrough",result["status"],count=len(result["steps"]),run_id=result["run_id"])
+        result["execution_log"]=journal.finish(result["status"],result)
         print(json.dumps(result,ensure_ascii=False,indent=2))
         return 0 if result["status"]=="PASS_PENDING_VISUAL_REVIEW" else 2
     except Exception as exc:
+        if journal:
+            journal.finish("BLOCKED",error=exc)
         print(json.dumps({"status":"BLOCKED","error_type":type(exc).__name__}),file=sys.stderr)
         return 2
 
