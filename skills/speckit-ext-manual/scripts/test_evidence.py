@@ -4,6 +4,7 @@ import hashlib
 import os
 from pathlib import Path
 import re
+from datetime import datetime
 
 from manual import safe, read_json, atomic, jbytes, git, stamp, sha
 
@@ -67,6 +68,44 @@ def mapping(path, expected):
         p = safe(path, name)
         require(p.is_file() and digest(p) == value, "test evidence missing or changed: " + name)
 
+def run_time(value):
+    require(isinstance(value,str),"test run timestamp missing")
+    try:
+        dt=datetime.fromisoformat(value.replace("Z","+00:00"))
+    except ValueError as exc:
+        raise ValueError("invalid test run timestamp") from exc
+    require(dt.tzinfo is not None,"test run timestamp must include timezone")
+    return dt
+
+def require_current_run(m,run_id,target,seal,gate):
+    """A later frozen run for the exact target invalidates an earlier PASS."""
+    evaluated=run_time(gate.get("evaluated_at"))
+    frozen=run_time(seal.get("frozen_at"))
+    require(evaluated>=frozen,"test gate precedes its freeze")
+    directory=safe(m.project,RUNS)
+    for candidate in directory.iterdir():
+        if candidate.name==run_id or not ID.fullmatch(candidate.name):
+            continue
+        if candidate.is_symlink():
+            raise ValueError("symlink in verification run directory")
+        if not candidate.is_dir():
+            continue
+        other_plan=safe(candidate,"plan.json")
+        other_freeze=safe(candidate,"freeze.json")
+        if not other_plan.is_file() or not other_freeze.is_file():
+            continue
+        if read_json(other_plan).get("target")!=target:
+            continue
+        other=read_json(other_freeze)
+        other_time=run_time(other.get("frozen_at"))
+        other_gate=safe(candidate,"gate.json")
+        if other_gate.is_file():
+            outcome=read_json(other_gate)
+            require(outcome.get("target")==target,"inconsistent later test target")
+            other_time=max(other_time,run_time(outcome.get("evaluated_at")))
+        require(other_time<=frozen or (other_time<evaluated and run_time(other.get("frozen_at"))<frozen),
+                "test run superseded by a later frozen run for this target; select current acceptance")
+
 def run_evidence(m, run_id, target):
     require(isinstance(run_id,str) and ID.fullmatch(run_id), "invalid verification run ID")
     require(isinstance(target,str) and target.strip(), "exact approved test target required")
@@ -78,6 +117,7 @@ def run_evidence(m, run_id, target):
             "test gate is not PASS; explicitly invoke speckit-ext-test")
     require(gate.get("target") == target == plan.get("target"), "test target mismatch")
     require(gate.get("snapshot") == seal.get("snapshot"), "test snapshot mismatch")
+    require_current_run(m,run_id,target,seal,gate)
     require(gate.get("plan_sha256") == seal.get("plan_sha256") == digest(safe(run,"plan.json")),
             "test plan changed")
     design = seal.get("design_sha256")
@@ -176,6 +216,7 @@ def bind(m, run_id, target):
     require(snapshot(m.project) == before, "project changed during test evidence binding")
     result = dict(evidence, contract=CONTRACT, projected_snapshot=projected,
                   manual_config_sha256=digest(m.cfg_path) if m.cfg_path.is_file() else None,
+                  effective_config_sha256=sha(jbytes(m.cfg)),
                   status="BOUND_TEST_PASS", at=stamp())
     atomic(path,jbytes(result))
     return result
@@ -188,6 +229,7 @@ def check(m, run_id, target):
     require(current == receipt.get("projected_snapshot"), "tested implementation changed; run explicit acceptance again")
     require(receipt.get("manual_config_sha256") == (digest(m.cfg_path) if m.cfg_path.is_file() else None),
             "manual configuration changed since binding")
+    require(receipt.get("effective_config_sha256")==sha(jbytes(m.cfg)), "effective manual policy changed since binding")
     evidence = run_evidence(m,run_id,target)
     require(all(receipt.get(k) == v for k,v in evidence.items()), "bound test evidence changed")
     require(snapshot(m.project,extra) == current, "project changed during evidence check")
