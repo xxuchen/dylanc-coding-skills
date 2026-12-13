@@ -25,9 +25,15 @@ def profile(m, fmt, stage):
     if not isinstance(p,dict) or p.get("reviewed") is not True:
         raise ValueError("selected template profile must be reviewed")
     supported={"reviewed","title","subtitle","author","lang","logo","reference_doc",
-               "html_template","html_css","pdf_template","pdf_mainfont","pdf_geometry"}
+               "html_template","html_css","pdf_template","pdf_mainfont","pdf_geometry",
+               "page_style","image_layout"}
     if set(p)-supported:
         raise ValueError("unsupported template profile field")
+    from layout import page_style
+    page_style(p)
+    layout=p.get("image_layout",{})
+    if not isinstance(layout,dict) or set(layout)-{"max_width","max_height"}:
+        raise ValueError("invalid image layout configuration")
     args=[]
     metadata={}
     for field in ("title","subtitle","author","lang"):
