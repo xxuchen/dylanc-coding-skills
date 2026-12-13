@@ -24,7 +24,8 @@ DEFAULT = {"root": "docs/manuals", "dist": "docs/manuals/dist", "language": "zh-
            "pdf_engine": None, "viewport": {"width": 1440, "height": 900},
            "runtime": {"base_url": None, "accounts": {}}, "mask_selectors": [],
            "required_sections": [], "blocked_hosts": [], "required_review_checks": [],
-           "include_modules": [], "exclude_modules": [], "exclude_roles": [],
+           "include_modules": [], "exclude_modules": [], "include_roles": [], "exclude_roles": [],
+           "include_specs": [], "include_languages": [], "exclude_languages": [],
            "require_test_binding": False}
 FIELDS = ("module", "title", "role", "lang", "specs", "routes", "version", "release", "code_ref")
 
@@ -335,21 +336,31 @@ class Manual:
             digest.update(b"\0")
         return digest.hexdigest()
 
-    def select(self, ids=None, module=None, role=None, lang=None, apply_scope=False):
+    def in_scope(self, entry):
+        """Project scope policy applies to both generation and delivery."""
+        for field, suffix in (("module", "modules"), ("role", "roles"), ("lang", "languages")):
+            included = self.cfg.get("include_" + suffix, [])
+            excluded = self.cfg.get("exclude_" + suffix, [])
+            if (included and entry.get(field) not in included) or entry.get(field) in excluded:
+                return False
+        specs = set(entry.get("specs", []))
+        included = set(self.cfg.get("include_specs", []))
+        excluded = set(self.cfg.get("excluded_specs", []))
+        return (not included or bool(specs & included)) and not bool(specs & excluded)
+
+    def select(self, ids=None, module=None, role=None, lang=None, apply_scope=False, spec=None):
         entries = self.registry()["chapters"]
         ids = ids or []
         if set(ids) - set(entries):
             raise ValueError("unknown chapter ID")
         result = {k: v for k, v in entries.items() if
                   (not ids or k in ids) and (not module or v["module"] == module)
-                  and (not role or v["role"] == role) and (not lang or v["lang"] == lang)}
+                  and (not role or v["role"] == role) and (not lang or v["lang"] == lang)
+                  and (not spec or spec in v.get("specs", []))}
         if apply_scope:
-            included = self.cfg.get("include_modules", [])
-            excluded = self.cfg.get("exclude_modules", [])
-            roles = self.cfg.get("exclude_roles", [])
-            result = {k: v for k, v in result.items()
-                      if (not included or v["module"] in included)
-                      and v["module"] not in excluded and v["role"] not in roles}
+            result = {k: v for k, v in result.items() if self.in_scope(v)}
+            if ids and set(ids) - set(result):
+                raise ValueError("explicit chapter selection outside requested or configured scope")
         return result
 
     def apply(self, plan):
@@ -367,6 +378,8 @@ class Manual:
                 raise ValueError("invalid or duplicate chapter ID")
             seen.add(ident)
             prior = reg["chapters"].get(ident)
+            if prior is not None and not self.in_scope(prior):
+                raise ValueError("existing chapter outside configured scope: " + ident)
             path = safe(self.root, "chapters/" + ident + ".md")
             before = path.read_bytes() if path.is_file() else None
             if action == "add":
@@ -393,6 +406,8 @@ class Manual:
                 entry = dict(change["entry"])
                 if any(not entry.get(k) for k in FIELDS if k not in ("specs", "routes")) or any(not isinstance(entry.get(k), list) for k in ("specs", "routes")):
                     raise ValueError("incomplete entry: " + ident)
+                if not self.in_scope(entry):
+                    raise ValueError("proposed chapter outside configured scope: " + ident)
                 content = change["markdown"].encode("utf-8")
                 proposed_blocks = human_blocks(content.decode("utf-8"))
                 if action == "update" and any(proposed_blocks.get(k) != v for k,v in protected.items()):
@@ -760,6 +775,7 @@ def main(argv=None):
         c.add_argument("--module")
         c.add_argument("--role")
         c.add_argument("--lang")
+        c.add_argument("--spec")
         c.add_argument("--test-run")
         c.add_argument("--test-target")
         if cmd == "export":
@@ -791,7 +807,7 @@ def main(argv=None):
         elif a.command == "apply":
             result = m.apply(read_json(Path(a.plan)))
         else:
-            selected = m.select(a.id, a.module, a.role, a.lang, apply_scope=True)
+            selected = m.select(a.id, a.module, a.role, a.lang, apply_scope=True, spec=a.spec)
             if bool(a.test_run) != bool(a.test_target):
                 raise ValueError("--test-run and --test-target must be used together")
             test_scope = (a.test_run, a.test_target) if a.test_run else None
