@@ -308,5 +308,10 @@ class ManualTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 m.Manual(self.root)
 
+    def test_alternate_markdown_links_block_all_formats(self):
+        self.add(md="# Order\n![Step][hidden]\n\n[hidden]: https://example.com/secret.png\n")
+        self.assertEqual("BLOCKED",self.x.export(self.x.select(),"md")["status"])
+        self.assertTrue(any("reference-style" in x["issue"] for x in self.x.inspect(self.x.select())[0]))
+
 if __name__ == "__main__":
     unittest.main()
