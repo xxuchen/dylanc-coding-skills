@@ -11,7 +11,8 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"scripts"))
-from manual import Manual
+from manual import Manual, sha, atomic, jbytes
+from manual_assets import asset_name
 from capture import run
 
 class Handler(BaseHTTPRequestHandler):
@@ -32,6 +33,7 @@ class CaptureTests(unittest.TestCase):
             home=root/"home"
             home.mkdir()
             with patch.object(Path,"home",return_value=home):
+                subprocess.run(["git","-C",str(root),"init","-q"],check=True)
                 m=Manual(root)
                 m.init()
                 server=ThreadingHTTPServer(("127.0.0.1",0),Handler)
@@ -57,6 +59,36 @@ class CaptureTests(unittest.TestCase):
                     self.assertEqual(4,report["screenshots"][0]["mask_locator_count"])
                     self.assertTrue((root/report["screenshots"][0]["path"]).read_bytes().startswith(b"\x89PNG"))
                     self.assertEqual("PENDING_VISUAL_REVIEW",report["screenshots"][0]["privacy_status"])
+                    # Validate strict operation mapping against this real disposable
+                    # browser capture. The reviewer is synthetic, not client acceptance.
+                    self.assertTrue(report["source_unchanged"])
+                    image=(root/report["screenshots"][0]["path"]).read_bytes()
+                    target=asset_name(image,".png")
+                    entry=dict(module="order",title="Order",role="customer",lang="en-US",specs=["fixture"],
+                               routes=["/"],version="1",release="1",code_ref="fixture")
+                    m.apply({"changes":[dict(id="order",action="add",entry=entry,
+                            markdown="# Order\nClick Save.\n![Result]("+target+")")]},assets={target:image})
+                    registered=m.select()["order"]
+                    proof=m.meta/"fixture-review.txt"
+                    proof.write_text("Synthetic reviewer for real disposable browser fixture only.",encoding="utf-8")
+                    capture_file=m.meta/"runs/browser-fixture/capture.json"
+                    capture_rel=capture_file.relative_to(root).as_posix()
+                    ev=dict(id="order",status="PASS",reviewed=True,source_sha256=registered["sha256"],
+                            snapshot=m.snapshot(),code_ref="fixture",asset_hashes={target:sha(image)},
+                            runtime_evidence=[{"path":capture_rel,"sha256":sha(capture_file.read_bytes())}])
+                    evidence=m.meta/"evidence/order.json"
+                    atomic(evidence,jbytes(ev))
+                    self.assertEqual("BLOCKED",m.verify(m.select())[0]["status"])
+                    ev["operation_review"]={"approved":True,"reviewer":"synthetic-fixture-reviewer",
+                        "checks":{k:"PASS" for k in ("coverage","business_rules","roles","language","privacy","screenshot_alignment")},
+                        "review_path":proof.relative_to(root).as_posix(),"review_sha256":sha(proof.read_bytes()),
+                        "operations":[{"id":"save","manual_step":"Click Save","kind":"capture","capture":capture_rel,
+                                       "action_steps":["save"],"assertion_steps":["result"],"screenshot_steps":["shot"]}]}
+                    atomic(evidence,jbytes(ev))
+                    self.assertEqual("PASS",m.report(m.select())["semantic_status"])
+                    ev["operation_review"]["operations"][0]["assertion_steps"]=["save"]
+                    atomic(evidence,jbytes(ev))
+                    self.assertEqual("BLOCKED",m.verify(m.select())[0]["status"])
                     plan["run_id"]="negative-fixture"
                     plan["steps"][4]["text"]="Incorrect"
                     with patch.dict(os.environ, {"MANUAL_DEMO_USER":"Demo"}):
