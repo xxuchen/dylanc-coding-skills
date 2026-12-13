@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from design_fixture import prepare_design
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "verify.py"
 
@@ -38,6 +39,7 @@ class GateTests(unittest.TestCase):
         for file in ("design.md", "review.md"):
             (self.run_dir / file).write_text("synthetic fixture only", encoding="utf-8")
         self.put("review.json", self.review)
+        (self.root / "spec.md").write_text("Synthetic requirement fixture", encoding="utf-8")
 
     def put(self, name, value):
         (self.run_dir / name).write_text(json.dumps(value), encoding="utf-8")
@@ -48,6 +50,7 @@ class GateTests(unittest.TestCase):
 
     def freeze(self):
         self.put("plan.json", self.plan)
+        prepare_design(self.root, self.run_dir, self.plan, "spec.md")
         p = self.call("freeze")
         self.assertEqual(p.returncode, 0, p.stderr)
 
@@ -81,6 +84,53 @@ class GateTests(unittest.TestCase):
         self.plan["browser"] = {"required": True, "base_url": "http://localhost:8000", "cases": []}
         self.put("plan.json", self.plan)
         self.assertEqual(self.call("freeze").returncode, 2)
+
+    def test_missing_design_blocks_freeze(self):
+        self.put("plan.json", self.plan)
+        p = self.call("freeze")
+        self.assertEqual(p.returncode, 2)
+        self.assertIn("test plan review", p.stderr)
+
+    def invalid_design(self, mutate, expected):
+        self.put("plan.json", self.plan)
+        matrix = prepare_design(self.root, self.run_dir, self.plan, "spec.md")
+        mutate(matrix)
+        self.put("test-matrix.json", matrix)
+        p = self.call("freeze")
+        self.assertEqual(p.returncode, 2, p.stderr)
+        self.assertIn(expected, p.stderr)
+        self.assertFalse((self.run_dir / "freeze.json").exists())
+
+    def test_missing_candidate(self):
+        self.invalid_design(lambda m: m["candidates"].clear(), "candidate inventory count mismatch")
+
+    def test_exclusion_drops_coverage(self):
+        def mutate(m):
+            m["candidates"][0].update(action="exclude", exclusion_reason="invalid", case_ids=[])
+        self.invalid_design(mutate, "drops required coverage")
+
+    def test_unresolved_candidate(self):
+        self.invalid_design(lambda m: m["candidates"][0].update(action="unresolved"), "unresolved candidate")
+
+    def test_missing_requirement_coverage(self):
+        self.invalid_design(lambda m: m["coverage"].pop(0), "omitted requirement")
+
+    def test_invalid_expectation_review(self):
+        self.invalid_design(lambda m: m["review"].update(business_expectations_valid=False), "business_expectations_valid")
+
+    def test_same_reviewer(self):
+        self.invalid_design(lambda m: m["review"].update(reviewer="fixture-designer"), "separate reviewer")
+
+    def test_design_drift_blocks_execution(self):
+        self.freeze()
+        (self.run_dir / "test-plan.md").write_text("changed after freeze")
+        self.assertEqual(self.call("run", "--job", "api").returncode, 2)
+
+    def test_design_drift_blocks_gate(self):
+        self.freeze()
+        self.run_job()
+        (self.run_dir / "test-case-review.md").write_text("changed after execution")
+        self.assertEqual(self.call("gate").returncode, 2)
 
     def test_missing_job(self):
         self.freeze()

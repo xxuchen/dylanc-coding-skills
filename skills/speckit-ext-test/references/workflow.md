@@ -22,10 +22,14 @@
 
 Follow [browser-first.md](browser-first.md). Web projects must use the browser plan and fresh per-case evidence even when Spec has no UI test. Inspect real pages before freezing, inventory current/related/core journeys and exploratory findings, classify every scenario/regression as browser-covered or explicitly non-browser with reason. Preserve reusable regression tests in project test directories. Record the user's business-level steps and expected outcomes; derive expected values independently of actual behavior.
 
+## Independent candidate review and test plan
+
+Follow [test-design.md](test-design.md) for mandatory candidate inventory, dispositions, independent plan review and four frozen design artifacts. Show business plan to user before final execution; no silent exclusion of approved requirements. Resolve contradictory expected results against authoritative approved requirements; preserve original candidate/failed evidence.
+
 ## 3. Freeze and execute
 
 - Use the project config generated and completed by explicit init; run static doctor preflight and required live probes after ordinary permitted development startup. Preserve existing config and approved quality thresholds. Readiness is separate from acceptance; freeze actual feature-specific test commands and evidence in the run plan. Exclude .specify/verification/runs/ from version control (local exclude or approved .gitignore entry); keep sanitized report only if requested.
-- Create a fresh run directory, fill assets/plan.example.json as plan.json there with real source references, command argv, expected testcase keys, risks, baseline, environment, applicability and required metrics. All jobs in the plan are mandatory. JUnit report paths are relative to this run directory; configure each command to write a fresh XML there. Use explicit absolute paths or a project-relative report destination in argv. Use Python executable appropriate to the host (python/python3/py -3).
+- Create a fresh run directory, generate and independently review the four design artifacts, fill assets/plan.example.json as plan.json there with real source references, command argv, expected testcase keys, risks, baseline, environment, applicability and required metrics. All jobs in the plan are mandatory. JUnit report paths are relative to this run directory; configure each command to write a fresh XML there. Use explicit absolute paths or a project-relative report destination in argv. Use Python executable appropriate to the host (python/python3/py -3).
 - Run bundled script using its actual installed absolute path:
   
       python <skill>/scripts/verify.py freeze --root . --run-id <id>

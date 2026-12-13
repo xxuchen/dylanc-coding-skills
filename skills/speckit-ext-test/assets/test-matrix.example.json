@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "sources": [
+    {
+      "id": "S1",
+      "path": "specs/023-order-export/spec.md",
+      "kind": "spec",
+      "locator": "FR-001 / SC-001",
+      "candidate_count": 1
+    }
+  ],
+  "candidates": [
+    {
+      "id": "C1",
+      "source_id": "S1",
+      "locator": "generated scenario",
+      "title": "Export button visible",
+      "action": "improve",
+      "reason": "Visibility alone does not verify exported rows",
+      "obligations": [
+        {
+          "group": "requirements",
+          "id": "FR-001"
+        },
+        {
+          "group": "scenarios",
+          "id": "SC-001"
+        },
+        {
+          "group": "regressions",
+          "id": "REG-001"
+        }
+      ],
+      "case_ids": [
+        "TC-001"
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "id": "TC-001",
+      "job": "api",
+      "case": "OrderTest::exportsCorrectRows",
+      "title": "Export filtered orders",
+      "steps": "Choose filter and export",
+      "expected": "Only matching orders are included",
+      "assertion": "Compare actual file rows with independently computed expected rows",
+      "reason": "Approved export rule",
+      "origin": "modified",
+      "source_ids": [
+        "S1"
+      ]
+    }
+  ],
+  "coverage": [
+    {
+      "group": "requirements",
+      "id": "FR-001",
+      "case_ids": [
+        "TC-001"
+      ],
+      "source_ids": [
+        "S1"
+      ]
+    },
+    {
+      "group": "scenarios",
+      "id": "SC-001",
+      "case_ids": [
+        "TC-001"
+      ],
+      "source_ids": [
+        "S1"
+      ]
+    },
+    {
+      "group": "regressions",
+      "id": "REG-001",
+      "case_ids": [
+        "TC-001"
+      ],
+      "source_ids": [
+        "S1"
+      ]
+    }
+  ],
+  "review": {
+    "decision": "PENDING",
+    "open_blockers": 1,
+    "designer": "",
+    "reviewer": "",
+    "provenance": "",
+    "inventory_complete": false,
+    "business_expectations_valid": false,
+    "scope_complete": false,
+    "assertions_effective": false,
+    "dispositions_justified": false,
+    "executable": false,
+    "regression_complete": false,
+    "browser_scope_valid": false,
+    "independent_review": false
+  }
+}

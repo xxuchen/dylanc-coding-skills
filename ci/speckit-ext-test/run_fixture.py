@@ -17,6 +17,8 @@ HERE = Path(__file__).resolve().parent
 SKILL = HERE.parents[1] / "skills/speckit-ext-test"
 SETUP = SKILL / "scripts/setup.py"
 VERIFY = SKILL / "scripts/verify.py"
+sys.path.insert(0, str(SKILL / "tests"))
+from design_fixture import prepare_design
 CASES = {
     "healthy": ("none", "PASS", 0),
     "ui_defect": ("ui", "FAIL", 1),
@@ -147,6 +149,7 @@ def fixture(name, fault, expected, code, output):
                 # Passing JUnit must not override a missing planned response.
                 browser_cases[0]["api_requests"][0]["status"] = 202
             put(run / "plan.json", plan)
+            prepare_design(root, run, plan, "spec.md")
             review = dict.fromkeys(("independent_design", "independent_review", "scope_complete",
                                      "assertions_valid", "environment_safe", "applicability_valid",
                                      "metrics_valid", "source_approved", "browser_reviewed"), True)

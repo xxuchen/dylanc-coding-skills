@@ -20,6 +20,8 @@ Environment readiness: a shared non-production development database, schema, ser
 
 Browser gate (Web projects): mandatory current, smoke and exploratory browser cases; related regression cases for identified UI-impact regressions. Every scenario and regression is mapped to a browser testcase or explicitly classified non-browser with independent review rationale. Each browser case requires fresh native JUnit, a unique captured Playwright trace ZIP and PNG screenshot, verified navigation, interaction, native browser assertion and planned HTTP responses. Missing evidence => BLOCKED; actual mandatory test failure => FAIL. See browser-first.md.
 
+Pre-execution design gate (v0.4.0): candidate inventory, reasoned dispositions, independent approved plan, explicit case/obligation coverage and source references are mandatory. All four design files are hashed at freeze. The runner rejects missing or inconsistent mapping, unresolved candidates, unapproved review, or post-freeze modification. This is structural validation; independent semantic judgment is still required. See test-design.md.
+
 ## Mechanical checks
 
 The Python runner freezes a JSON plan plus a SHA-256 fingerprint of tracked and non-ignored untracked project files (excluding verification runs). It runs predeclared argv, records exit codes, fresh logs and native JUnit XML; gate rechecks evidence digests and plan/source fingerprint. Test case keys are classname::name (empty classname allowed only if unambiguous). Every mapped ID must refer to a uniquely reported passing case in a JUnit job. A JUnit test with failure/error/skipped is not a passing case. An exit-only job never provides case coverage.

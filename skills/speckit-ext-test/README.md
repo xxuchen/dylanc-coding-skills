@@ -2,7 +2,7 @@
 
 Spec-driven automated acceptance / 规格驱动自动化验收
 
-Version 0.3.0 — mandatory real browser acceptance, tool-first reporting and shared development environment; real client/project validation pending.
+Version 0.4.0 — autonomous test design review and browser-first acceptance; mandatory real browser acceptance, tool-first reporting and shared development environment; real client/project validation pending.
 
 ## Install and invoke
 
@@ -33,6 +33,10 @@ Both init and doctor report the complete tool checklist first (requirement level
 ## Browser-first Web acceptance
 
 Web projects must execute real Playwright current-feature, impacted regression, core smoke and exploratory scenarios even when Spec only defines unit/API tests. See [browser-first workflow](references/browser-first.md). The gate requires native JUnit, unique fresh trace/screenshot evidence and planned HTTP responses per browser case. Prefer headed locally, headless in CI. Old run plans must be regenerated; existing init configuration is retained.
+
+## Autonomous test design
+
+Before final execution, inventory and review candidate tests, keep/improve/replace/merge/exclude with rationale, generate additional tests, and independently review the complete plan. Four required files are frozen with the plan. See [test design review](references/test-design.md). Existing run plans must be regenerated; initialization config is unchanged.
 
 ## Prerequisites and artifacts
 

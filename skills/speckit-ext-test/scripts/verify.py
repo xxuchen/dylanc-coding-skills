@@ -11,6 +11,7 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 import browser_gate
+import plan_review
 
 RUNS = ".specify/verification/runs"
 CHECKS = ("independent_design", "independent_review", "scope_complete",
@@ -101,7 +102,7 @@ def plan_jobs(plan, run, root):
             used.add(report)
         for name in job.get("artifacts", []):
             artifact = safe(run, name)
-            if artifact.parent != run or artifact in used or artifact.suffix.lower() not in (".xml", ".json", ".txt", ".csv", ".html", ".zip", ".png") or artifact.name in ("plan.json", "freeze.json", "gate.json", "review.json", "metrics.json") or artifact.name.endswith(".result.json"):
+            if artifact.parent != run or artifact in used or artifact.suffix.lower() not in (".xml", ".json", ".txt", ".csv", ".html", ".zip", ".png") or artifact.name in ("plan.json", "freeze.json", "gate.json", "review.json", "metrics.json", *plan_review.FILES) or artifact.name.endswith(".result.json"):
                 raise ValueError("invalid or reused raw artifact: " + name)
             used.add(artifact)
         jobs[key] = job
@@ -171,6 +172,9 @@ def frozen(root, run):
     seal = read(run / "freeze.json")
     if digest(run / "plan.json") != seal["plan_sha256"] or snapshot(root) != seal["snapshot"]:
         raise ValueError("plan or source changed; create a fresh run")
+    for filename in plan_review.FILES:
+        if digest(safe(run, filename)) != seal.get("design_sha256", {}).get(filename):
+            raise ValueError("reviewed test design changed; create a fresh run: " + filename)
     return seal
 
 
@@ -308,6 +312,7 @@ def gate(root, run, plan, jobs, seal):
             "target": plan["target"], "snapshot": seal["snapshot"],
             "plan_sha256": seal["plan_sha256"], "counts": counts,
             "job_statuses": statuses, "metrics": actual_metrics, "browser_cases": browser_rows,
+            "test_design": seal["test_design"], "design_sha256": seal["design_sha256"],
             "failures": failures, "blocked": blocked, "input_hashes": input_hashes,
             "evaluated_at": stamp()}
 
@@ -326,8 +331,10 @@ def main():
     if args.action == "freeze":
         if any((run / name).exists() for name in ("freeze.json", "gate.json")) or any(run.glob("*.result.json")):
             raise ValueError("run already frozen")
+        design_hashes, design_summary = plan_review.validate(root, run, plan, safe, digest)
         write(run / "freeze.json", {"snapshot": snapshot(root),
-                                    "plan_sha256": digest(run / "plan.json"), "frozen_at": stamp()})
+                                    "plan_sha256": digest(run / "plan.json"), "frozen_at": stamp(),
+                                    "design_sha256": design_hashes, "test_design": design_summary})
         return 0
     seal = frozen(root, run)
     if args.action == "run":
@@ -343,6 +350,6 @@ def main():
 if __name__ == "__main__":
     try:
         sys.exit(main())
-    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as e:
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError) as e:
         print("BLOCKED: " + str(e), file=sys.stderr)
         sys.exit(2)
