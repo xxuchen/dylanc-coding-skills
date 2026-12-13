@@ -27,7 +27,7 @@ DEFAULT = {"root": "docs/manuals", "dist": "docs/manuals/dist", "language": "zh-
            "include_modules": [], "exclude_modules": [], "include_roles": [], "exclude_roles": [],
            "include_specs": [], "include_languages": [], "exclude_languages": [],
            "require_test_binding": False, "template_profile": None, "template_profiles": {},
-           "sensitive_patterns": {}}
+           "sensitive_patterns": {}, "mask_text_patterns": []}
 FIELDS = ("module", "title", "role", "lang", "specs", "routes", "version", "release", "code_ref")
 
 def sha(data):
