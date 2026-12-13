@@ -29,6 +29,8 @@ class BindingTests(unittest.TestCase):
         self.git("add","app.txt")
         self.git("commit","-qm","initial")
         self.m = manual.Manual(self.root)
+        # Synthetic gate-plumbing fixtures are not semantic acceptance.
+        self.m.cfg["require_operation_review"]=False
         with patch.object(manual,"inventory",return_value={}):
             self.m.init()
         self.run = self.root/te.RUNS/"run-1"
