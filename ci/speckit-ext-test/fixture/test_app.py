@@ -1,4 +1,5 @@
 """Executable acceptance cases derived from fixture/spec.md."""
+from contextlib import contextmanager
 import os
 from pathlib import Path
 import sqlite3
@@ -15,31 +16,66 @@ def rows(item):
         return conn.execute("SELECT item,quantity FROM orders WHERE item=?", (item,)).fetchall()
 
 
-def test_browser_and_database():
+@contextmanager
+def browser_case(name):
     with sync_playwright() as p:
         browser = p.chromium.launch()
         context = browser.new_context()
-        context.tracing.start(screenshots=True, snapshots=True, sources=True)
+        context.tracing.start(screenshots=True, snapshots=True, sources=False)
         page = context.new_page()
         try:
             page.goto(BASE)
-            page.locator("#item").fill("browser-item")
-            page.locator("#quantity").fill("3")
-            with page.expect_response(lambda r: r.url.endswith("/api/orders") and r.request.method == "POST") as response:
-                page.get_by_role("button", name="Create").click()
-            result = response.value
-            assert result.status == 201
-            data = result.json()
-            expect(page.get_by_role("status")).to_have_text("Created: browser-item x 3", timeout=3000)
-            assert data["quantity"] == 3
-            assert rows("browser-item") == [("browser-item", 3)]
-            readback = context.request.get(BASE + "/api/orders/" + str(data["id"]))
-            assert readback.status == 200
-            assert readback.json() == data
+            yield page, context
         finally:
-            page.screenshot(path=str(EVIDENCE / "browser.png"))
-            context.tracing.stop(path=str(EVIDENCE / "browser-trace.zip"))
+            page.screenshot(path=str(EVIDENCE / (name + ".png")))
+            context.tracing.stop(path=str(EVIDENCE / (name + ".zip")))
             browser.close()
+
+
+def submit(page, item, quantity):
+    page.locator("#item").fill(item)
+    page.locator("#quantity").fill(str(quantity))
+    with page.expect_response(lambda r: r.url.endswith("/api/orders") and r.request.method == "POST") as response:
+        page.get_by_role("button", name="Create").click()
+    return response.value
+
+
+def test_browser_and_database():
+    with browser_case("current") as (page, context):
+        result = submit(page, "browser-item", 3)
+        assert result.status == 201
+        data = result.json()
+        expect(page.get_by_role("status")).to_have_text("Created: browser-item x 3", timeout=3000)
+        assert data["quantity"] == 3
+        assert rows("browser-item") == [("browser-item", 3)]
+        readback = context.request.get(BASE + "/api/orders/" + str(data["id"]))
+        assert readback.status == 200
+        assert readback.json() == data
+
+
+def test_browser_related():
+    with browser_case("related") as (page, context):
+        first = context.request.post(BASE + "/api/orders", data={"item": "browser-old", "quantity": 2})
+        assert first.status == 201
+        original = first.json()
+        assert submit(page, "browser-new", 5).status == 201
+        expect(page.get_by_role("status")).to_have_text("Created: browser-new x 5", timeout=3000)
+        assert context.request.get(BASE + "/api/orders/" + str(original["id"])).json() == original
+        assert rows("browser-old") == [("browser-old", 2)]
+
+
+def test_browser_smoke():
+    with browser_case("smoke") as (page, _):
+        page.locator("#item").click()
+        expect(page.get_by_role("button", name="Create")).to_be_visible()
+        expect(page.locator("#item")).to_be_focused()
+
+
+def test_browser_exploratory():
+    with browser_case("exploratory") as (page, _):
+        assert submit(page, "browser-invalid", 0).status == 400
+        expect(page.get_by_role("status")).to_have_text("Invalid")
+        assert rows("browser-invalid") == []
 
 
 def test_api_and_database():

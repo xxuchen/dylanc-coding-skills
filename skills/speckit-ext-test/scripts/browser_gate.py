@@ -204,12 +204,13 @@ def evaluate(run, entries, statuses, cases, safe):
         row["status"] = "BLOCKED"
         row["actual"] = "本次浏览器执行证据未通过检查"
         try:
-            if statuses.get(item["job"]) == "FAIL":
+            native = cases.get(item["job"], {}).get(item["case"])
+            if native == "FAIL":
                 row["status"] = "FAIL"
-                row["actual"] = "关联测试任务失败；查看原生报告及 Trace"
+                row["actual"] = "本用例实际失败；查看原生报告及 Trace"
                 rows.append(row)
                 continue
-            if statuses.get(item["job"]) != "PASS" or cases.get(item["job"], {}).get(item["case"]) != "PASS":
+            if native != "PASS" or statuses.get(item["job"]) not in ("PASS", "FAIL"):
                 raise ValueError("no passing captured native testcase")
             screenshot = safe(run, item["screenshot"])
             with screenshot.open("rb") as stream:

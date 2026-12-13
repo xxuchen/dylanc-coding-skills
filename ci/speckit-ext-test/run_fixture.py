@@ -24,6 +24,7 @@ CASES = {
     "missing_mapping": ("none", "BLOCKED", 2),
     "missing_job": ("none", "BLOCKED", 2),
     "missing_review": ("none", "BLOCKED", 2),
+    "invalid_browser_trace": ("none", "BLOCKED", 2),
 }
 
 
@@ -103,22 +104,52 @@ def fixture(name, fault, expected, code, output):
             browser = ref("test_browser_and_database")
             api = ref("test_api_and_database")
             invalid = ref("test_invalid_quantity")
-            regression = ref("test_existing_order_regression")
+            regression = ref("test_existing_order_regression") + ref("test_browser_related")
+            exploratory = ref("test_browser_exploratory")
             plan = {"target": "CI synthetic fixture: " + name, "baseline": "fixture commit",
                     "environment": "loopback development HTTP and SQLite reused for test checks", "requirements": {
                         "FR-001": ref("missing_case") if name == "missing_mapping" else browser,
                         "FR-002": api, "FR-003": invalid},
-                    "scenarios": {"SC-001": browser, "SC-002": invalid, "SC-003": regression},
+                    "scenarios": {"SC-001": browser, "SC-002": invalid + exploratory, "SC-003": regression},
                     "regressions": {"REG-001": regression},
                     "jobs": [{"id": "e2e", "argv": [sys.executable, "-m", "pytest", "-p", "no:cacheprovider",
                                                    "test_app.py", "-q", "--junitxml=" + str(run / "e2e.xml")],
                               "cwd": ".", "timeout": 120, "junit": "e2e.xml",
-                              "artifacts": ["browser-trace.zip"]}], "metrics": {},
+                              "artifacts": [category + ext for category in ("current", "related", "smoke", "exploratory") for ext in (".zip", ".png")]}], "metrics": {},
                     "applicability": "Fixture gate mechanics only; production coverage/security/independence not assessed."}
+            base_url = env["FIXTURE_BASE_URL"]
+            browser_cases = []
+            for category, case, title, steps, expected_text, status in (
+                ("current", "test_browser_and_database", "Create order", "Submit item and quantity", "Order confirmation and persisted values match", 201),
+                ("related", "test_browser_related", "Existing order regression", "Create another order via UI", "Previous order remains correct", 201),
+                ("smoke", "test_browser_smoke", "Order page smoke", "Focus item input", "Form and submit button usable", None),
+                ("exploratory", "test_browser_exploratory", "Zero quantity", "Submit zero quantity", "Invalid message and no persisted record", 400),
+            ):
+                row = {"id": category, "category": category, "title": title, "steps": steps,
+                       "expected": expected_text, "job": "e2e", "case": ref(case)[0]["case"],
+                       "trace": category + ".zip", "screenshot": category + ".png",
+                       "page_url": base_url, "api_requests": []}
+                if status is None:
+                    row["no_api_reason"] = "Form focus and visibility smoke"
+                else:
+                    row["api_requests"] = [{"method": "POST", "url": base_url + "/api/orders", "status": status}]
+                if category == "current":
+                    row["scenarios"] = ["SC-001"]
+                elif category == "related":
+                    row["scenarios"] = ["SC-003"]
+                    row["regressions"] = ["REG-001"]
+                elif category == "exploratory":
+                    row["scenarios"] = ["SC-002"]
+                browser_cases.append(row)
+            plan["browser"] = {"required": True, "base_url": base_url, "cases": browser_cases,
+                               "non_browser": {"scenarios": {}, "regressions": {}}}
+            if name == "invalid_browser_trace":
+                # Passing JUnit must not override a missing planned response.
+                browser_cases[0]["api_requests"][0]["status"] = 202
             put(run / "plan.json", plan)
             review = dict.fromkeys(("independent_design", "independent_review", "scope_complete",
                                      "assertions_valid", "environment_safe", "applicability_valid",
-                                     "metrics_valid", "source_approved"), True)
+                                     "metrics_valid", "source_approved", "browser_reviewed"), True)
             if name == "missing_review":
                 review["independent_review"] = False
             review.update(blocking_defects=0, high_security_defects=0,
@@ -145,6 +176,10 @@ def fixture(name, fault, expected, code, output):
                 assert result["counts"]["jobs"]["passed"] == 0, result
             if name == "missing_review":
                 assert "review: independent_review" in result["blocked"], result
+            if name == "invalid_browser_trace":
+                assert any("planned browser API response missing" in x for x in result["blocked"]), result
+            if name == "healthy":
+                assert result["counts"]["browser"] == {"passed": 4, "total": 4}, result
             print(f"{name}: expected={expected} actual={result['status']}", flush=True)
             return {"scenario": name, "expected": expected, "actual": result["status"], "matched": True}
         finally:

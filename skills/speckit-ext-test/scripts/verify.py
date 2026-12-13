@@ -237,8 +237,7 @@ def gate(root, run, plan, jobs, seal):
                     failed = True
                 if "SKIPPED" in parsed.values():
                     blocked.append(key + ": skipped mandatory testcase")
-                if not failed:
-                    cases[key] = parsed
+                cases[key] = parsed
                 statuses[key] = "FAIL" if failed else "BLOCKED" if "SKIPPED" in parsed.values() else "PASS"
             else:
                 statuses[key] = "FAIL" if failed else "PASS"
