@@ -26,7 +26,8 @@ DEFAULT = {"root": "docs/manuals", "dist": "docs/manuals/dist", "language": "zh-
            "required_sections": [], "blocked_hosts": [], "required_review_checks": [],
            "include_modules": [], "exclude_modules": [], "include_roles": [], "exclude_roles": [],
            "include_specs": [], "include_languages": [], "exclude_languages": [],
-           "require_test_binding": False, "template_profile": None, "template_profiles": {}}
+           "require_test_binding": False, "template_profile": None, "template_profiles": {},
+           "sensitive_patterns": {}}
 FIELDS = ("module", "title", "role", "lang", "specs", "routes", "version", "release", "code_ref")
 
 def sha(data):
@@ -492,6 +493,18 @@ class Manual:
             if sha(data) != entry["sha256"]:
                 issues.append({"id": ident, "issue": "source hash differs from registry"})
             content = data.decode("utf-8")
+            from quality import privacy_issues
+            from manual_assets import image_targets, asset_name
+            for finding in privacy_issues(content,self.cfg.get("sensitive_patterns",{})):
+                issues.append({"id":ident,"issue":finding})
+            for target in image_targets(content):
+                try:
+                    if not target.startswith("assets/"):
+                        raise ValueError("image must be local")
+                    path=safe(self.root,target)
+                    asset_name(path.read_bytes(),path.suffix)
+                except (OSError,ValueError):
+                    issues.append({"id":ident,"issue":"invalid or missing local image"})
             if not re.search(r"(?m)^#\s+\S", content):
                 issues.append({"id": ident, "issue": "missing chapter title"})
             if re.search(r'<\s*(?:script|iframe|img|object|embed)\b', content, re.I):
@@ -598,6 +611,21 @@ class Manual:
                         raise ValueError("chapter belongs to a different test scope")
                 except (OSError, ValueError, KeyError, TypeError, AttributeError, ImportError, subprocess.SubprocessError):
                     issues.append({"id": ident, "issue": "test binding missing, stale or invalid"})
+            # External links need exact, reviewed, hash-bound evidence. The helper
+            # never probes arbitrary URLs or trusts a status without an artifact.
+            text = safe(self.root,entry["source"]).read_text(encoding="utf-8")
+            urls={u for u in LINK.findall(text) if u.startswith(("https://","http://"))}
+            link_review=ev.get("external_link_review",{})
+            if urls:
+                if not isinstance(link_review,dict) or set(link_review)!=urls:
+                    good=False
+                else:
+                    for u,item in link_review.items():
+                        try:
+                            proof=safe(self.project,item["evidence_path"])
+                            good=good and item.get("status")=="PASS" and proof.is_file() and sha(proof.read_bytes())==item["sha256"]
+                        except (OSError,ValueError,KeyError,TypeError,AttributeError):
+                            good=False
             evidence = ev.get("runtime_evidence")
             if not isinstance(evidence, list) or not evidence:
                 good = False
@@ -761,6 +789,9 @@ class Manual:
                 pandoc_input.unlink()
                 if not out.is_file() or out.stat().st_size == 0:
                     raise ValueError("empty conversion output")
+                if fmt in ("html","site"):
+                    from quality import verify_rendered_html
+                    verify_rendered_html(out)
             archive = None
             if package:
                 archive = stage / "manual.zip"
@@ -777,7 +808,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project", default=".")
     sub = parser.add_subparsers(dest="command", required=True)
-    for cmd in ("init", "status", "diff", "snapshot", "orphan-assets", "history"):
+    for cmd in ("init", "status", "diff", "snapshot", "orphan-assets", "history", "audit-assets"):
         sub.add_parser(cmd)
     for cmd in ("test-bind", "test-check"):
         c = sub.add_parser(cmd)
@@ -818,6 +849,9 @@ def main(argv=None):
             result = {"snapshot": m.snapshot()}
         elif a.command == "history":
             result = {"history": m.registry()["history"]}
+        elif a.command == "audit-assets":
+            from quality import asset_audit
+            result = asset_audit(m)
         elif a.command == "orphan-assets":
             result = {"assets": m.orphan_assets(), "status": "REVIEW_REQUIRED"}
         elif a.command == "prune-assets":
