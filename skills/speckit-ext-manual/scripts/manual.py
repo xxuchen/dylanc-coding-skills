@@ -832,7 +832,9 @@ class Manual:
                     for file in sorted(stage.rglob("*")):
                         if file.is_file() and file != archive:
                             z.write(file, file.relative_to(stage).as_posix())
-            return {"status": "EXPORTED_PENDING_RENDER_REVIEW", "path": str(stage), "format": fmt, "archive": str(archive) if archive else None, "chapters": list(selected), "render_check":render_check}
+            from delivery_review import record as record_delivery
+            manifest=record_delivery(self,stage,fmt,selected,render_check,test_scope)
+            return {"manifest":manifest,"status": "EXPORTED_PENDING_RENDER_REVIEW", "path": str(stage), "format": fmt, "archive": str(archive) if archive else None, "chapters": list(selected), "render_check":render_check}
         except Exception:
             shutil.rmtree(stage)
             raise
