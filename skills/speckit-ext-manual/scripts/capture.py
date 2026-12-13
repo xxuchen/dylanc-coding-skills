@@ -52,6 +52,10 @@ def run(m, plan):
     mask_selectors = m.cfg.get("mask_selectors", [])
     if not isinstance(mask_selectors, list) or not all(isinstance(v, str) and v.strip() for v in mask_selectors):
         raise ValueError("invalid configured mask selectors")
+    text_patterns = m.cfg.get("mask_text_patterns", [])
+    if not isinstance(text_patterns,list) or any(not isinstance(p,str) or not p or len(p)>500 for p in text_patterns):
+        raise ValueError("invalid screenshot text mask patterns")
+    compiled_patterns = [re.compile(p) for p in text_patterns]
     main_origin = origin(base)
     allowed = {main_origin, *(origin(s) for s in plan.get("dev_origins", []))}
     # Review actual target against project config; never assume a hostname is safe by name.
@@ -94,6 +98,7 @@ def run(m, plan):
                 context.route("**/*", restrict)
                 page = context.new_page()
                 page.set_default_timeout(15000)
+                secret_selectors = set()
                 for step in steps:
                     action, ident = step["action"], step["id"]
                     try:
@@ -112,6 +117,7 @@ def run(m, plan):
                         elif action == "fill_env":
                             # Do not record names or values in runtime output.
                             loc.fill(os.environ[step["env"]])
+                            secret_selectors.add(step["selector"])
                         elif action == "fill_account":
                             field = step.get("field")
                             if field not in ("username", "password"):
@@ -120,6 +126,7 @@ def run(m, plan):
                             if not isinstance(env, str) or not env:
                                 raise ValueError("account environment variable not configured")
                             loc.fill(os.environ[env])
+                            secret_selectors.add(step["selector"])
                         elif action == "select":
                             loc.select_option(value=step["value"])
                         elif action == "check":
@@ -149,15 +156,20 @@ def run(m, plan):
                                 "input[type=password]", "input[autocomplete=current-password]",
                                 "input[autocomplete=new-password]", "[data-sensitive]",
                                 "[data-private]", "[data-pii]",
-                            ] + mask_selectors
+                                "input[autocomplete=email]", "input[autocomplete=tel]",
+                            ] + mask_selectors + sorted(secret_selectors)
                             for selector in dict.fromkeys(automatic):
                                 candidate = page.locator(selector)
+                                if candidate.count():
+                                    masks.append(candidate)
+                            for pattern in compiled_patterns:
+                                candidate = page.get_by_text(pattern)
                                 if candidate.count():
                                     masks.append(candidate)
                             if step.get("privacy_reviewed_plan") is not True:
                                 raise ValueError("screenshot masking plan requires review")
                             f = safe(root, ident + ".png")
-                            args = dict(path=str(f), mask=masks, animations="disabled")
+                            args = dict(path=str(f), mask=masks, mask_color="#000000", animations="disabled")
                             if loc is not None:
                                 loc.screenshot(**args)
                             else:
