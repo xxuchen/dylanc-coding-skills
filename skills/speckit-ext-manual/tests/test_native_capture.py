@@ -49,7 +49,7 @@ class NativeTests(unittest.TestCase):
         path=self.m.meta/"evidence/order.json"
         manual.atomic(path,manual.jbytes(ev))
         self.assertEqual("PASS",self.m.report(self.m.select())["semantic_status"])
-        from delivery_review import review,CHECKS as DELIVERY_CHECKS
+        from delivery_review import review,check,CHECKS as DELIVERY_CHECKS
         exported=self.m.export(self.m.select(),"md")
         manifest=self.root/exported["manifest"]
         review_plan={"approved":True,"reviewer":"synthetic-render-reviewer",
@@ -65,7 +65,14 @@ class NativeTests(unittest.TestCase):
             review(self.m,review_plan)
         out.write_bytes(original)
         self.assertEqual("REVIEWED_PENDING_HANDOFF",review(self.m,review_plan)["status"])
+        self.assertEqual("REVIEWED_PENDING_HANDOFF",check(self.m,exported["manifest"])["status"])
+        out.write_bytes(original+b"changed again")
+        with self.assertRaises(ValueError):
+            check(self.m,exported["manifest"])
+        out.write_bytes(original)
         files[1].write_text("changed",encoding="utf-8")
+        with self.assertRaises(ValueError):
+            check(self.m,exported["manifest"])
         self.assertEqual("BLOCKED",self.m.verify(self.m.select())[0]["status"])
     def test_actual_failure_and_missing_cases(self):
         self.script.write_text("raise SystemExit(7)",encoding="utf-8")
