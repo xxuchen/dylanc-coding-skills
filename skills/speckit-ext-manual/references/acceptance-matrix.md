@@ -68,7 +68,7 @@
 | FR-062 | 支持统一截图分辨率及显示规格 | 代码/配置已编写，待最终验收 | capture.py viewport；需不同规格实测 |
 | FR-063 | 支持截图自动命名及归档 | 代码/配置已编写，待最终验收 | capture.py run_id/step_id.png |
 | FR-064 | 支持截图与操作步骤自动匹配 | 代码/配置已编写，待最终验收 | capture.json step 与 screenshot SHA |
-| FR-065 | 支持复用自动化测试产生的有效截图 | Agent 流程已定义，待实际运行 | workflow 复用 test 截图；需真实版本和角色验证 |
+| FR-065 | 支持复用自动化测试产生的有效截图 | Agent 流程已定义，待实际运行 | test_evidence.py 索引已通过的浏览器截图及原始哈希、场景、Trace；仍需角色、语言、隐私和实际手册复用验证 |
 | FR-066 | 支持失效截图识别与清理 | 代码/配置已编写，待最终验收 | manual.py orphan-assets/prune-assets：全量引用检查、哈希及审核清单、可恢复隔离；新增 test_orphan_asset_quarantine，待 CI |
 | FR-067 | 支持手动提供或替换截图 | Agent 流程已定义，待实际运行 | workflow 手动提供并审核；需资产导入案例 |
 | FR-068 | 支持清理本次生成的临时演示数据 | Agent 流程已定义，待实际运行 | workflow 仅清理本次数据；需真实数据清理验证 |
@@ -89,7 +89,7 @@
 | FR-083 | 支持自动修复可明确定位的文档问题 | Agent 流程已定义，待实际运行 | workflow 明确问题修复；需实际修复用例 |
 | FR-084 | 支持输出手册质量验证报告 | 代码/配置已编写，待最终验收 | manual.py report：逐章节状态、问题、快照及内部 Markdown/JSON 报告；新增 test_quality_report_is_internal，待 CI 和真实项目验证 |
 | FR-085 | 支持通过、失败、部分通过、无法验证等状态标识 | 部分覆盖，尚有缺项 | report 支持逐章节 FAIL/PARTIAL/BLOCKED/EVIDENCE_PRESENT；真实语义 PASS 必须独立核验，尚需真实运行 |
-| FR-086 | 禁止将未经实际验证的操作内容标记为已验证 | 部分覆盖，尚有缺项 | manual.py verify 绑定快照及证据 hash；语义证据真实性仍需独立审核 |
+| FR-086 | 禁止将未经实际验证的操作内容标记为已验证 | 部分覆盖，尚有缺项 | manual.py verify + test_evidence.py 绑定完整测试快照、投影快照、证据哈希及章节绑定；语义和真实独立审核仍需验收 |
 | FR-087 | 支持手册人工审核及确认 | 代码/配置已编写，待最终验收 | require_human_review 配置及证据字段；需真实审批测试 |
 | FR-088 | 支持按业务模块管理操作手册 | 代码/配置已编写，待最终验收 | registry module + select |
 | FR-089 | 支持按业务功能管理手册章节 | 代码/配置已编写，待最终验收 | 稳定 chapter ID 和独立 Markdown |
@@ -100,7 +100,7 @@
 | FR-094 | 支持手册与截图的关联管理 | 代码/配置已编写，待最终验收 | Markdown assets + capture.json + asset_hashes |
 | FR-095 | 支持手册版本管理 | 代码/配置已编写，待最终验收 | registry version/history |
 | FR-096 | 支持手册与系统发布版本关联 | 代码/配置已编写，待最终验收 | registry release |
-| FR-097 | 支持手册与代码提交版本关联 | 代码/配置已编写，待最终验收 | registry code_ref + snapshot |
+| FR-097 | 支持手册与代码提交版本关联 | 代码/配置已编写，待最终验收 | registry code_ref、manual snapshot；test-backed 模式先绑定 v0.4 完整 Git 快照，再验证专用手册目录之外的 Git 投影 |
 | FR-098 | 支持历史版本查询、比较与恢复 | 部分覆盖，尚有缺项 | manual.py history 查询变更历史；Git 比较恢复由 Agent 执行，专用恢复命令仍缺 |
 | FR-099 | 支持手册变更记录自动生成 | 代码/配置已编写，待最终验收 | manual.py apply history 自动追加 |
 | FR-100 | 支持手册索引自动维护 | 代码/配置已编写，待最终验收 | manual.py apply registry 原子写入 |
@@ -126,16 +126,16 @@
 | FR-120 | 支持客户交付文档与内部验证报告分离 | 代码/配置已编写，待最终验收 | dist 与 .specify/manual 内部证据分离 |
 | FR-121 | 支持独立 Skill 调用 | Agent 流程已定义，待实际运行 | 标准 SKILL.md；需真实客户端调用 |
 | FR-122 | 支持 Spec Kit Extension 集成 | 代码/配置已编写，待最终验收 | extensions/manual/extension.yml、deliver.md；需 Specify 安装验证 |
-| FR-123 | 支持 Spec Kit Hook 自动触发 | 代码/配置已编写，待最终验收 | extension.yml after_implement；默认 opt-in |
-| FR-124 | 支持功能开发及测试完成后自动执行 | Agent 流程已定义，待实际运行 | deliver.md 先验收 PASS 再运行 manual；需 Hook 实测 |
+| FR-123 | 支持 Spec Kit Hook 自动触发 | 代码/配置已编写，待最终验收 | extension.yml after_implement 默认 opt-in；只读已有测试 PASS，禁止隐式调用测试；真实 Hook 验证待完成 |
+| FR-124 | 支持功能开发及测试完成后自动执行 | Agent 流程已定义，待实际运行 | deliver.md 消费已有同范围 PASS；缺少有效测试则 BLOCKED，测试必须由用户显式发起；实际 Hook 测试待完成 |
 | FR-125 | 支持读取 spec.md、plan.md、tasks.md 等规格成果物 | Agent 流程已定义，待实际运行 | SKILL.md Execution 1 读取规格成果物 |
 | FR-126 | 支持读取代码及本次 Git 变更内容 | Agent 流程已定义，待实际运行 | SKILL.md Execution 1 Git 变更分析 |
-| FR-127 | 支持读取 speckit-ext-test 的测试结果及验证成果物 | Agent 流程已定义，待实际运行 | deliver.md + workflow 读取 test 结果；需真实结果格式验证 |
+| FR-127 | 支持读取 speckit-ext-test 的测试结果及验证成果物 | 代码/配置已编写，待最终验收 | test_evidence.py 读取 v0.4 gate/freeze/plan/设计审核、原生测试证据、浏览器截图候选；新联合 CI 待运行 |
 | FR-128 | 支持自动判断生成、更新或跳过手册 | Agent 流程已定义，待实际运行 | SKILL.md no command 生成/更新/跳过 |
 | FR-129 | 支持与 speckit-ext-git-finish 配套使用 | Agent 流程已定义，待实际运行 | deliver.md handoff Git finish；需串联实测 |
 | FR-130 | 支持手册成果物随功能代码统一提交 | Agent 流程已定义，待实际运行 | workflow Git finish 随代码提交；需实际分支验证 |
 | FR-131 | 支持 CI/CD 流程调用 | 代码/配置已编写，待最终验收 | CLI 及 .github/workflows/manual-skill.yml；业务 CI 集成待验 |
-| FR-132 | 支持手册交付质量门禁配置 | 代码/配置已编写，待最终验收 | manual.py verify 支持 required_review_checks、required_sections、blocked_hosts、require_human_review；门禁测试待 CI，语义审核仍需真实证据 |
+| FR-132 | 支持手册交付质量门禁配置 | 代码/配置已编写，待最终验收 | manual.py 支持原质量门禁及 require_test_binding、--test-run/--test-target；绑定漂移和错误范围阻断；联合 CI 待运行 |
 | FR-133 | 支持项目级自动触发开关配置 | 代码/配置已编写，待最终验收 | config auto + deliver.md |
 | FR-134 | 支持指定 Spec 启用或禁用手册生成 | 代码/配置已编写，待最终验收 | config excluded_specs + deliver.md；需真实 Hook 测试 |
 | FR-135 | init：初始化及环境检查 | 代码/配置已编写，待最终验收 | SKILL.md init + manual.py init |
@@ -154,7 +154,7 @@
 | FR-148 | 支持指定手册语言及输出格式 | 部分覆盖，尚有缺项 | manual.py export 支持多格式配置默认值及显式多格式参数，新增 test_export_uses_configured_formats；语言默认生成仍需客户端验收 |
 | FR-149 | 支持配置客户文档模板 | 部分覆盖，尚有缺项 | reference_doc；完整多格式模板待补 |
 | FR-150 | 支持配置系统访问地址及登录账号 | 代码/配置已编写，待最终验收 | manual.py runtime 配置；capture.py base_url、按角色账号环境变量及 fill_account；browser_fixture 更新，待 CI 和实际登录 |
-| FR-151 | 支持复用项目开发环境及测试配置 | Agent 流程已定义，待实际运行 | workflow 复用现有开发环境与测试配置 |
+| FR-151 | 支持复用项目开发环境及测试配置 | Agent 流程已定义，待实际运行 | capture.resolve_base 只读复用 v2 development/isolated frontend_url；启动及演示数据由 Agent 按已审核开发环境操作，真实项目待验证 |
 | FR-152 | 支持配置截图规格及脱敏规则 | 代码/配置已编写，待最终验收 | 配置 viewport/mask_selectors，capture.py 自动基线掩码及每步显式掩码；真实图像隐私审核待验 |
 | FR-153 | 支持配置手册生成范围及排除范围 | 部分覆盖，尚有缺项 | manual.py select(apply_scope=True) 提供模块包含/排除及角色排除；生成阶段由 Agent 执行，需集成验证 |
 | FR-154 | 支持配置人工审核要求 | 代码/配置已编写，待最终验收 | require_human_review |
@@ -177,8 +177,8 @@
 
 ## 汇总
 
-- 代码/配置已编写：72
-- Agent 流程已定义：77
+- 代码/配置已编写：73
+- Agent 流程已定义：76
 - 部分覆盖或缺项：21
 - 最终验收通过：0 / 170（未进行全部真实客户端、真实系统及交付物端到端验收）
 
@@ -189,3 +189,5 @@
 本轮补齐记录：提交 f913cb858e759e6eef3493066aeb4b075db80ae2 至 5ef09c3fb2558f58bf06feda2d49330f104d65a5：工具探测、质量报告、无变化更新保护、多格式配置、资产隔离、历史查询、账号配置和截图掩码。新增单元与 Chromium fixture 测试，结果以相应提交的 Actions 为准；尚未获得真实业务系统及三个 Agent 客户端验收证据，最终验收仍为 0/170。需求原文保持不变。
 
 本轮开发：提交 23c8003bfb5c2a7ebb0984519faa48b1ab92a739 至 f87297a6c87e0083be146f496814ec3ab605b1d3，增加目录和跨章节引用、配置化质量检查与交付门禁、修订记录、单页静态站点、审核导入入库；新增测试及实际 Pandoc 文档 CI job。上一轮 Chromium/跨平台 CI 49007359806 已确认 8/8 全通过。本轮新增代码等待对应 CI，最终验收仍为 0/170。需求原文保持不变。
+
+兼容性 P0 开发：适配上游 speckit-ext-test v0.4.0（main 提交 0255d972cc67b1fd2f6548032990167190265fc8）。禁止 Hook 隐式调用测试，新增 test-bind/test-check、测试证据及章节绑定门禁、v2 环境发现、截图候选索引。联合 CI 使用固定上游真实 Chromium/HTTP/SQLite fixture；测试结果需以实际 Actions 为准。当前适配器仅支持默认专用手册目录；真实业务系统与 Agent 客户端最终验收仍未完成。原170项需求未改变，最终验收仍为0/170。
