@@ -275,7 +275,7 @@ class Manual:
         self.project = Path(project).resolve()
         self.meta = safe(self.project, ".specify/manual")
         self.cfg_path = safe(self.meta, "config.json")
-        self.cfg = dict(DEFAULT)
+        self.cfg = json.loads(json.dumps(DEFAULT))
         global_cfg = Path.home() / ".config" / "speckit-ext-manual" / "config.json"
         if global_cfg.is_file():
             self.cfg.update(read_json(global_cfg))
@@ -285,8 +285,10 @@ class Manual:
         self.dist = safe(self.project, self.cfg["dist"])
         if self.root == self.project or self.dist == self.project or self.root == self.dist:
             raise ValueError("manual and delivery roots must be distinct project subdirectories")
-        if self.dist in self.root.parents or self.dist == self.meta or self.meta in self.dist.parents or self.root == self.meta or self.meta in self.root.parents or self.root in self.meta.parents:
+        if self.dist in self.root.parents or self.dist == self.meta or self.meta in self.dist.parents or self.root == self.meta or self.meta in self.root.parents or self.root in self.meta.parents or self.dist in self.meta.parents:
             raise ValueError("overlapping source, internal and delivery roots")
+        if self.dist == safe(self.root,"registry.json"):
+            raise ValueError("delivery cannot overlap registry")
         if any(self.dist == safe(self.root, x) or safe(self.root, x) in self.dist.parents for x in ('chapters', 'assets', 'templates')):
             raise ValueError('delivery cannot overlap source folders')
         self.reg = safe(self.root, "registry.json")
@@ -581,6 +583,8 @@ class Manual:
         except (OSError, subprocess.CalledProcessError):
             snapshot = None
         for ident, entry in selected.items():
+            if any(x["id"] in (ident,"*") for x in issues):
+                continue
             evpath = safe(self.meta, "evidence/" + ident + ".json")
             if not evpath.is_file() or snapshot is None:
                 issues.append({"id": ident, "issue": "missing evidence or Git snapshot"})
@@ -765,14 +769,21 @@ class Manual:
             raise ValueError("Pandoc missing")
         if fmt == "pdf" and not self.cfg.get("pdf_engine"):
             raise ValueError("configure trusted PDF engine first")
+        # Freeze exact reviewed inputs before reading/copying files; recheck after conversion.
+        frozen_snapshot=result["snapshot"]
+        frozen_config=sha(jbytes(self.cfg))
+        frozen_evidence={k:sha(safe(self.meta,"evidence/"+k+".json").read_bytes()) for k in selected}
+        frozen_assets={name:sha(safe(self.root,name).read_bytes()) for name in assets}
         # New delivery directory per export; never replace previous deliveries.
         self.dist.mkdir(parents=True, exist_ok=True)
         stage = Path(tempfile.mkdtemp(prefix="manual-", dir=self.dist))
         try:
             chunks = []
             for ident, entry in selected.items():
-                text = safe(self.root, entry["source"]).read_text(encoding="utf-8")
-                chunks.append((ident, text))
+                raw=safe(self.root,entry["source"]).read_bytes()
+                if sha(raw)!=entry["sha256"]:
+                    raise ValueError("chapter changed during export")
+                chunks.append((ident,raw.decode("utf-8")))
             from delivery_templates import profile
             template_args, cover = profile(self, fmt, stage)
             combined = cover + self.revisions(selected) + combined_source(selected, dict(chunks))
@@ -781,7 +792,12 @@ class Manual:
             for name in assets:
                 target = safe(stage, name)
                 target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(safe(self.root, name), target)
+                raw=safe(self.root,name).read_bytes()
+                if sha(raw)!=frozen_assets[name]:
+                    raise ValueError("asset changed during export")
+                if target.exists() and target.read_bytes()!=raw:
+                    raise ValueError("delivery asset collision")
+                atomic(target,raw)
             render_check = {"status":"NOT_APPLICABLE","visual_review":"REQUIRED"}
             if fmt != "md":
                 out = stage / ("index.html" if fmt == "site" else "manual." + fmt)
@@ -832,6 +848,15 @@ class Manual:
                     for file in sorted(stage.rglob("*")):
                         if file.is_file() and file != archive:
                             z.write(file, file.relative_to(stage).as_posix())
+            current=self.select(ids=list(selected),apply_scope=True)
+            verified,current_assets=self.verify(current,test_scope)
+            if (current!=selected or verified["status"]!="EVIDENCE_PRESENT" or
+                verified["snapshot"]!=frozen_snapshot or sha(jbytes(self.cfg))!=frozen_config or
+                current_assets!=assets or any(sha(safe(self.meta,"evidence/"+k+".json").read_bytes())!=v
+                                              for k,v in frozen_evidence.items()) or
+                any(sha(safe(self.root,k).read_bytes())!=v or sha(safe(stage,k).read_bytes())!=v
+                    for k,v in frozen_assets.items())):
+                raise ValueError("reviewed inputs changed during export")
             from delivery_review import record as record_delivery
             manifest=record_delivery(self,stage,fmt,selected,render_check,test_scope)
             return {"manifest":manifest,"status": "EXPORTED_PENDING_RENDER_REVIEW", "path": str(stage), "format": fmt, "archive": str(archive) if archive else None, "chapters": list(selected), "render_check":render_check}
@@ -870,7 +895,7 @@ def main(argv=None):
     journal = None
     try:
         m = Manual(a.project)
-        if a.command in ("init","apply","check","export","prune-assets","test-bind"):
+        if a.command in ("init","apply","check","export","prune-assets"):
             from runlog import RunLog
             journal=RunLog(m,a.command)
         if a.command == "init":
@@ -885,6 +910,10 @@ def main(argv=None):
         elif a.command in ("test-bind", "test-check"):
             from test_evidence import bind, check
             result = (bind if a.command == "test-bind" else check)(m, a.run_id, a.target)
+            # A log written before binding would alter the upstream exact Git snapshot.
+            if a.command == "test-bind":
+                from runlog import RunLog
+                journal=RunLog(m,a.command)
         elif a.command == "snapshot":
             result = {"snapshot": m.snapshot()}
         elif a.command == "history":
