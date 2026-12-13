@@ -41,7 +41,7 @@ class CaptureTests(unittest.TestCase):
                     m.cfg["runtime"]={"base_url":"http://127.0.0.1:"+str(server.server_port),
                                       "accounts":{"customer":{"username_env":"MANUAL_DEMO_USER"}}}
                     m.cfg["mask_selectors"]=["#private"]
-                    m.cfg["mask_text_patterns"]=[r"DEMO-\\d+"]
+                    m.cfg["mask_text_patterns"]=[r"DEMO-\d+"]
                     plan={"run_id":"browser-fixture",
                           "non_production_reviewed":True,"role":"customer","locale":"en-US",
                           "steps":[{"id":"open","action":"goto","path":"/"},
