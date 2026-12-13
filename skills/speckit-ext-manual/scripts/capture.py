@@ -9,7 +9,7 @@ import re
 import sys
 from urllib.parse import urljoin, urlsplit
 
-from manual import Manual, safe, atomic, jbytes, stamp, ID
+from manual import Manual, safe, atomic, jbytes, stamp, ID, read_json
 
 def origin(url):
     u = urlsplit(url)
@@ -21,6 +21,22 @@ def origin(url):
         host = "[" + host + "]"
     return u.scheme + "://" + host + (":" + str(port) if port and port != (443 if u.scheme=="https" else 80) else "")
 
+def resolve_base(m, plan):
+    explicit = plan.get("base_url") or m.cfg.get("runtime", {}).get("base_url")
+    if explicit:
+        return explicit
+    config = safe(m.project, ".specify/verification/config.json")
+    if config.is_file():
+        value = read_json(config)
+        env = value.get("environment", {})
+        if value.get("version") != 2 or env.get("mode") not in ("development", "isolated"):
+            raise ValueError("unsupported or unsafe verification environment; review development configuration")
+        base = env.get("frontend_url")
+        if isinstance(base, str) and base.strip():
+            # Discovery only; existing target review checks still apply in run().
+            return base
+    raise ValueError("configure development base URL")
+
 def run(m, plan):
     from playwright.sync_api import sync_playwright, expect
     run_id = plan["run_id"]
@@ -30,9 +46,7 @@ def run(m, plan):
     if root.exists():
         raise ValueError("run ID already exists")
     runtime = m.cfg.get("runtime", {})
-    base = plan.get("base_url") or runtime.get("base_url")
-    if not base:
-        raise ValueError("configure development base URL")
+    base = resolve_base(m, plan)
     role = plan.get("role", "unspecified")
     account = runtime.get("accounts", {}).get(role, {})
     mask_selectors = m.cfg.get("mask_selectors", [])
