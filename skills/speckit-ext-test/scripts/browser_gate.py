@@ -27,13 +27,18 @@ def endpoint(value):
     return (u.scheme, u.hostname.lower(), u.port or (443 if u.scheme == "https" else 80), u.path or "/")
 
 
-def detected_web(root, names):
-    """Conservative hints, not a complete application classifier."""
+def configured_frontend(root):
     config = root / ".specify/verification/config.json"
     if config.is_file():
         env = json.loads(config.read_text(encoding="utf-8")).get("environment", {})
-        if text(env.get("frontend_url")):
-            return True
+        return env.get("frontend_url") or None
+    return None
+
+
+def detected_web(root, names):
+    """Conservative hints, not a complete application classifier."""
+    if configured_frontend(root):
+        return True
     for name in names:
         rel = Path(name)
         if any(part.lower() in IGNORED_PARTS for part in rel.parts[:-1]):
@@ -56,7 +61,7 @@ def detected_web(root, names):
     return False
 
 
-def validate(plan, jobs, web):
+def validate(plan, jobs, web, frontend=None):
     browser = plan.get("browser")
     if not isinstance(browser, dict) or type(browser.get("required")) is not bool:
         raise ValueError("explicit browser applicability required in every plan")
@@ -67,6 +72,8 @@ def validate(plan, jobs, web):
             raise ValueError("non-Web plan requires reviewed browser exclusion reason")
         return []
     base = endpoint(browser.get("base_url"))
+    if frontend and endpoint(frontend)[:3] != base[:3]:
+        raise ValueError("browser origin must match project frontend_url")
     entries = browser.get("cases")
     if not isinstance(entries, list) or not entries:
         raise ValueError("browser cases required")

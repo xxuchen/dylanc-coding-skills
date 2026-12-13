@@ -127,7 +127,7 @@ def plan_jobs(plan, run, root):
         if type(minimum) not in (int, float) or not 0 <= minimum <= 100:
             raise ValueError("invalid metric threshold: " + name)
     names = [os.fsdecode(x) for x in git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard").split(b"\0") if x]
-    browser_gate.validate(plan, jobs, browser_gate.detected_web(root, names))
+    browser_gate.validate(plan, jobs, browser_gate.detected_web(root, names), browser_gate.configured_frontend(root))
     return jobs
 
 

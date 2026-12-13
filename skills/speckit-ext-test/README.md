@@ -2,7 +2,7 @@
 
 Spec-driven automated acceptance / 规格驱动自动化验收
 
-Version 0.2.2 — tool-first reporting, reuse development environment by default; real client/project validation pending.
+Version 0.3.0 — mandatory real browser acceptance, tool-first reporting and shared development environment; real client/project validation pending.
 
 ## Install and invoke
 
@@ -29,6 +29,10 @@ In the project, explicitly invoke:
 `init` inventories manifests, reuses installed tools, adds only required compatible test dependencies with the native project package manager, reuses the existing non-production development configuration/services and performs actual availability checks. `doctor` is read-only and reports READY/BLOCKED with actionable missing components. It never installs dependencies. It may run reviewed read-only live probes against already running services; acceptance starts approved services before live readiness checks. Acceptance never silently installs tools. See [setup workflow](references/setup.md) for supported stacks, safety, migration and diagnostic commands.
 
 Both init and doctor report the complete tool checklist first (requirement level, actual installation status, version/evidence, and action), then project status. Init publishes a preliminary checklist before changing dependencies or configuration, and refreshes it in the final response. See [reporting contract](references/tool-report.md) and [tool catalog](assets/tool-catalog.json). Local tool readiness is separate from real application readiness.
+
+## Browser-first Web acceptance
+
+Web projects must execute real Playwright current-feature, impacted regression, core smoke and exploratory scenarios even when Spec only defines unit/API tests. See [browser-first workflow](references/browser-first.md). The gate requires native JUnit, unique fresh trace/screenshot evidence and planned HTTP responses per browser case. Prefer headed locally, headless in CI. Old run plans must be regenerated; existing init configuration is retained.
 
 ## Prerequisites and artifacts
 

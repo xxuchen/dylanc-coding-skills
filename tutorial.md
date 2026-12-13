@@ -1,6 +1,6 @@
 # DylanC Coding Skills 安装与使用教程
 
-版本：speckit-ext-test v0.2.2 / speckit-ext-git-finish v0.1.1  
+版本：speckit-ext-test v0.3.0 / speckit-ext-git-finish v0.1.1  
 更新日期：2026-12-11  
 仓库：https://github.com/xxuchen/dylanc-coding-skills
 
@@ -159,6 +159,8 @@ Spec ID、Bug slug 以实际项目为准。规格冲突、缺失验收标准或�
 6. 执行关联回归及适用的性能、安全、架构、变异测试。
 7. 独立审查执行证据，使用 verify.py 判定质量门禁。
 8. 输出验收报告，保留测试资产和证据。
+
+Web 项目强制真实 Playwright 浏览器验收，即使 Spec 仅定义单元/API 测试，也必须覆盖当前功能、受影响关联功能、核心冒烟与探索性测试。每个浏览器用例需要独立的 JUnit、Trace ZIP、截图和计划要求的 HTTP 响应。默认本地可视化，CI 或无显示环境允许真实无头浏览器。最终优先输出业务操作、预期、实际、结果和证据；旧版测试计划需重新生成，已有初始化配置可保留。
 
 ### 4.4 默认质量门禁
 
@@ -333,7 +335,7 @@ npx skills remove speckit-ext-test
 
 ## 8. 验证状态与官方参考
 
-测试 Skill v0.2.0 的 GitHub Actions 六个任务均通过；v0.2.2 的新增工具清单、报告规则及开发环境复用机制需以最新 CI 和实际客户端验证结果为准。历史验证覆盖：Windows/Linux × Python 3.10/3.12 自测，以及 Windows/Linux 的真实 Chromium + HTTP + SQLite 示例工程和故障注入验证。真实 Coding Agent 的独立协作、复杂企业级项目、依赖自动初始化及各客户端完整安装仍需试点。Git 收尾 Skill 的实际客户端及复杂分支场景也需进一步验证。当前均为工程试点版本。
+测试 Skill v0.2.0 的 GitHub Actions 六个任务均通过；v0.3.0 的新增浏览器门禁、工具清单及开发环境复用机制需以最新 CI 和实际客户端验证结果为准。历史验证覆盖：Windows/Linux × Python 3.10/3.12 自测，以及 Windows/Linux 的真实 Chromium + HTTP + SQLite 示例工程和故障注入验证。真实 Coding Agent 的独立协作、复杂企业级项目、依赖自动初始化及各客户端完整安装仍需试点。Git 收尾 Skill 的实际客户端及复杂分支场景也需进一步验证。当前均为工程试点版本。
 
 - [仓库源码](https://github.com/xxuchen/dylanc-coding-skills)
 - [云端验证记录](https://github.com/xxuchen/dylanc-coding-skills/actions/runs/48620063158)

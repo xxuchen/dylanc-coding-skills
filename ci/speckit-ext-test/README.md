@@ -14,3 +14,5 @@ Linux may require Playwright system dependencies (install --with-deps chromium o
 Version policy: v0.2.0 remains a preview until client and real project pilots pass.
 
 Development mode regression (v0.2.2): the real fixture uses the same running local application/database for readiness and acceptance without an isolation approval field. Unit tests cover legacy v2 config, explicit isolated policy and production rejection. The fixture is disposable; consumer projects must protect existing development data.
+
+Browser-first v0.3.0: real per-case native Playwright traces and screenshots for current, related, smoke and exploratory cases; a seventh negative fixture expects an unobserved HTTP response and must be BLOCKED despite passing JUnit. Browser trace checks are structural, not trusted attestation.
