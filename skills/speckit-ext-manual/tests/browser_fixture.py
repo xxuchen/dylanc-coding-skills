@@ -86,6 +86,9 @@ class CaptureTests(unittest.TestCase):
                                        "action_steps":["save"],"assertion_steps":["result"],"screenshot_steps":["shot"]}]}
                     atomic(evidence,jbytes(ev))
                     self.assertEqual("PASS",m.report(m.select())["semantic_status"])
+                    ev["operation_review"]["operations"][0]["assertion_steps"]=["title"]
+                    atomic(evidence,jbytes(ev))
+                    self.assertEqual("BLOCKED",m.verify(m.select())[0]["status"])
                     ev["operation_review"]["operations"][0]["assertion_steps"]=["save"]
                     atomic(evidence,jbytes(ev))
                     self.assertEqual("BLOCKED",m.verify(m.select())[0]["status"])
