@@ -496,7 +496,9 @@ class Manual:
             if sha(data) != entry["sha256"]:
                 issues.append({"id": ident, "issue": "source hash differs from registry"})
             content = data.decode("utf-8")
-            from quality import privacy_issues
+            from quality import privacy_issues, unsupported_markdown
+            for finding in unsupported_markdown(content):
+                issues.append({"id":ident,"issue":finding})
             from manual_assets import image_targets, asset_name
             for finding in privacy_issues(content,self.cfg.get("sensitive_patterns",{})):
                 issues.append({"id":ident,"issue":finding})
