@@ -138,5 +138,45 @@ class DeliveryTests(unittest.TestCase):
         self.assertIn("#123456",html)
         self.assertIn("data:image/png",html)
 
+    def test_asset_audit_and_privacy_scan(self):
+        from quality import asset_audit
+        self.add("one","# Order\nInternal example ID DEMO-123.")
+        self.add("two","# Order\nInternal example ID DEMO-123.")
+        self.m.cfg["sensitive_patterns"]={"customer-id":r"DEMO-\d+"}
+        issues,_=self.m.inspect(self.m.select())
+        self.assertTrue(any(x["issue"]=="configured sensitive pattern: customer-id" for x in issues))
+        self.assertNotIn("DEMO-123",str(issues))
+        self.assertEqual([["one","two"]],asset_audit(self.m)["duplicate_candidates"])
+
+    def test_rendered_html_rejects_broken_or_duplicate_anchors(self):
+        from quality import verify_rendered_html
+        p=self.root/"page.html"
+        p.write_text('<a href="#missing">Link</a>',encoding="utf-8")
+        with self.assertRaises(ValueError):
+            verify_rendered_html(p)
+        p.write_text('<h1 id="x">A</h1><h2 id="x">B</h2>',encoding="utf-8")
+        with self.assertRaises(ValueError):
+            verify_rendered_html(p)
+        p.write_text('<h1 id="x">A</h1><a href="#x">Link</a>',encoding="utf-8")
+        verify_rendered_html(p)
+
+    def test_external_link_requires_bound_review(self):
+        self.add("order","# Order\n[Help](https://example.com/help)")
+        entry=self.m.select()["order"]
+        proof=self.m.meta/"trace.txt"
+        proof.write_text("synthetic gate fixture",encoding="utf-8")
+        ev=dict(id="order",status="PASS",reviewed=True,source_sha256=entry["sha256"],
+                snapshot=self.m.snapshot(),code_ref=entry["code_ref"],asset_hashes={},
+                runtime_evidence=[dict(path=proof.relative_to(self.root).as_posix(),sha256=manual.sha(proof.read_bytes()))])
+        file=self.m.meta/"evidence/order.json"
+        manual.atomic(file,manual.jbytes(ev))
+        self.assertEqual("BLOCKED",self.m.verify(self.m.select())[0]["status"])
+        ev["external_link_review"]={"https://example.com/help":{"status":"PASS",
+            "evidence_path":proof.relative_to(self.root).as_posix(),"sha256":manual.sha(proof.read_bytes())}}
+        manual.atomic(file,manual.jbytes(ev))
+        self.assertEqual("EVIDENCE_PRESENT",self.m.verify(self.m.select())[0]["status"])
+        proof.write_text("changed",encoding="utf-8")
+        self.assertEqual("BLOCKED",self.m.verify(self.m.select())[0]["status"])
+
 if __name__=="__main__":
     unittest.main()
