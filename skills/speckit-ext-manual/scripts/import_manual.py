@@ -148,10 +148,16 @@ if __name__=="__main__":
     mode.add_argument("--source")
     mode.add_argument("--commit-plan")
     args=parser.parse_args()
+    journal=None
     try:
         m=Manual(args.project)
+        from runlog import RunLog
+        journal=RunLog(m,"import-prepare" if args.source else "import-commit")
         result=prepare(m,args.source) if args.source else commit_import(m,json.loads(Path(args.commit_plan).read_text(encoding="utf-8")))
+        result["execution_log"]=journal.finish(result.get("status","COMPLETED"),result)
         print(json.dumps(result,ensure_ascii=False,indent=2))
-    except (OSError,ValueError,KeyError,TypeError,subprocess.CalledProcessError) as exc:
+    except (OSError,ValueError,KeyError,TypeError,subprocess.SubprocessError) as exc:
+        if journal:
+            journal.finish("BLOCKED",error=exc)
         print(json.dumps({"status":"BLOCKED","reason":str(exc)},ensure_ascii=False),file=sys.stderr)
         sys.exit(2)
