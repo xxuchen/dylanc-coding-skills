@@ -51,6 +51,7 @@ class BindingTests(unittest.TestCase):
         self.put("plan.json",plan)
         for f in (*te.DESIGN,"design.md","review.md","api.log","api.xml"):
             (self.run/f).write_text("synthetic fixture "+f,encoding="utf-8")
+        (self.run/"api.xml").write_text('<testsuite tests="1"><testcase classname="Demo" name="works"/></testsuite>',encoding="utf-8")
         design = {f:te.digest(self.run/f) for f in te.DESIGN}
         sources = {"app.txt":te.digest(self.root/"app.txt")}
         seal = {"snapshot":snap,"plan_sha256":te.digest(self.run/"plan.json"),
@@ -144,6 +145,29 @@ class BindingTests(unittest.TestCase):
         manual.atomic(config,manual.jbytes(value))
         with self.assertRaises(ValueError):
             resolve_base(self.m,{})
+
+    def test_native_operation_mapping(self):
+        from operation_review import check,CHECKS
+        self.fixture()
+        te.bind(self.m,"run-1","order")
+        proof=self.m.meta/"native-review.txt"
+        proof.write_text("Synthetic operation review fixture",encoding="utf-8")
+        entry={"role":"operator","lang":"en"}
+        ev={"test_binding":{"run_id":"run-1","target":"order","sha256":te.digest(te.receipt_path(self.m,"run-1"))},
+            "runtime_evidence":[],
+            "operation_review":{"approved":True,"reviewer":"fixture-reviewer",
+            "checks":dict.fromkeys(CHECKS,"PASS"),"review_path":proof.relative_to(self.root).as_posix(),
+            "review_sha256":te.digest(proof),"operations":[{"id":"native","manual_step":"Run command",
+            "kind":"test-native","scenario_id":"SC","job":"api","case":"Demo::works","role_locale_reviewed":True}]}}
+        self.assertEqual("PASS",check(self.m,entry,ev,self.m.snapshot())["status"])
+        op=ev["operation_review"]["operations"][0]
+        op["case"]="Demo::missing"
+        with self.assertRaises(ValueError):
+            check(self.m,entry,ev,self.m.snapshot())
+        op["case"]="Demo::works"
+        op["role_locale_reviewed"]=False
+        with self.assertRaises(ValueError):
+            check(self.m,entry,ev,self.m.snapshot())
 
 if __name__ == "__main__":
     unittest.main()
