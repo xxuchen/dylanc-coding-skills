@@ -26,18 +26,20 @@ def historic(m, ident, ref):
     return commit, entry, data
 
 def historic_assets(m, commit, data):
-    from manual_assets import image_targets, asset_name
+    from manual import LINK
+    from manual_assets import image_targets, reviewed_asset_name
     result = {}
     root = m.root.relative_to(m.project).as_posix()
-    for raw in set(image_targets(data.decode("utf-8"))):
-        if not raw.startswith("assets/"):
-            raise ValueError("historical image reference must be local")
+    images=set(image_targets(data.decode("utf-8")))
+    require(all(x.startswith("assets/") for x in images),"historical image reference must be local")
+    for raw in {x.split("#",1)[0] for x in LINK.findall(data.decode("utf-8")) if x.startswith("assets/")}:
         asset = safe(m.root,raw)
         original = git(m.project,"show",commit+":"+root+"/"+raw)
         digest=sha(original)
         current=sha(asset.read_bytes()) if asset.is_file() else None
-        target=raw if current==digest else asset_name(original,asset.suffix)
-        result[raw]={"historic_sha256":digest,"current_sha256":current,"target":target}
+        target=raw if current==digest else reviewed_asset_name(original,asset.suffix)
+        result[raw]={"historic_sha256":digest,"current_sha256":current,"target":target,
+                     "kind":"image" if raw in images else "attachment"}
     return result
 
 def compare(m, ident, ref):
@@ -62,7 +64,7 @@ def restore(m, plan):
             "current chapter changed since review")
     require(bool(current)==(before is not None),"registry/source mismatch")
     # Preserve shared current images; recover prior bytes to immutable new paths.
-    from manual_assets import rewrite_images
+    from manual_assets import rewrite_references
     reviewed=historic_assets(m,commit,data)
     require(reviewed==plan.get("assets",{}),"historic asset state changed since review")
     mapping={}
@@ -70,13 +72,13 @@ def restore(m, plan):
     for raw,item in reviewed.items():
         if item["historic_sha256"]==item["current_sha256"]:
             continue
-        require(plan.get("restore_assets") is True and plan.get("image_privacy_reviewed") is True,
-                "historic image recovery requires explicit approval and privacy review")
+        require(plan.get("restore_assets") is True and plan.get("image_privacy_reviewed" if item["kind"]=="image" else "attachment_privacy_reviewed") is True,
+                "historic asset recovery requires explicit approval and privacy review")
         original=git(m.project,"show",commit+":"+m.root.relative_to(m.project).as_posix()+"/"+raw)
         require(sha(original)==item["historic_sha256"],"historic image changed")
         mapping[raw]=item["target"]
         assets[item["target"]]=original
-    content=rewrite_images(data.decode("utf-8"),mapping)
+    content=rewrite_references(data.decode("utf-8"),mapping)
     # Non-image local assets still require separate reviewed recovery.
     from manual import LINK
     for link in LINK.findall(content):
