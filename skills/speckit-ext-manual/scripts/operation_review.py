@@ -60,6 +60,10 @@ def check(m,entry,ev,snapshot):
                     "operation has no executed action")
             require(isinstance(asserts,list) and asserts and all(str(rows.get(k,{}).get("action","")).startswith("expect_") for k in asserts),
                     "operation has no executed assertion")
+            order={k:i for i,k in enumerate(rows)}
+            require(len(set(actions))==len(actions) and len(set(asserts))==len(asserts) and
+                    max(order[k] for k in actions)<max(order[k] for k in asserts),
+                    "operation needs an assertion after its final executed action")
             images=operation.get("screenshot_steps",[])
             require(isinstance(images,list),"invalid screenshot step mapping")
             available={item["step"]:item for item in capture.get("screenshots",[])}
