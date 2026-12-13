@@ -97,13 +97,14 @@ def require_current_run(m,run_id,target,seal,gate):
         if read_json(other_plan).get("target")!=target:
             continue
         other=read_json(other_freeze)
-        other_time=run_time(other.get("frozen_at"))
+        other_frozen=run_time(other.get("frozen_at"))
+        other_time=other_frozen
         other_gate=safe(candidate,"gate.json")
         if other_gate.is_file():
             outcome=read_json(other_gate)
             require(outcome.get("target")==target,"inconsistent later test target")
             other_time=max(other_time,run_time(outcome.get("evaluated_at")))
-        require(other_time<=frozen or (other_time<evaluated and run_time(other.get("frozen_at"))<frozen),
+        require(other_frozen<frozen and other_time<=evaluated,
                 "test run superseded by a later frozen run for this target; select current acceptance")
 
 def run_evidence(m, run_id, target):
