@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 
 from manual import Manual, safe, sha, jbytes, atomic, read_json, stamp
-from test_evidence import ID, bind, check, receipt_path
+from test_evidence import ID, RUNS, bind, check, receipt_path
 
 def require(ok,message):
     if not ok:
@@ -32,6 +32,13 @@ def policy(m,target):
 def state_path(m,run_id):
     require(isinstance(run_id,str) and ID.fullmatch(run_id),"invalid run ID")
     return safe(m.meta,"post-test/"+run_id+".json")
+
+def lock_path(m,run_id):
+    state_path(m,run_id)
+    # Verification-run contents are excluded from the upstream exact snapshot.
+    root=safe(m.project,RUNS+"/"+run_id)
+    require(root.is_dir(),"explicit test run missing")
+    return safe(root,".manual-handoff.lock")
 
 def proof(m,item):
     p=safe(m.project,item["path"])
@@ -71,14 +78,13 @@ def begin(m,run_id,target):
     if specs is None:
         return {"status":"SKIPPED_POLICY","run_id":run_id}
     path=state_path(m,run_id)
-    # Bind before any claim/log write: the upstream snapshot includes unignored files.
-    receipt=bind(m,run_id,target)
-    digest=sha(receipt_path(m,run_id).read_bytes())
-    lock=safe(m.meta,"post-test/"+run_id+".lock")
-    lock.parent.mkdir(parents=True,exist_ok=True)
+    lock=lock_path(m,run_id)
     fd=os.open(lock,os.O_CREAT|os.O_EXCL|os.O_WRONLY)
     os.close(fd)
     try:
+        # Bind before any claim/log write outside the excluded test run.
+        receipt=bind(m,run_id,target)
+        digest=sha(receipt_path(m,run_id).read_bytes())
         if path.exists():
             state=read_json(path)
             require(state["target"]==target and state["specs"]==specs and state["binding_sha256"]==digest,
@@ -98,7 +104,7 @@ def begin(m,run_id,target):
 
 def complete(m,run_id,target,outcome):
     path=state_path(m,run_id)
-    lock=safe(m.meta,"post-test/"+run_id+".lock")
+    lock=lock_path(m,run_id)
     fd=os.open(lock,os.O_CREAT|os.O_EXCL|os.O_WRONLY)
     os.close(fd)
     try:
