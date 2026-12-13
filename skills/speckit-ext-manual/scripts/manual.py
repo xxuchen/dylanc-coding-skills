@@ -787,7 +787,14 @@ class Manual:
                 out = stage / ("index.html" if fmt == "site" else "manual." + fmt)
                 # Use explicit Pandoc heading attributes for converted formats.
                 pandoc_input = stage / ".conversion.md"
-                atomic(pandoc_input, (cover + self.revisions(selected) + combined_source(selected, dict(chunks), False)).encode("utf-8"))
+                conversion=cover + self.revisions(selected) + combined_source(selected, dict(chunks), False)
+                from layout import page_style,fit_images,pdf_page_args,apply_docx
+                delivery_profile=self.cfg.get("template_profiles",{}).get(self.cfg.get("template_profile"),{})
+                style=page_style(delivery_profile)
+                if delivery_profile.get("image_layout") is not None and fmt in ("docx","pdf"):
+                    conversion=fit_images(conversion,stage,**delivery_profile.get("image_layout",{}))
+                atomic(pandoc_input,conversion.encode("utf-8"))
+                page_header=None
                 args = ["pandoc", str(pandoc_input), "--from=markdown-raw_html", "--standalone", "--toc", "--number-sections", "--resource-path=" + str(stage), "-o", str(out)]
                 if fmt in ("html", "site"):
                     args.append("--embed-resources")
@@ -798,9 +805,15 @@ class Manual:
                     if engine not in ("xelatex", "lualatex", "pdflatex"):
                         raise ValueError("unsupported PDF engine")
                     args.extend(["--pdf-engine", engine])
+                    page_args,page_header=pdf_page_args(style,stage)
+                    args.extend(page_args)
                 args.extend(template_args)
                 subprocess.run(args, cwd=stage, check=True, timeout=180)
                 pandoc_input.unlink()
+                if page_header:
+                    page_header.unlink()
+                if fmt=="docx":
+                    apply_docx(out,style)
                 if not out.is_file() or out.stat().st_size == 0:
                     raise ValueError("empty conversion output")
                 from render_checks import check_output
