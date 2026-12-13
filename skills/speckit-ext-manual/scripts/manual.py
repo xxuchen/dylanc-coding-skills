@@ -782,6 +782,7 @@ class Manual:
                 target = safe(stage, name)
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(safe(self.root, name), target)
+            render_check = {"status":"NOT_APPLICABLE","visual_review":"REQUIRED"}
             if fmt != "md":
                 out = stage / ("index.html" if fmt == "site" else "manual." + fmt)
                 # Use explicit Pandoc heading attributes for converted formats.
@@ -802,9 +803,8 @@ class Manual:
                 pandoc_input.unlink()
                 if not out.is_file() or out.stat().st_size == 0:
                     raise ValueError("empty conversion output")
-                if fmt in ("html","site"):
-                    from quality import verify_rendered_html
-                    verify_rendered_html(out)
+                from render_checks import check_output
+                render_check=check_output(out,fmt)
             archive = None
             if package:
                 archive = stage / "manual.zip"
@@ -812,7 +812,7 @@ class Manual:
                     for file in sorted(stage.rglob("*")):
                         if file.is_file() and file != archive:
                             z.write(file, file.relative_to(stage).as_posix())
-            return {"status": "EXPORTED_PENDING_RENDER_REVIEW", "path": str(stage), "format": fmt, "archive": str(archive) if archive else None, "chapters": list(selected)}
+            return {"status": "EXPORTED_PENDING_RENDER_REVIEW", "path": str(stage), "format": fmt, "archive": str(archive) if archive else None, "chapters": list(selected), "render_check":render_check}
         except Exception:
             shutil.rmtree(stage)
             raise
