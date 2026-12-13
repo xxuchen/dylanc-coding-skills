@@ -1,5 +1,6 @@
 """Check reviewed per-operation mappings. No claim of independent semantic judgment."""
 import re
+import xml.etree.ElementTree as ET
 from manual import safe,sha,read_json
 
 CHECKS=("coverage","business_rules","roles","language","privacy","screenshot_alignment")
@@ -73,6 +74,34 @@ def check(m,entry,ev,snapshot):
             rows={item["id"]:item for item in receipt["screenshot_candidates"]}
             require(operation.get("case_id") in rows and operation.get("role_locale_reviewed") is True,
                     "upstream browser case or role/locale review missing")
+        elif kind=="test-native":
+            from test_evidence import chapter_binding, RUNS
+            receipt=chapter_binding(m,ev)
+            root=safe(m.project,RUNS+"/"+receipt["run_id"])
+            plan=read_json(safe(root,"plan.json"))
+            require(plan["browser"]["required"] is False,"native-only proof cannot replace required browser proof")
+            require(operation.get("role_locale_reviewed") is True,"native role and language applicability not reviewed")
+            scenario=operation["scenario_id"]
+            refs=plan["scenarios"].get(scenario,[])
+            job_id,case_id=operation["job"],operation["case"]
+            require(any(ref["job"]==job_id and ref["case"]==case_id for ref in refs),
+                    "native case is outside the reviewed scenario")
+            job=next((j for j in plan["jobs"] if j["id"]==job_id),None)
+            require(job is not None and bool(job.get("junit")),"missing native JUnit job")
+            result=read_json(safe(root,job_id+".result.json"))
+            report=safe(root,job["junit"])
+            raw=report.read_bytes()
+            require(len(raw)<=20*1024*1024 and sha(raw)==result["artifacts"][job["junit"]],
+                    "native JUnit evidence changed or oversized")
+            require(b"<!DOCTYPE" not in raw.upper() and b"<!ENTITY" not in raw.upper(),"unsupported XML declaration")
+            try:
+                xml=ET.fromstring(raw)
+            except ET.ParseError as exc:
+                raise ValueError("invalid native JUnit XML") from exc
+            matches=[c for c in xml.iter() if c.tag.rsplit("}",1)[-1]=="testcase" and
+                     c.get("classname","")+"::"+c.get("name","")==case_id]
+            require(len(matches)==1 and not any(c.tag.rsplit("}",1)[-1] in
+                    ("failure","error","skipped") for c in matches[0]),"native case did not pass")
         else:
             raise ValueError("unsupported operation evidence kind")
     return {"status":"PASS","operation_count":len(seen),
