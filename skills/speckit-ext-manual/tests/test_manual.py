@@ -10,6 +10,8 @@ import unittest
 from unittest.mock import patch
 
 P = Path(__file__).resolve().parents[1] / "scripts" / "manual.py"
+sys.path.insert(0,str(P.parent))
+from test_delivery_assets import png
 S = importlib.util.spec_from_file_location("manual", P)
 m = importlib.util.module_from_spec(S)
 S.loader.exec_module(m)
@@ -116,7 +118,7 @@ class ManualTests(unittest.TestCase):
 
     def test_asset_changed_after_review_blocks(self):
         image=self.x.root/"assets/example.png"
-        image.write_bytes(b"fixture1")
+        image.write_bytes(png((1,2,3)))
         self.add(md="# Order\n![Image](assets/example.png)")
         entry=self.x.select()["order"]
         artifact=self.x.meta/"trace.txt"
@@ -127,7 +129,7 @@ class ManualTests(unittest.TestCase):
                 runtime_evidence=[dict(path=artifact.relative_to(self.root).as_posix(),sha256=m.sha(artifact.read_bytes()))])
         (self.x.meta/"evidence/order.json").write_text(json.dumps(ev))
         self.assertEqual("EVIDENCE_PRESENT",self.x.verify(self.x.select())[0]["status"])
-        image.write_bytes(b"fixture2")
+        image.write_bytes(png((4,5,6)))
         self.assertEqual("BLOCKED",self.x.verify(self.x.select())[0]["status"])
 
     def test_broken_and_unsafe_links_block(self):
@@ -173,17 +175,17 @@ class ManualTests(unittest.TestCase):
         self.add(md="# Order\n![Used](assets/used.png)")
         used = self.x.root / "assets/used.png"
         unused = self.x.root / "assets/unused.png"
-        used.write_bytes(b"used")
-        unused.write_bytes(b"unused")
+        used.write_bytes(png((7,8,9)))
+        unused.write_bytes(png((10,11,12)))
         candidates = self.x.orphan_assets()
-        self.assertEqual({"assets/unused.png": m.sha(b"unused")}, candidates)
+        self.assertEqual({"assets/unused.png": m.sha(png((10,11,12)))}, candidates)
         with self.assertRaises(ValueError):
-            self.x.prune_assets({"approved": True, "assets": {"assets/used.png": m.sha(b"used")}})
+            self.x.prune_assets({"approved": True, "assets": {"assets/used.png": m.sha(png((7,8,9)))}})
         self.assertTrue(used.is_file())
         result = self.x.prune_assets({"approved": True, "assets": candidates})
         self.assertEqual("QUARANTINED", result["status"])
         self.assertFalse(unused.exists())
-        self.assertEqual(b"unused", (Path(result["path"])/"assets/unused.png").read_bytes())
+        self.assertEqual(png((10,11,12)), (Path(result["path"])/"assets/unused.png").read_bytes())
 
     def test_combined_source_scopes_anchors_and_toc(self):
         self.add(md="# Order\n[Other](chapters/other.md#steps)\n## Steps\n[Local](#steps)")
