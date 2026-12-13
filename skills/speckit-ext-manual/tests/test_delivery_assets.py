@@ -178,5 +178,49 @@ class DeliveryTests(unittest.TestCase):
         proof.write_text("changed",encoding="utf-8")
         self.assertEqual("BLOCKED",self.m.verify(self.m.select())[0]["status"])
 
+    def test_export_batch_resume_and_output_drift(self):
+        from export_batch import run
+        self.add("order","# Order\nClick.")
+        entry=self.m.select()["order"]
+        proof=self.m.meta/"trace.txt"
+        proof.write_text("synthetic gate fixture",encoding="utf-8")
+        ev=dict(id="order",status="PASS",reviewed=True,source_sha256=entry["sha256"],
+                snapshot=self.m.snapshot(),code_ref=entry["code_ref"],asset_hashes={},
+                runtime_evidence=[dict(path=proof.relative_to(self.root).as_posix(),sha256=manual.sha(proof.read_bytes()))])
+        manual.atomic(self.m.meta/"evidence/order.json",manual.jbytes(ev))
+        export=self.m.export
+        def fail_html(selected,fmt,package=False,test_scope=None):
+            if fmt=="html":
+                raise OSError("synthetic failure")
+            return export(selected,fmt,package,test_scope)
+        with patch.object(self.m,"export",side_effect=fail_html):
+            partial=run(self.m,self.m.select(),["md","html"],False,None,"export-1")
+        self.assertEqual("PARTIAL",partial["status"])
+        self.assertEqual("DONE",partial["formats"]["md"]["status"])
+        def retry(selected,fmt,package=False,test_scope=None):
+            # Isolate checkpoint mechanics from the Pandoc dependency.
+            self.assertEqual("html",fmt)
+            result=export(selected,"md",package,test_scope)
+            return result
+        with patch.object(self.m,"export",side_effect=retry):
+            done=run(self.m,self.m.select(),["md","html"],False,None,"export-1")
+        self.assertEqual("EXPORTED_PENDING_RENDER_REVIEW",done["status"])
+        self.assertEqual(1,done["formats"]["md"]["attempts"])
+        self.assertEqual(2,done["formats"]["html"]["attempts"])
+        output=self.root/done["formats"]["md"]["path"]/"manual.md"
+        output.write_text("changed",encoding="utf-8")
+        with self.assertRaises(ValueError):
+            run(self.m,self.m.select(),["md","html"],False,None,"export-1")
+
+    def test_execution_log_redacts_error_message(self):
+        from runlog import RunLog
+        log=RunLog(self.m,"fixture")
+        log.event("capture","FAIL",error_type="ValueError",credential="DO-NOT-RECORD")
+        rel=log.finish("BLOCKED",error=ValueError("PRIVATE-CONTENT"))
+        text=(self.root/rel).read_text(encoding="utf-8")
+        self.assertIn("ValueError",text)
+        self.assertNotIn("PRIVATE-CONTENT",text)
+        self.assertNotIn("DO-NOT-RECORD",text)
+
 if __name__=="__main__":
     unittest.main()
