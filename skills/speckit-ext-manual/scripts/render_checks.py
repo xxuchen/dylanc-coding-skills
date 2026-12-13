@@ -39,8 +39,9 @@ def decode_raster(data):
         raise ValueError("install Pillow for image decoding") from exc
     with Image.open(io.BytesIO(data)) as image:
         require(0<image.width*image.height<=40_000_000,"image dimensions exceed limits")
-        image.load()
         image.verify()
+    with Image.open(io.BytesIO(data)) as image:
+        image.load()
 
 def source_inventory(source):
     """Use the converter's Markdown parser, including reference-style links."""
@@ -76,6 +77,10 @@ def check_coverage(expected,links,images,fmt):
     internal=sum(x.startswith("#") for x in expected["links"])
     actual_internal=sum(x.startswith("#") for x in links)
     require(actual_internal>=internal,"rendered document lost expected internal links")
+    if fmt=="html":
+        anchors=Counter(norm(x) for x in expected["links"] if x.startswith("#"))
+        observed=Counter(norm(x) for x in links if x.startswith("#"))
+        require(all(observed[k]>=v for k,v in anchors.items()),"rendered HTML lost expected internal destinations")
     if fmt=="html":
         require(images>=len(expected["images"]),"rendered HTML lost expected images")
     elif fmt=="docx":
