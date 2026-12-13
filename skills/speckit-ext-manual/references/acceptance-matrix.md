@@ -167,7 +167,7 @@
 | FR-161 | 支持 Codex | Agent 流程已定义，待实际运行 | 标准 Skill + README Codex；需实际安装调用 |
 | FR-162 | 支持 Antigravity（反重力） | Agent 流程已定义，待实际运行 | README Antigravity；需实际安装调用 |
 | FR-163 | 支持 Grok Build | Agent 流程已定义，待实际运行 | README Grok Build；需实际安装调用 |
-| FR-164 | 支持 Windows、Linux、macOS | 部分覆盖，尚有缺项 | 三平台 helper/browser/Word/HTML 及Ubuntu XeLaTeX PDF与上游联合测试已配置；49132989156核实13/14通过、macOS文档任务排队；49134095180核实11/15通过（含PDF实际转换）、4项macOS排队；最新代码及实际三个客户端仍待验 |
+| FR-164 | 支持 Windows、Linux、macOS | 部分覆盖，尚有缺项 | 已确认历史CI 49134095180 三平台及PDF 15/15通过；第一轮修复CI 49138532931 11/15通过、4项排队；新增联合及生命周期CI仍待执行；实际客户端和当前版本尚待验 |
 | FR-165 | 支持项目级安装与卸载 | Agent 流程已定义，待实际运行 | README -p 安装/卸载；需实际安装器测试 |
 | FR-166 | 支持全局安装与卸载 | Agent 流程已定义，待实际运行 | README -g 安装/卸载；需实际安装器测试 |
 | FR-167 | 支持 Skill 独立安装及版本升级 | Agent 流程已定义，待实际运行 | README 单独安装及 update；需实际安装器测试 |
@@ -205,3 +205,5 @@
 第二轮行为审查：[source-audit-round2.md](source-audit-round2.md)，修复 AUD-07～AUD-11，新增 [acceptance-protocol.md](acceptance-protocol.md)。FR-124 因当前缺少测试完成自动回调而调整为部分覆盖，原需求原文不变。最新修复回归未得结论，真实环境/客户端待验，最终验收仍0/170。禁止将覆盖率解释为验收通过率。
 
 FR-124 兼容实现：新增 post_test.py 及 [post-test-handoff.md](post-test-handoff.md)，测试端独立开发 PR #2 基于 v0.4.0（0.4.1-dev），原证据格式不变，主分支未变更。仅显式测试 PASS 后 opt-in Agent 继续；新增测试及真实上游 fixture 衔接回归，实际客户端自动执行待验。最终验收仍0/170。
+
+实际运行验收第一轮：[acceptance-run-round1.md](acceptance-run-round1.md)，新增真实业务生命周期fixture、上游测试到审核交付的机械端到端fixture、[实际客户端验收指引](client-acceptance.md)。历史CI15/15通过，最新代码回归仍排队；实际项目、客户模板、三个客户端不可访问。FR-124/164及C/A/P统计不变，最终验收0/170。
