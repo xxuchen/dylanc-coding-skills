@@ -22,6 +22,10 @@ Read [workflow](references/workflow.md), [delivery and operation review](referen
 - export: export selected verified chapters, formats, roles and languages; never bypass delivery gate.
 - no command: determine generate/update/skip; if no reliable change baseline or target, report ambiguity. Accept spec=<id>, module=<id>, feature=<name>, role=<id>, lang=<code>, base=<ref>, or all. No Spec required for legacy projects.
 
+## Post-test continuation (opt-in)
+
+Read [post-test handoff](references/post-test-handoff.md). When invoked by the explicitly requested compatible test Skill after current PASS, consume only the exact approved run/target from the post-test claim; do not invoke tests again. Run `post_test.py --run-id <id> --target <exact target> begin` before manual writes (if the test Agent already acquired READY_FOR_MANUAL, reuse that claim in the same invocation; do not begin twice). Respect SKIPPED_POLICY, ALREADY_COMPLETED and BLOCKED states. Run the full manual workflow with test binding and record the reviewed outcome with `complete --plan <actual-outcome.json>`. No-impact requires actual reviewed impact evidence. Interrupted claims require explicit reviewed resume, not automatic replay. Never mark the test result as failed merely because manual delivery is blocked; report both statuses separately.
+
 ## Execution
 
 1. Resolve project root, read project instructions, current configuration, registry, specs, Git diff including staged/unstaged changes, and relevant test results. Never assume current branch identifies current Spec. Read [test evidence integration](references/test-integration.md). For a Spec Kit delivery hook or a requested test-backed run, resolve the exact existing v0.4.0 test target/run, bind it before any manual source or configuration writes, and require chapter bindings in check/export. Do not invoke speckit-ext-test implicitly. A standalone manual request may use its own real walkthrough evidence, subject to project policy.
