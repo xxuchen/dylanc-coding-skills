@@ -37,7 +37,7 @@ def record(m,stage,fmt,selected,render_check,test_scope):
     atomic(path,jbytes(value))
     return path.relative_to(m.project).as_posix()
 
-def review(m,plan):
+def validate(m,plan):
     require(plan.get("approved") is True and isinstance(plan.get("reviewer"),str)
             and plan["reviewer"].strip(),"explicit reviewer and approval required")
     path=safe(m.project,plan["manifest"])
@@ -74,6 +74,10 @@ def review(m,plan):
         require(proof.is_relative_to(m.meta) and not proof.is_relative_to(safe(m.meta,"delivery-reviews"))
                 and proof.is_file() and proof.stat().st_size>0 and sha(proof.read_bytes())==item["sha256"],
                 "missing or changed render review evidence")
+    return path,checks
+
+def review(m,plan):
+    path,checks=validate(m,plan)
     result={"status":"REVIEWED_PENDING_HANDOFF","manifest":plan["manifest"],
             "manifest_sha256":plan["manifest_sha256"],"reviewer":plan["reviewer"],
             "checks":checks,"at":stamp(),
@@ -83,13 +87,28 @@ def review(m,plan):
     atomic(receipt,jbytes(result))
     return result
 
+def check(m,manifest):
+    path=safe(m.project,manifest)
+    require(path.name=="manifest.json" and path.is_relative_to(safe(m.meta,"delivery-reviews")),
+            "invalid delivery manifest")
+    receipt=safe(path.parent,"review.json")
+    value=read_json(receipt)
+    require(value.get("status")=="REVIEWED_PENDING_HANDOFF" and value.get("manifest")==manifest,
+            "missing or mismatched delivery review receipt")
+    validate(m,dict(value,approved=True))
+    return {"status":"REVIEWED_PENDING_HANDOFF","manifest":manifest,
+            "review_sha256":sha(receipt.read_bytes()),"checked_at":stamp()}
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--project",default=".")
-    p.add_argument("--plan",required=True)
+    mode=p.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--plan")
+    mode.add_argument("--check",help="revalidate an existing delivery manifest and approval before handoff")
     a=p.parse_args()
     try:
-        result=review(Manual(a.project),read_json(Path(a.plan)))
+        m=Manual(a.project)
+        result=review(m,read_json(Path(a.plan))) if a.plan else check(m,a.check)
         print(jbytes(result).decode(),end="")
         return 0
     except Exception as exc:
