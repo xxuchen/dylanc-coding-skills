@@ -169,5 +169,10 @@ class BindingTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             check(self.m,entry,ev,self.m.snapshot())
 
+    def test_cli_bind_does_not_write_log_before_exact_snapshot(self):
+        self.fixture()
+        self.assertEqual(0,manual.main(["--project",str(self.root),"test-bind","--run-id","run-1","--target","order"]))
+        self.assertEqual("BOUND_TEST_PASS",te.check(self.m,"run-1","order")["status"])
+
 if __name__ == "__main__":
     unittest.main()
