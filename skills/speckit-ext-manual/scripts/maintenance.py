@@ -209,15 +209,23 @@ def main():
         q=sub.add_parser(action)
         q.add_argument("--plan",required=True)
     a=p.parse_args()
+    journal=None
     try:
         m=Manual(a.project)
+        if a.command!="compare":
+            from runlog import RunLog
+            journal=RunLog(m,a.command)
         if a.command=="compare":
             result=compare(m,a.id,a.ref)
         else:
             result={"restore":restore,"migrate":migrate,"batch":run_batch}[a.command](m,read_json(Path(a.plan)))
+        if journal:
+            result["execution_log"]=journal.finish(result.get("status","COMPLETED"),result)
         print(json.dumps(result,ensure_ascii=False,indent=2))
         return 2 if result["status"] in ("PARTIAL","BLOCKED") else 0
     except (OSError,ValueError,KeyError,TypeError,subprocess.SubprocessError) as exc:
+        if journal:
+            journal.finish("BLOCKED",error=exc)
         print(json.dumps({"status":"BLOCKED","error_type":type(exc).__name__},ensure_ascii=False),file=sys.stderr)
         return 2
 
