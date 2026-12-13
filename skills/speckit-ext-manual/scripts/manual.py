@@ -375,8 +375,8 @@ class Manual:
         # Only content-addressed, reviewed images may join the chapter transaction.
         asset_writes = {}
         for rel, data in (assets or {}).items():
-            from manual_assets import asset_name
-            if not isinstance(data, bytes) or rel != asset_name(data, Path(rel).suffix):
+            from manual_assets import reviewed_asset_name
+            if not isinstance(data, bytes) or rel != reviewed_asset_name(data, Path(rel).suffix):
                 raise ValueError("invalid content-addressed asset")
             target = safe(self.root, rel)
             if target.exists():
