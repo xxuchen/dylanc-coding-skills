@@ -26,7 +26,8 @@ DEFAULT = {"root": "docs/manuals", "dist": "docs/manuals/dist", "language": "zh-
            "required_sections": [], "blocked_hosts": [], "required_review_checks": [],
            "include_modules": [], "exclude_modules": [], "include_roles": [], "exclude_roles": [],
            "include_specs": [], "include_languages": [], "exclude_languages": [],
-           "require_test_binding": False, "template_profile": None, "template_profiles": {},
+           "require_test_binding": False, "require_operation_review": True,
+           "template_profile": None, "template_profiles": {},
            "sensitive_patterns": {}, "mask_text_patterns": [], "export_languages": []}
 FIELDS = ("module", "title", "role", "lang", "specs", "routes", "version", "release", "code_ref")
 
@@ -636,6 +637,12 @@ class Manual:
                         good = good and f.is_file() and sha(f.read_bytes()) == item["sha256"]
                     except (ValueError, OSError, KeyError, TypeError):
                         good = False
+            if self.cfg.get("require_operation_review") or "operation_review" in ev:
+                try:
+                    from operation_review import check as review_operations
+                    review_operations(self,entry,ev,snapshot)
+                except (OSError,ValueError,KeyError,TypeError,AttributeError,ImportError,subprocess.SubprocessError):
+                    issues.append({"id":ident,"issue":"operation mapping or semantic review missing, stale or invalid"})
             if not good:
                 issues.append({"id": ident, "issue": "runtime evidence/review missing, stale or invalid"})
         return {"status": "BLOCKED" if issues else "EVIDENCE_PRESENT", "issues": issues, "snapshot": snapshot, "chapters": list(selected)}, assets
@@ -719,21 +726,27 @@ class Manual:
             problems = [x["issue"] for x in result["issues"] if x["id"] in (ident, "*")]
             evpath = safe(self.meta, "evidence/" + ident + ".json")
             declared = None
+            reviewed_operations = False
             if evpath.is_file():
                 try:
-                    declared = read_json(evpath).get("status")
-                except (ValueError, OSError, AttributeError):
+                    ev=read_json(evpath)
+                    declared=ev.get("status")
+                    reviewed_operations=isinstance(ev.get("operation_review"),dict)
+                except (ValueError,OSError,AttributeError):
                     pass
-            status = "EVIDENCE_PRESENT" if not problems else (
-                declared if declared in ("FAIL", "PARTIAL", "BLOCKED") else "BLOCKED")
-            rows.append({"id": ident, "status": status, "issues": problems})
-        report = dict(result, at=stamp(), chapter_results=rows,
-                      note="Evidence presence does not establish semantic or customer-delivery acceptance.")
+            status = ("PASS" if reviewed_operations else "BLOCKED") if not problems else (
+                declared if declared in ("FAIL","PARTIAL","BLOCKED") else "BLOCKED")
+            rows.append({"id":ident,"status":status,"issues":problems})
+        statuses={row["status"] for row in rows}
+        semantic_status=("FAIL" if "FAIL" in statuses else "BLOCKED" if "BLOCKED" in statuses or not rows
+                         else "PARTIAL" if "PARTIAL" in statuses else "PASS")
+        report = dict(result,at=stamp(),chapter_results=rows,semantic_status=semantic_status,
+                      note="PASS reflects the reviewed operation mapping and bound evidence; final rendered delivery still requires review.")
         directory = safe(self.meta, "reports")
         directory.mkdir(parents=True, exist_ok=True)
         dest = Path(tempfile.mkdtemp(prefix="check-", dir=directory))
         atomic(dest / "report.json", jbytes(report))
-        lines = ["# Manual quality check", "", "Status: " + report["status"], "",
+        lines = ["# Manual quality check", "", "Evidence gate: " + report["status"], "Semantic review: " + report["semantic_status"], "",
                  report["note"], "", "| Chapter | Status | Issues |", "|---|---|---|"]
         for row in rows:
             lines.append("| " + row["id"] + " | " + row["status"] + " | " +
