@@ -7,7 +7,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-from manual import Manual, ID, FIELDS, safe, sha, stamp, read_json, jbytes, atomic, git
+from manual import Manual, ID, heading_rows, safe, sha, stamp, read_json, jbytes, atomic, git
 
 def require(ok, message):
     if not ok:
@@ -75,9 +75,13 @@ def migrate(m, plan):
     require(isinstance(fields,dict) and fields and set(fields)<=set(("module","title","role","lang","specs","routes","version","release","code_ref")),
             "unsupported migration fields")
     entry.update(fields)
-    # Keep heading text and anchors stable unless a reviewed replacement is supplied.
+    # A rename may change display headings, but all existing heading IDs must remain.
+    original=data.decode("utf-8")
+    replacement=plan.get("markdown",original)
+    require({h[3] for h in heading_rows(original)}<={h[3] for h in heading_rows(replacement)},
+            "migration would invalidate existing heading links; retain explicit heading IDs")
     return m.apply({"changes":[{"id":ident,"action":"update","entry":entry,
-        "markdown":plan.get("markdown",data.decode("utf-8")),"expected_sha256":sha(data),
+        "markdown":replacement,"expected_sha256":sha(data),
         "reason":"migration: "+plan["reason"]}]})
 
 def state(m, ident):
