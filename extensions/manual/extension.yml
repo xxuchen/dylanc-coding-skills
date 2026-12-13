@@ -13,12 +13,12 @@ provides:
   commands:
     - name: "speckit.manual.deliver"
       file: "commands/deliver.md"
-      description: "Verify feature then generate or update the customer operation manual."
+      description: "Consume existing PASS evidence then generate or update the customer operation manual."
 hooks:
   after_implement:
     command: "speckit.manual.deliver"
     optional: true
-    prompt: "Run feature verification and customer manual delivery?"
+    prompt: "Generate or update the manual using existing verified test evidence?"
     description: "Opt-in manual delivery after implementation."
 tags:
   - documentation
