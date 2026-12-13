@@ -774,6 +774,7 @@ class Manual:
         # Freeze exact reviewed inputs before reading/copying files; recheck after conversion.
         frozen_snapshot=result["snapshot"]
         frozen_config=sha(jbytes(self.cfg))
+        frozen_revisions=self.revisions(selected)
         frozen_evidence={k:sha(safe(self.meta,"evidence/"+k+".json").read_bytes()) for k in selected}
         frozen_assets={name:sha(safe(self.root,name).read_bytes()) for name in assets}
         # New delivery directory per export; never replace previous deliveries.
@@ -788,7 +789,7 @@ class Manual:
                 chunks.append((ident,raw.decode("utf-8")))
             from delivery_templates import profile
             template_args, cover = profile(self, fmt, stage)
-            combined = cover + self.revisions(selected) + combined_source(selected, dict(chunks))
+            combined = cover + frozen_revisions + combined_source(selected, dict(chunks))
             md = stage / "manual.md"
             atomic(md, combined.encode("utf-8"))
             for name in assets:
@@ -805,7 +806,7 @@ class Manual:
                 out = stage / ("index.html" if fmt == "site" else "manual." + fmt)
                 # Use explicit Pandoc heading attributes for converted formats.
                 pandoc_input = stage / ".conversion.md"
-                conversion=cover + self.revisions(selected) + combined_source(selected, dict(chunks), False)
+                conversion=cover + frozen_revisions + combined_source(selected, dict(chunks), False)
                 from layout import page_style,fit_images,pdf_page_args,apply_docx
                 delivery_profile=self.cfg.get("template_profiles",{}).get(self.cfg.get("template_profile"),{})
                 style=page_style(delivery_profile)
@@ -854,6 +855,7 @@ class Manual:
             verified,current_assets=self.verify(current,test_scope)
             if (current!=selected or verified["status"]!="EVIDENCE_PRESENT" or
                 verified["snapshot"]!=frozen_snapshot or sha(jbytes(self.cfg))!=frozen_config or
+                self.revisions(current)!=frozen_revisions or
                 current_assets!=assets or any(sha(safe(self.meta,"evidence/"+k+".json").read_bytes())!=v
                                               for k,v in frozen_evidence.items()) or
                 any(sha(safe(self.root,k).read_bytes())!=v or sha(safe(stage,k).read_bytes())!=v
