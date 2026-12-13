@@ -62,10 +62,17 @@ def apply_docx(path,style):
     except ImportError as exc:
         raise ValueError("install python-docx for configured Word page style") from exc
     doc=Document(path)
+    seen_headers=set()
+    seen_footers=set()
     for sec in doc.sections:
-        if "header" in style:
-            sec.header.paragraphs[0].add_run(style["header"])
-        if "footer" in style or style.get("page_numbers"):
+        header=sec.header
+        footer=sec.footer
+        # Materialize parts before obtaining their IDs; linked sections share the same part.
+        header_key=str(header.part.partname)
+        footer_key=str(footer.part.partname)
+        if "header" in style and header_key not in seen_headers:
+            header.paragraphs[0].add_run(style["header"])
+        if ("footer" in style or style.get("page_numbers")) and footer_key not in seen_footers:
             p=sec.footer.paragraphs[0]
             if "footer" in style:
                 p.add_run(style["footer"])
@@ -74,11 +81,10 @@ def apply_docx(path,style):
                 field=OxmlElement("w:fldSimple")
                 field.set(qn("w:instr"),"PAGE")
                 p._p.append(field)
-        if style.get("watermark"):
-            # A template-defined watermark is required; avoid inventing an invalid VML shape.
-            markup=sec.header._element.xml
-            if style["watermark"] not in markup:
-                raise ValueError("Word reference template lacks configured watermark text")
+        if style.get("watermark") and header_key not in seen_headers:
+            add_word_watermark(header,style["watermark"])
+        seen_headers.add(header_key)
+        seen_footers.add(footer_key)
     if style.get("cover_page"):
         # Add a page break immediately before the first body heading.
         heading=next((p for p in doc.paragraphs if p.style.name=="Heading 1"),None)
@@ -86,6 +92,40 @@ def apply_docx(path,style):
             raise ValueError("Word cover requires a body heading")
         heading.paragraph_format.page_break_before=True
     doc.save(path)
+
+def add_word_watermark(header,text):
+    """Preserve a matching template text watermark; otherwise add a VML text shape."""
+    from docx.oxml import parse_xml
+    from xml.sax.saxutils import quoteattr
+    import uuid
+    V="{urn:schemas-microsoft-com:vml}"
+    if any(e.get("string")==text for e in header._element.iter(V+"textpath")):
+        return
+    ident="ManualWatermark"+uuid.uuid4().hex
+    shape_type=ident+"Type"
+    # VML WordArt shape 136: text on a straight path, anchored behind body text.
+    markup=(
+        '<w:pict xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+        'xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">'
+        '<v:shapetype id="'+shape_type+'" coordsize="21600,21600" o:spt="136" adj="10800" '
+        'path="m@7,l@8,m@5,21600l@6,21600e">'
+        '<v:formulas><v:f eqn="sum #0 0 10800"/><v:f eqn="prod #0 2 1"/>'
+        '<v:f eqn="sum 21600 0 @1"/><v:f eqn="sum 0 0 @2"/>'
+        '<v:f eqn="sum 21600 0 @3"/><v:f eqn="if @0 @3 0"/>'
+        '<v:f eqn="if @0 21600 @1"/><v:f eqn="if @0 0 @2"/>'
+        '<v:f eqn="if @0 @4 21600"/><v:f eqn="mid @5 @6"/>'
+        '<v:f eqn="mid @8 @5"/><v:f eqn="mid @7 @8"/>'
+        '<v:f eqn="mid @6 @7"/><v:f eqn="sum @6 0 @5"/></v:formulas>'
+        '<v:path textpathok="t"/><v:textpath on="t" fitshape="t"/>'
+        '</v:shapetype><v:shape id="'+ident+'" type="#'+shape_type+'" '
+        'style="position:absolute;width:420pt;height:100pt;rotation:315;z-index:-251654144;'
+        'mso-position-horizontal:center;mso-position-horizontal-relative:margin;'
+        'mso-position-vertical:center;mso-position-vertical-relative:margin" '
+        'fillcolor="#BFBFBF" stroked="f" o:allowincell="f">'
+        '<v:fill opacity="0.35"/><v:textpath on="t" fitshape="t" '
+        'style="font-family:Arial;font-size:1pt" string='+quoteattr(text)+'/>'
+        '</v:shape></w:pict>')
+    header.paragraphs[0].add_run()._r.append(parse_xml(markup))
 
 def latex_escape(text):
     return "".join({"\\":r"\textbackslash{}","{":r"\{","}":r"\}","$":r"\$",
