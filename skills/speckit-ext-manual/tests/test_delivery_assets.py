@@ -202,13 +202,23 @@ class DeliveryTests(unittest.TestCase):
         def retry(selected,fmt,package=False,test_scope=None):
             # Isolate checkpoint mechanics from the Pandoc dependency.
             self.assertEqual("html",fmt)
-            result=export(selected,"md",package,test_scope)
-            return result
+            from delivery_review import record
+            import tempfile
+            output=Path(tempfile.mkdtemp(prefix="mock-html-",dir=self.m.dist))
+            (output/"manual.html").write_text("<h1>Fixture</h1>",encoding="utf-8")
+            manifest=record(self.m,output,fmt,selected,{"status":"FIXTURE_ONLY"},test_scope)
+            return {"status":"EXPORTED_PENDING_RENDER_REVIEW","path":str(output),"manifest":manifest}
         with patch.object(self.m,"export",side_effect=retry):
             done=run(self.m,self.m.select(),["md","html"],False,None,"export-1")
         self.assertEqual("EXPORTED_PENDING_RENDER_REVIEW",done["status"])
         self.assertEqual(1,done["formats"]["md"]["attempts"])
         self.assertEqual(2,done["formats"]["html"]["attempts"])
+        manifest=self.root/done["formats"]["md"]["manifest"]
+        raw=manifest.read_bytes()
+        manifest.write_bytes(raw+b" ")
+        with self.assertRaises(ValueError):
+            run(self.m,self.m.select(),["md","html"],False,None,"export-1")
+        manifest.write_bytes(raw)
         output=self.root/done["formats"]["md"]["path"]/"manual.md"
         output.write_text("changed",encoding="utf-8")
         with self.assertRaises(ValueError):
