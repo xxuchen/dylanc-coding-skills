@@ -24,7 +24,8 @@ DEFAULT = {"root": "docs/manuals", "dist": "docs/manuals/dist", "language": "zh-
            "pdf_engine": None, "viewport": {"width": 1440, "height": 900},
            "runtime": {"base_url": None, "accounts": {}}, "mask_selectors": [],
            "required_sections": [], "blocked_hosts": [], "required_review_checks": [],
-           "include_modules": [], "exclude_modules": [], "exclude_roles": []}
+           "include_modules": [], "exclude_modules": [], "exclude_roles": [],
+           "require_test_binding": False}
 FIELDS = ("module", "title", "role", "lang", "specs", "routes", "version", "release", "code_ref")
 
 def sha(data):
@@ -489,7 +490,7 @@ class Manual:
                     issues.append({"id": ident, "issue": "missing or unsafe local reference", "target": raw})
         return issues, referenced
 
-    def verify(self, selected):
+    def verify(self, selected, test_scope=None):
         issues, assets = self.inspect(selected)
         try:
             snapshot = self.snapshot()
@@ -519,6 +520,14 @@ class Manual:
             checks = ev.get("review_checks", {})
             good = good and isinstance(checks, dict) and all(
                 checks.get(name) == "PASS" for name in self.cfg.get("required_review_checks", []))
+            if self.cfg.get("require_test_binding") or test_scope or "test_binding" in ev:
+                try:
+                    from test_evidence import chapter_binding
+                    bound = chapter_binding(self, ev)
+                    if test_scope and (bound["run_id"], bound["target"]) != test_scope:
+                        raise ValueError("chapter belongs to a different test scope")
+                except (OSError, ValueError, KeyError, TypeError, AttributeError, ImportError, subprocess.SubprocessError):
+                    issues.append({"id": ident, "issue": "test binding missing, stale or invalid"})
             evidence = ev.get("runtime_evidence")
             if not isinstance(evidence, list) or not evidence:
                 good = False
@@ -604,9 +613,9 @@ class Manual:
                     record["at"][:10], selected[record["id"]]["title"], record["action"])) + " |")
         return "\n".join(rows) + "\n\n"
 
-    def report(self, selected):
+    def report(self, selected, test_scope=None):
         """Persist an internal check report; never equate hash checks with semantic PASS."""
-        result, _ = self.verify(selected)
+        result, _ = self.verify(selected, test_scope)
         rows = []
         for ident in selected:
             problems = [x["issue"] for x in result["issues"] if x["id"] in (ident, "*")]
@@ -635,8 +644,8 @@ class Manual:
         report["report_path"] = str(dest)
         return report
 
-    def export(self, selected, fmt, package=False):
-        result, assets = self.verify(selected)
+    def export(self, selected, fmt, package=False, test_scope=None):
+        result, assets = self.verify(selected, test_scope)
         if result["status"] != "EVIDENCE_PRESENT":
             return result
         if fmt not in ("md", "html", "docx", "pdf", "site"):
@@ -697,6 +706,10 @@ def main(argv=None):
     sub = parser.add_subparsers(dest="command", required=True)
     for cmd in ("init", "status", "diff", "snapshot", "orphan-assets", "history"):
         sub.add_parser(cmd)
+    for cmd in ("test-bind", "test-check"):
+        c = sub.add_parser(cmd)
+        c.add_argument("--run-id", required=True)
+        c.add_argument("--target", required=True)
     prune = sub.add_parser("prune-assets")
     prune.add_argument("--plan", required=True)
     apply = sub.add_parser("apply")
@@ -707,6 +720,8 @@ def main(argv=None):
         c.add_argument("--module")
         c.add_argument("--role")
         c.add_argument("--lang")
+        c.add_argument("--test-run")
+        c.add_argument("--test-target")
         if cmd == "export":
             c.add_argument("--format", action="append", choices=["md", "html", "docx", "pdf", "site"])
             c.add_argument("--package", action="store_true")
@@ -722,6 +737,9 @@ def main(argv=None):
             result = {"chapters": entries, "structural_issues": issues, "unreferenced_assets_review_only": orphan}
         elif a.command == "diff":
             result = {"working_tree": git(m.project, "status", "--short", "--", str(m.root.relative_to(m.project))).decode("utf-8", "replace"), "diff_stat": git(m.project, "diff", "--stat", "HEAD", "--", str(m.root.relative_to(m.project))).decode("utf-8", "replace")}
+        elif a.command in ("test-bind", "test-check"):
+            from test_evidence import bind, check
+            result = (bind if a.command == "test-bind" else check)(m, a.run_id, a.target)
         elif a.command == "snapshot":
             result = {"snapshot": m.snapshot()}
         elif a.command == "history":
@@ -734,19 +752,22 @@ def main(argv=None):
             result = m.apply(read_json(Path(a.plan)))
         else:
             selected = m.select(a.id, a.module, a.role, a.lang, apply_scope=True)
+            if bool(a.test_run) != bool(a.test_target):
+                raise ValueError("--test-run and --test-target must be used together")
+            test_scope = (a.test_run, a.test_target) if a.test_run else None
             if a.command == "check":
-                result = m.report(selected)
+                result = m.report(selected, test_scope)
             else:
                 formats = a.format or m.cfg["formats"]
                 if not isinstance(formats, list) or not formats or any(f not in ("md", "html", "docx", "pdf", "site") for f in formats):
                     raise ValueError("invalid configured formats")
-                outputs = [m.export(selected, f, a.package) for f in dict.fromkeys(formats)]
+                outputs = [m.export(selected, f, a.package, test_scope) for f in dict.fromkeys(formats)]
                 result = outputs[0] if len(outputs) == 1 else {
                     "status": "BLOCKED" if any(o["status"] == "BLOCKED" for o in outputs) else "EXPORTED_PENDING_RENDER_REVIEW",
                     "outputs": outputs}
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 2 if result.get("status") == "BLOCKED" else 0
-    except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError) as e:
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, ImportError, subprocess.CalledProcessError) as e:
         print(json.dumps({"status": "BLOCKED", "reason": str(e)}, ensure_ascii=False), file=sys.stderr)
         return 2
 
