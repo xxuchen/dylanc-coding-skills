@@ -274,5 +274,39 @@ class ManualTests(unittest.TestCase):
         doc=self.x.export(self.x.select(),"docx")
         self.assertTrue((Path(doc["path"])/"manual.docx").read_bytes().startswith(b"PK"))
 
+    def test_deleted_source_returns_blocked_not_exception(self):
+        self.add()
+        path=self.x.root/"chapters/order.md"
+        path.unlink()
+        self.assertEqual("BLOCKED",self.x.verify(self.x.select())[0]["status"])
+        self.assertEqual("BLOCKED",self.x.report(self.x.select())["semantic_status"])
+        self.assertEqual("BLOCKED",self.x.export(self.x.select(),"md")["status"])
+
+    def test_export_aborts_when_reviewed_source_changes_during_conversion(self):
+        self.add()
+        entry=self.x.select()["order"]
+        proof=self.x.meta/"proof.txt"
+        proof.write_text("synthetic fixture",encoding="utf-8")
+        ev=dict(id="order",status="PASS",reviewed=True,source_sha256=entry["sha256"],
+                snapshot=self.x.snapshot(),code_ref=entry["code_ref"],asset_hashes={},
+                runtime_evidence=[dict(path=proof.relative_to(self.root).as_posix(),sha256=m.sha(proof.read_bytes()))])
+        m.atomic(self.x.meta/"evidence/order.json",m.jbytes(ev))
+        actual=self.x.revisions
+        def drift(selected):
+            result=actual(selected)
+            (self.x.root/"chapters/order.md").write_text("# Changed",encoding="utf-8")
+            return result
+        with patch.object(self.x,"revisions",side_effect=drift):
+            with self.assertRaises(ValueError):
+                self.x.export(self.x.select(),"md")
+        self.assertEqual([],list(self.x.dist.iterdir()))
+
+    def test_delivery_root_cannot_overlap_internal_or_registry(self):
+        for dist in (".specify","docs/manuals/registry.json"):
+            cfg=dict(self.x.cfg,dist=dist)
+            m.atomic(self.x.cfg_path,m.jbytes(cfg))
+            with self.assertRaises(ValueError):
+                m.Manual(self.root)
+
 if __name__ == "__main__":
     unittest.main()
