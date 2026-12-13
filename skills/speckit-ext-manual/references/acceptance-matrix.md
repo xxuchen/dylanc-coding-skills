@@ -127,7 +127,7 @@
 | FR-121 | 支持独立 Skill 调用 | Agent 流程已定义，待实际运行 | 标准 SKILL.md；需真实客户端调用 |
 | FR-122 | 支持 Spec Kit Extension 集成 | 代码/配置已编写，待最终验收 | extensions/manual/extension.yml、deliver.md；需 Specify 安装验证 |
 | FR-123 | 支持 Spec Kit Hook 自动触发 | 代码/配置已编写，待最终验收 | extension.yml after_implement 默认 opt-in；只读已有测试 PASS，禁止隐式调用测试；真实 Hook 验证待完成 |
-| FR-124 | 支持功能开发及测试完成后自动执行 | 部分覆盖，尚有缺项 | after_implement Hook 可能先于显式测试触发；当前测试 Skill v0.4.0 无测试完成回调，显式测试后执行手册可行，自动衔接待解决 |
+| FR-124 | 支持功能开发及测试完成后自动执行 | Agent 流程已定义，待实际运行 | post_test.py opt-in 精确PASS绑定、重复及中断保护、审核结果记录；配套测试Skill PR #2 的显式验收后继续指令；真实三客户端自动衔接仍待验 |
 | FR-125 | 支持读取 spec.md、plan.md、tasks.md 等规格成果物 | Agent 流程已定义，待实际运行 | SKILL.md Execution 1 读取规格成果物 |
 | FR-126 | 支持读取代码及本次 Git 变更内容 | Agent 流程已定义，待实际运行 | SKILL.md Execution 1 Git 变更分析 |
 | FR-127 | 支持读取 speckit-ext-test 的测试结果及验证成果物 | 代码/配置已编写，待最终验收 | test_evidence.py 读取 v0.4 gate/freeze/plan/设计审核、原生测试证据、浏览器截图候选；新联合 CI 待运行 |
@@ -178,8 +178,8 @@
 ## 汇总
 
 - 代码/配置已编写：93
-- Agent 流程已定义：75
-- 部分覆盖或缺项：2
+- Agent 流程已定义：76
+- 部分覆盖或缺项：1
 - 最终验收通过：0 / 170（未进行全部真实客户端、真实系统及交付物端到端验收）
 
 历史 CI：首次运行 49006353859 的 Linux/Python 3.10 和 3.12 各 8 个单元测试通过；Windows 两组因测试临时目录短路径未规范化而失败，已修正测试路径，重新验证以最新 Actions 为准。新增 Chromium、资产变更、压缩包测试及导入/标注能力以实际执行记录为准。
@@ -203,3 +203,5 @@
 功能冻结后第一轮审查：[source-audit-round1.md](source-audit-round1.md)。已核对170项原文及编号一致性，逐项追溯实现路径，并提交 AUD-01～AUD-06 六组缺陷修复及回归用例。审查起点 48af29fbd33847c12f2e16922245daf7a4ba3113，追溯报告提交 0842b7fd6df5e017340c373388b29943331d4de7，对应回归 CI 49138532931 尚排队。静态追溯不等同于所有需求行为深审；C/A/P 和最终验收 0/170 保持不变。继续冻结新增功能，完成实际回归及真实验收后方可发布。
 
 第二轮行为审查：[source-audit-round2.md](source-audit-round2.md)，修复 AUD-07～AUD-11，新增 [acceptance-protocol.md](acceptance-protocol.md)。FR-124 因当前缺少测试完成自动回调而调整为部分覆盖，原需求原文不变。最新修复回归未得结论，真实环境/客户端待验，最终验收仍0/170。禁止将覆盖率解释为验收通过率。
+
+FR-124 兼容实现：新增 post_test.py 及 [post-test-handoff.md](post-test-handoff.md)，测试端独立开发 PR #2 基于 v0.4.0（0.4.1-dev），原证据格式不变，主分支未变更。仅显式测试 PASS 后 opt-in Agent 继续；新增测试及真实上游 fixture 衔接回归，实际客户端自动执行待验。最终验收仍0/170。
