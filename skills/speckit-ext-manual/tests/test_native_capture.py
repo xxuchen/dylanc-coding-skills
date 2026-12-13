@@ -49,6 +49,22 @@ class NativeTests(unittest.TestCase):
         path=self.m.meta/"evidence/order.json"
         manual.atomic(path,manual.jbytes(ev))
         self.assertEqual("PASS",self.m.report(self.m.select())["semantic_status"])
+        from delivery_review import review,CHECKS as DELIVERY_CHECKS
+        exported=self.m.export(self.m.select(),"md")
+        manifest=self.root/exported["manifest"]
+        review_plan={"approved":True,"reviewer":"synthetic-render-reviewer",
+            "manifest":exported["manifest"],"manifest_sha256":manual.sha(manifest.read_bytes()),
+            "checks":{k:{"status":"NOT_APPLICABLE" if k=="page_furniture" else "PASS",
+                        "note":"Synthetic fixture review; not real customer acceptance",
+                        "evidence_path":proof.relative_to(self.root).as_posix(),
+                        "sha256":manual.sha(proof.read_bytes())} for k in DELIVERY_CHECKS}}
+        out=Path(exported["path"])/"manual.md"
+        original=out.read_bytes()
+        out.write_bytes(original+b"changed")
+        with self.assertRaises(ValueError):
+            review(self.m,review_plan)
+        out.write_bytes(original)
+        self.assertEqual("REVIEWED_PENDING_HANDOFF",review(self.m,review_plan)["status"])
         files[1].write_text("changed",encoding="utf-8")
         self.assertEqual("BLOCKED",self.m.verify(self.m.select())[0]["status"])
     def test_actual_failure_and_missing_cases(self):
