@@ -39,12 +39,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install playwright
+      - run: python -m pip install playwright pillow
       - if: runner.os == 'Linux'
         run: python -m playwright install --with-deps chromium
       - if: runner.os != 'Linux'
         run: python -m playwright install chromium
       - run: python skills/speckit-ext-manual/tests/browser_fixture.py
+      - run: python skills/speckit-ext-manual/tests/lifecycle_fixture.py
   document:
     strategy:
       fail-fast: false
