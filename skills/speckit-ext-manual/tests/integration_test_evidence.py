@@ -13,6 +13,7 @@ from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
 import manual
 import test_evidence as te
+import post_test
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
@@ -31,6 +32,10 @@ def main():
             m=manual.Manual(project)
             with patch.object(manual,"inventory",return_value={}):
                 m.init()
+            run_id=argv[argv.index("--run-id")+1]
+            plan=manual.read_json(project/te.RUNS/run_id/"plan.json")
+            m.cfg.update(auto=True,post_test_auto=True,post_test_targets={plan["target"]:["fixture"]})
+            manual.atomic(m.cfg_path,manual.jbytes(m.cfg))
         result=command(project,script,*argv,**kw)
         if script != fixture.VERIFY or argv[0] != "gate":
             return result
@@ -41,12 +46,15 @@ def main():
         gate=manual.read_json(run/"gate.json")
         if gate["status"] != "PASS":
             try:
-                te.bind(m,run_id,target)
+                post_test.begin(m,run_id,target)
             except ValueError:
                 seen.append(gate["status"])
                 return result
             raise AssertionError("non-PASS gate was consumed")
-        receipt=te.bind(m,run_id,target)
+        claim=post_test.begin(m,run_id,target)
+        assert claim["status"]=="READY_FOR_MANUAL"
+        receipt=claim["binding"]
+        assert post_test.begin(m,run_id,target)["status"]=="BLOCKED_IN_PROGRESS"
         assert receipt["test_snapshot"]==gate["snapshot"]
         assert len(receipt["screenshot_candidates"])==4
         assert all(c["privacy_status"]=="REVIEW_REQUIRED" and
