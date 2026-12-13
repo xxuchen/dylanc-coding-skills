@@ -83,13 +83,13 @@
 | FR-077 | 校验截图与文字说明的一致性 | Agent 流程已定义，待实际运行 | workflow Verification；需截图与文字人工/Agent 校验 |
 | FR-078 | 校验功能覆盖的完整性 | Agent 流程已定义，待实际运行 | workflow 独立功能清单；需完整覆盖证据 |
 | FR-079 | 校验文档结构及章节完整性 | 代码/配置已编写，待最终验收 | manual.py inspect：标题、唯一显式锚点、可配置 required_sections、链接与结构；语义内容完整性仍需 Agent |
-| FR-080 | 校验图片、链接及章节引用的有效性 | 部分覆盖，尚有缺项 | render_checks.py 检查真实 DOCX 书签/图片关系、PDF 链接目的地及交付附件；已添加实际转换测试；全部预期链接覆盖、完整解码与客户视觉验证仍待完成 |
+| FR-080 | 校验图片、链接及章节引用的有效性 | 代码/配置已编写，待最终验收 | render_checks.py 新增Pandoc源链接/图片清单、HTML精确内部目标、Word/PDF结构/外链/数量检查及栅格解码；delivery_review.py 要求实际渲染逐项审核及成果哈希；Word/PDF内部目标精确比对仍需审核者，新增回归待CI |
 | FR-081 | 校验文档中的敏感信息、内部地址及凭据泄露问题 | 代码/配置已编写，待最终验收 | 原凭据/内网规则及 sensitive_patterns 自定义规则，日志只记录规则 ID；Agent 执行业务隐私语义审核；待真实业务验收 |
 | FR-082 | 校验客户操作语言的准确性、易读性及统一性 | Agent 流程已定义，待实际运行 | workflow 客户语言审校；需实际文本评审 |
 | FR-083 | 支持自动修复可明确定位的文档问题 | Agent 流程已定义，待实际运行 | workflow 明确问题修复；需实际修复用例 |
 | FR-084 | 支持输出手册质量验证报告 | 代码/配置已编写，待最终验收 | manual.py report：逐章节状态、问题、快照及内部 Markdown/JSON 报告；新增 test_quality_report_is_internal，待 CI 和真实项目验证 |
 | FR-085 | 支持通过、失败、部分通过、无法验证等状态标识 | 代码/配置已编写，待最终验收 | manual.py report：独立 semantic_status PASS/FAIL/PARTIAL/BLOCKED，操作映射不完整不得语义PASS；待新 CI 和真实独立审核 |
-| FR-086 | 禁止将未经实际验证的操作内容标记为已验证 | 部分覆盖，尚有缺项 | operation_review.py 新增 test-native：绑定上游非Web计划的场景、job、原生JUnit唯一通过用例；Web仍要求浏览器；独立非Web执行适配及真实语义验收待补 |
+| FR-086 | 禁止将未经实际验证的操作内容标记为已验证 | 代码/配置已编写，待最终验收 | native_capture.py 支持独立非Web显式真实命令及新生成JUnit证据；operation_review.py 校验快照、角色/语言、目标、预期唯一通过用例及实际断言审核，Web门禁不变；真实业务与新增CI待验 |
 | FR-087 | 支持手册人工审核及确认 | 代码/配置已编写，待最终验收 | require_human_review 配置及证据字段；需真实审批测试 |
 | FR-088 | 支持按业务模块管理操作手册 | 代码/配置已编写，待最终验收 | registry module + select |
 | FR-089 | 支持按业务功能管理手册章节 | 代码/配置已编写，待最终验收 | 稳定 chapter ID 和独立 Markdown |
@@ -117,7 +117,7 @@
 | FR-111 | 支持指定用户角色手册导出 | 代码/配置已编写，待最终验收 | manual.py export --role |
 | FR-112 | 支持指定语言手册导出 | 代码/配置已编写，待最终验收 | manual.py export --lang |
 | FR-113 | 支持自定义封面、Logo、字体及配色 | 代码/配置已编写，待最终验收 | 模板配置 + layout.py：Word封面分页、PDF titlepage、Logo/字体/CSS/reference_doc/LaTeX配置；实际客户样式及视觉验收待完成 |
-| FR-114 | 支持自定义页眉、页脚、水印及页码 | 部分覆盖，尚有缺项 | layout.py 支持Word页眉页脚PAGE域、PDF fancyhdr/draftwatermark；Word水印依赖审核模板，实际水印与全格式视觉效果待核验 |
+| FR-114 | 支持自定义页眉、页脚、水印及页码 | 代码/配置已编写，待最终验收 | layout.py 新增Word VML文字水印、共享页眉页脚去重；已有Word PAGE域及PDF fancyhdr/draftwatermark；delivery_review.py 要求实际渲染的页面元素审核，真实客户模板/Word渲染待验 |
 | FR-115 | 支持自动生成文档版本信息及修订记录 | 代码/配置已编写，待最终验收 | manual.py revisions：客户版功能/版本/发布信息及修订记录，排除内部变更原因；待真实渲染 |
 | FR-116 | 支持图文混排及图片自动排版 | 代码/配置已编写，待最终验收 | layout.py fit_images 使用Pillow按最大宽高等比缩放、不放大小图、保留明确审核尺寸；Word封面分页控制及实际Word/PDF测试待CI、复杂排版待视觉审核 |
 | FR-117 | 支持可跳转目录及章节索引 | 代码/配置已编写，待最终验收 | Markdown 跳转及 Pandoc 显式 ID；真实导出曾发现标题解析错误，已修复，待 CI 复验 |
@@ -167,7 +167,7 @@
 | FR-161 | 支持 Codex | Agent 流程已定义，待实际运行 | 标准 Skill + README Codex；需实际安装调用 |
 | FR-162 | 支持 Antigravity（反重力） | Agent 流程已定义，待实际运行 | README Antigravity；需实际安装调用 |
 | FR-163 | 支持 Grok Build | Agent 流程已定义，待实际运行 | README Grok Build；需实际安装调用 |
-| FR-164 | 支持 Windows、Linux、macOS | 部分覆盖，尚有缺项 | CI 已包含三平台 helper/browser/Word/HTML 及 Ubuntu XeLaTeX PDF、固定上游联合测试；最近已完成旧批次11/11 PASS，新三平台及PDF任务尚排队，客户端未验 |
+| FR-164 | 支持 Windows、Linux、macOS | 部分覆盖，尚有缺项 | 三平台 helper/browser/Word/HTML 及Ubuntu XeLaTeX PDF与上游联合测试已配置；49132989156最近核实10项通过、4项macOS排队；最新代码及实际三个客户端仍待验 |
 | FR-165 | 支持项目级安装与卸载 | Agent 流程已定义，待实际运行 | README -p 安装/卸载；需实际安装器测试 |
 | FR-166 | 支持全局安装与卸载 | Agent 流程已定义，待实际运行 | README -g 安装/卸载；需实际安装器测试 |
 | FR-167 | 支持 Skill 独立安装及版本升级 | Agent 流程已定义，待实际运行 | README 单独安装及 update；需实际安装器测试 |
@@ -177,9 +177,9 @@
 
 ## 汇总
 
-- 代码/配置已编写：90
+- 代码/配置已编写：93
 - Agent 流程已定义：76
-- 部分覆盖或缺项：4
+- 部分覆盖或缺项：1
 - 最终验收通过：0 / 170（未进行全部真实客户端、真实系统及交付物端到端验收）
 
 历史 CI：首次运行 49006353859 的 Linux/Python 3.10 和 3.12 各 8 个单元测试通过；Windows 两组因测试临时目录短路径未规范化而失败，已修正测试路径，重新验证以最新 Actions 为准。新增 Chromium、资产变更、压缩包测试及导入/标注能力以实际执行记录为准。
@@ -197,3 +197,5 @@
 本轮按已确认8个任务包开发，提交 c1f3a2b97c207632ba25db5e324eccaeb6761b13 至 d678f3b1b3d91167c4096cb73983d9a6e14bf49a：审核导入和历史图片恢复、模板、脱敏和链接检查、操作证据、资产审计、多语言配置、导出续作、日志和跨平台CI。上一轮49131021627实际11/11 PASS；本轮新增测试以对应CI结果为准。非Web严格证据、非图像历史资产、Word/PDF渲染细节及全链路恢复仍有缺项。170项需求原文不变，最终验收仍0/170。
 
 本轮针对剩余9项增强：0f1db3457760340ff9b80f62f4518233a7afb2ef 至 697319c2554780776a1cd0e49bdcf4ff0917cf29，新增Word/PDF链接检查、非Web上游原生JUnit映射、历史附件恢复、图片布局和分页配置、七阶段检查点及关联日志、PDF真实转换测试。已确认旧安全质量批次49132464509为11/11 PASS；最新扩展CI尚待执行。剩余4项仍为部分覆盖，所有真实客户端和客户业务验收仍未完成，170项原文及最终验收0/170不变。
+
+本轮补齐最后四项中的三项实现路径：独立非Web原生执行、文档链接/图片核验与最终交付审核、Word文字水印。新增真实一次性子进程JUnit fixture、输出篡改检查及Word水印结构测试。FR-164仍部分覆盖；全部最新CI、实际客户模板渲染及三个Agent客户端尚未完成。170项原始需求及最终验收0/170保持不变；下一阶段冻结新增功能，进行170项逐项源码审查、缺陷修复及真实验收。
