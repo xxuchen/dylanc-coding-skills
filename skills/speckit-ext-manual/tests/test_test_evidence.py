@@ -1,0 +1,133 @@
+"""Compatibility mechanics; never claim these fixtures are real customer acceptance."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
+import manual
+import test_evidence as te
+
+class BindingTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name).resolve()
+        home = self.root/"home"
+        home.mkdir()
+        p = patch.object(Path,"home",return_value=home)
+        p.start()
+        self.addCleanup(p.stop)
+        for args in (["init","-q"],["config","user.email","fixture@example.invalid"],
+                     ["config","user.name","Fixture"]):
+            self.git(*args)
+        (self.root/"app.txt").write_text("original",encoding="utf-8")
+        self.git("add","app.txt")
+        self.git("commit","-qm","initial")
+        self.m = manual.Manual(self.root)
+        with patch.object(manual,"inventory",return_value={}):
+            self.m.init()
+        self.run = self.root/te.RUNS/"run-1"
+        self.run.mkdir(parents=True)
+
+    def git(self,*args):
+        subprocess.run(["git","-C",str(self.root),*args],check=True,capture_output=True)
+
+    def put(self,name,value):
+        manual.atomic(self.run/name,manual.jbytes(value))
+
+    def fixture(self, status="PASS"):
+        snap = te.snapshot(self.root)
+        ref = [{"job":"api","case":"Demo::works"}]
+        plan = {"target":"order","requirements":{"FR":ref},"scenarios":{"SC":ref},
+                "regressions":{},"jobs":[{"id":"api","junit":"api.xml","artifacts":[]}],
+                "browser":{"required":False,"reason":"fixture"}}
+        self.put("plan.json",plan)
+        for f in (*te.DESIGN,"design.md","review.md","api.log","api.xml"):
+            (self.run/f).write_text("synthetic fixture "+f,encoding="utf-8")
+        design = {f:te.digest(self.run/f) for f in te.DESIGN}
+        sources = {"app.txt":te.digest(self.root/"app.txt")}
+        seal = {"snapshot":snap,"plan_sha256":te.digest(self.run/"plan.json"),
+                "design_sha256":design,"design_source_sha256":sources,"test_design":{"fixture":True}}
+        self.put("freeze.json",seal)
+        review = dict.fromkeys(te.REVIEWS,True)
+        review.update(blocking_defects=0,high_security_defects=0,design_evidence="design.md",review_evidence="review.md")
+        self.put("review.json",review)
+        rec = {"job":"api","snapshot":snap,"plan_sha256":seal["plan_sha256"],
+               "source_unchanged":True,"exit_code":0,"execution_error":None,
+               "artifacts":{f:te.digest(self.run/f) for f in ("api.log","api.xml")}}
+        self.put("api.result.json",rec)
+        gate = dict(seal,status=status,target="order",failures=[],blocked=[],
+                    counts={k:{"passed":n,"total":n} for k,n in
+                            (("requirements",1),("scenarios",1),("regressions",0),("jobs",1),("browser",0))},
+                    job_statuses={"api":"PASS"},browser_cases=[],
+                    input_hashes={f:te.digest(self.run/f) for f in
+                                  ("api.result.json","review.json","design.md","review.md")})
+        self.put("gate.json",gate)
+
+    def test_binding_survives_only_manual_changes(self):
+        self.fixture()
+        receipt=te.bind(self.m,"run-1","order")
+        self.assertEqual("BOUND_TEST_PASS",receipt["status"])
+        (self.m.root/"chapters"/"generated.md").write_text("# Generated",encoding="utf-8")
+        self.git("add","docs/manuals/chapters/generated.md")
+        self.assertNotEqual(receipt["test_snapshot"],te.snapshot(self.root))
+        self.assertEqual(receipt,te.check(self.m,"run-1","order"))
+        (self.root/"app.txt").write_text("changed",encoding="utf-8")
+        with self.assertRaises(ValueError):
+            te.check(self.m,"run-1","order")
+
+    def test_no_binding_after_stale_test_or_wrong_scope(self):
+        self.fixture()
+        with self.assertRaises(ValueError):
+            te.bind(self.m,"run-1","other")
+        (self.root/"app.txt").write_text("changed",encoding="utf-8")
+        with self.assertRaises(ValueError):
+            te.bind(self.m,"run-1","order")
+
+    def test_failed_or_blocked_gate(self):
+        for status in ("FAIL","BLOCKED"):
+            self.fixture(status)
+            with self.assertRaises(ValueError):
+                te.bind(self.m,"run-1","order")
+        self.assertFalse(te.receipt_path(self.m,"run-1").exists())
+
+    def test_tampered_native_report_and_config(self):
+        self.fixture()
+        te.bind(self.m,"run-1","order")
+        path=self.run/"api.xml"
+        original=path.read_bytes()
+        path.write_bytes(b"changed")
+        with self.assertRaises(ValueError):
+            te.check(self.m,"run-1","order")
+        path.write_bytes(original)
+        self.m.cfg_path.write_text("{}",encoding="utf-8")
+        with self.assertRaises(ValueError):
+            te.check(self.m,"run-1","order")
+
+    def test_manual_export_requires_matching_bound_scope(self):
+        self.fixture()
+        te.bind(self.m,"run-1","order")
+        entry = dict(module="order",title="Order",role="customer",lang="en",specs=["001"],
+                     routes=["/orders"],version="1",release="1",code_ref="fixture")
+        self.m.apply({"changes":[{"id":"order","action":"add","entry":entry,"markdown":"# Order\nClick."}]})
+        selected=self.m.select()
+        proof=self.m.meta/"trace.txt"
+        proof.write_text("synthetic manual proof",encoding="utf-8")
+        ev=dict(id="order",status="PASS",reviewed=True,source_sha256=selected["order"]["sha256"],
+                snapshot=self.m.snapshot(),code_ref="fixture",asset_hashes={},
+                runtime_evidence=[{"path":proof.relative_to(self.root).as_posix(),"sha256":te.digest(proof)}])
+        path=self.m.meta/"evidence/order.json"
+        manual.atomic(path,manual.jbytes(ev))
+        self.assertEqual("BLOCKED",self.m.export(selected,"md",test_scope=("run-1","order"))["status"])
+        ev["test_binding"]={"run_id":"run-1","target":"order","sha256":te.digest(te.receipt_path(self.m,"run-1"))}
+        manual.atomic(path,manual.jbytes(ev))
+        self.assertEqual("BLOCKED",self.m.export(selected,"md",test_scope=("run-1","other"))["status"])
+        self.assertEqual("EXPORTED_PENDING_RENDER_REVIEW",self.m.export(selected,"md",test_scope=("run-1","order"))["status"])
+
+if __name__ == "__main__":
+    unittest.main()
