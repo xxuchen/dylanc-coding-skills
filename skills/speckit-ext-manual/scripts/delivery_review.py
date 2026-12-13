@@ -30,6 +30,8 @@ def record(m,stage,fmt,selected,render_check,test_scope):
            "output":stage.relative_to(m.project).as_posix(),"files":hashes(stage),
            "snapshot":m.snapshot(),"config_sha256":sha(jbytes(m.cfg)),
            "chapters":{k:v["sha256"] for k,v in selected.items()},
+           "chapter_metadata_sha256":sha(jbytes(selected)),
+           "revision_sha256":sha(m.revisions(selected).encode("utf-8")),
            "evidence":evidence,"test_scope":list(test_scope) if test_scope else None,
            "structural_check":render_check,"at":stamp()}
     path=safe(m.meta,"delivery-reviews/"+stage.name+"/manifest.json")
@@ -52,6 +54,9 @@ def validate(m,plan):
             "source or configuration changed")
     selected=m.select(ids=list(value["chapters"]),apply_scope=True)
     require({k:v["sha256"] for k,v in selected.items()}==value["chapters"],"chapter selection changed")
+    require(sha(jbytes(selected))==value.get("chapter_metadata_sha256") and
+            sha(m.revisions(selected).encode("utf-8"))==value.get("revision_sha256"),
+            "chapter metadata or customer revision history changed")
     require(all(sha(safe(m.meta,"evidence/"+k+".json").read_bytes())==digest
                 for k,digest in value["evidence"].items()),"chapter evidence changed")
     scope=tuple(value["test_scope"]) if value["test_scope"] else None
