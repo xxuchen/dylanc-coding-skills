@@ -794,6 +794,8 @@ class Manual:
                 if delivery_profile.get("image_layout") is not None and fmt in ("docx","pdf"):
                     conversion=fit_images(conversion,stage,**delivery_profile.get("image_layout",{}))
                 atomic(pandoc_input,conversion.encode("utf-8"))
+                from render_checks import source_inventory
+                expected_render=source_inventory(pandoc_input)
                 page_header=None
                 args = ["pandoc", str(pandoc_input), "--from=markdown-raw_html", "--standalone", "--toc", "--number-sections", "--resource-path=" + str(stage), "-o", str(out)]
                 if fmt in ("html", "site"):
@@ -817,7 +819,7 @@ class Manual:
                 if not out.is_file() or out.stat().st_size == 0:
                     raise ValueError("empty conversion output")
                 from render_checks import check_output
-                render_check=check_output(out,fmt)
+                render_check=check_output(out,fmt,expected_render)
             archive = None
             if package:
                 archive = stage / "manual.zip"
