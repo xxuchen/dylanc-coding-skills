@@ -2,7 +2,7 @@
 description: Consume existing verified test evidence and generate or update customer operation manuals.
 ---
 
-Read project .specify/manual/config.json and project instructions. If auto is false or missing, report SKIPPED for automatic invocation; for an explicit manual request use the standalone skill directly. Resolve the active feature from actual Spec artifacts and change scope; stop on ambiguity. Respect excluded_specs.
+Read project .specify/manual/config.json and project instructions. If auto is false or missing, report SKIPPED for automatic invocation; for an explicit manual request use the standalone skill directly. Resolve the active feature from actual Spec artifacts and change scope; stop on ambiguity. Respect excluded_specs. If project-local auto and post_test_auto are both true, report DEFERRED_TO_EXPLICIT_TEST_COMPLETION and stop this after_implement hook without writing anything. The explicitly invoked test Skill owns the opt-in post-PASS continuation; never start it here. Standalone explicit manual requests may still use existing test evidence.
 
 1. Confirm speckit-ext-manual is available. Do not install or invoke speckit-ext-test from this hook, including init, doctor or acceptance. The test Skill v0.4.0 permits explicit user invocation only.
 2. Resolve the exact approved test target and run ID from existing .specify/verification/runs artifacts. Require an unambiguous current PASS; if absent, failed, blocked, stale or superseded by a relevant failure, report BLOCKED and instruct the user to explicitly invoke speckit-ext-test. Before writing any manual source, bind that run with manual.py test-bind --run-id <id> --target <exact target>.
