@@ -48,4 +48,4 @@ Read .specify/verification/config.json v2 environment values (mode, frontend_url
 
 ## Verification boundary
 
-No receipt proves real independent AI review, all business rules, or actual customer acceptance. Manual check returns EVIDENCE_PRESENT rather than customer PASS. Require real walkthrough, content/role/privacy review and rendered document checks before delivery. CI compatibility fixtures use disposable projects and synthetic review metadata. Real client and project verification remains required.
+No receipt proves real independent AI review, all business rules, or actual customer acceptance. Manual check reports EVIDENCE_PRESENT as a mechanical gate and semantic_status separately. Strict operation mapping requires actual reviewed browser execution evidence; a semantic PASS still does not certify final rendered delivery. Require real walkthrough, content/role/privacy review and rendered document checks before delivery. CI compatibility fixtures use disposable projects and synthetic review metadata. Real client and project verification remains required.
