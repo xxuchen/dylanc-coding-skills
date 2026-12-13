@@ -1,0 +1,83 @@
+"""Run a pinned upstream disposable HTTP/SQLite/Chromium fixture and consume its real gate.
+
+Executed only by explicit compatibility CI, never by a consumer manual hook.
+Synthetic review metadata exercises mechanics, not real independent reviewers.
+"""
+import argparse
+import importlib.util
+from pathlib import Path
+import sys
+import tempfile
+from unittest.mock import patch
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
+import manual
+import test_evidence as te
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--upstream",required=True)
+    args=p.parse_args()
+    root=Path(args.upstream).resolve()
+    source=root/"ci/speckit-ext-test/run_fixture.py"
+    spec=importlib.util.spec_from_file_location("upstream_fixture",source)
+    fixture=importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(fixture)
+    command=fixture.command
+    seen=[]
+    def wrapped(project,script,*argv,**kw):
+        if script == fixture.VERIFY and argv[0] == "freeze":
+            # Initialize before upstream freezes its exact Git snapshot.
+            m=manual.Manual(project)
+            with patch.object(manual,"inventory",return_value={}):
+                m.init()
+        result=command(project,script,*argv,**kw)
+        if script != fixture.VERIFY or argv[0] != "gate":
+            return result
+        m=manual.Manual(project)
+        run_id=argv[argv.index("--run-id")+1]
+        run=project/te.RUNS/run_id
+        target="CI synthetic fixture: "+run_id
+        gate=manual.read_json(run/"gate.json")
+        if gate["status"] != "PASS":
+            try:
+                te.bind(m,run_id,target)
+            except ValueError:
+                seen.append(gate["status"])
+                return result
+            raise AssertionError("non-PASS gate was consumed")
+        receipt=te.bind(m,run_id,target)
+        assert receipt["test_snapshot"]==gate["snapshot"]
+        assert len(receipt["screenshot_candidates"])==4
+        assert all(c["privacy_status"]=="REVIEW_REQUIRED" and
+                   c["role_locale_status"]=="UNCONFIRMED" for c in receipt["screenshot_candidates"])
+        (m.root/"chapters/fixture.md").write_text("# Fixture manual",encoding="utf-8")
+        assert te.check(m,run_id,target)==receipt
+        # Altering actual captured test evidence must invalidate the receipt.
+        image=run/receipt["screenshot_candidates"][0]["screenshot"]
+        original=image.read_bytes()
+        try:
+            image.write_bytes(original+b"tampered")
+            try:
+                te.check(m,run_id,target)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("altered browser evidence accepted")
+        finally:
+            image.write_bytes(original)
+        assert te.check(m,run_id,target)==receipt
+        seen.append("PASS")
+        return result
+    fixture.command=wrapped
+    with tempfile.TemporaryDirectory(prefix="manual-test-compat-") as tmp:
+        output=Path(tmp)
+        for name in ("healthy","ui_defect","missing_review"):
+            fault,expected,code=fixture.CASES[name]
+            row=fixture.fixture(name,fault,expected,code,output)
+            assert row["matched"],row
+    assert seen==["PASS","FAIL","BLOCKED"],seen
+    print("Upstream gate compatibility: PASS, FAIL, BLOCKED; real browser artifacts, drift and privacy candidate checks passed")
+
+if __name__=="__main__":
+    main()
