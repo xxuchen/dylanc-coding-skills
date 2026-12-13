@@ -16,7 +16,7 @@ from capture import run
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
-        body=b"""<!doctype html><html><body><h1>Order</h1><input id="name"><span id="private">DEMO PRIVATE</span><span data-sensitive>DEMO SENSITIVE</span><button id="save" onclick="document.querySelector('#result').textContent='Saved'">Save</button><p id="result"></p></body></html>"""
+        body=b"""<!doctype html><html><body><h1>Order</h1><input id="name"><span id="private">DEMO PRIVATE</span><span data-sensitive>DEMO SENSITIVE</span><span>Customer code DEMO-12345</span><button id="save" onclick="document.querySelector('#result').textContent='Saved'">Save</button><p id="result"></p></body></html>"""
         self.send_response(200)
         self.send_header("Content-Type","text/html")
         self.send_header("Content-Length",str(len(body)))
@@ -41,6 +41,7 @@ class CaptureTests(unittest.TestCase):
                     m.cfg["runtime"]={"base_url":"http://127.0.0.1:"+str(server.server_port),
                                       "accounts":{"customer":{"username_env":"MANUAL_DEMO_USER"}}}
                     m.cfg["mask_selectors"]=["#private"]
+                    m.cfg["mask_text_patterns"]=[r"DEMO-\\d+"]
                     plan={"run_id":"browser-fixture",
                           "non_production_reviewed":True,"role":"customer","locale":"en-US",
                           "steps":[{"id":"open","action":"goto","path":"/"},
@@ -53,7 +54,7 @@ class CaptureTests(unittest.TestCase):
                         report=run(m,plan)
                     self.assertEqual("PASS_PENDING_VISUAL_REVIEW",report["status"])
                     self.assertEqual(6,len(report["steps"]))
-                    self.assertEqual(2,report["screenshots"][0]["mask_locator_count"])
+                    self.assertEqual(4,report["screenshots"][0]["mask_locator_count"])
                     self.assertTrue((root/report["screenshots"][0]["path"]).read_bytes().startswith(b"\x89PNG"))
                     self.assertEqual("PENDING_VISUAL_REVIEW",report["screenshots"][0]["privacy_status"])
                     plan["run_id"]="negative-fixture"
