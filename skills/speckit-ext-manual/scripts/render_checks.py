@@ -2,6 +2,8 @@
 import posixpath
 from pathlib import Path
 import xml.etree.ElementTree as ET
+from urllib.parse import unquote,urlsplit
+from manual import safe
 import zipfile
 
 W="{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
@@ -11,6 +13,18 @@ REL="{http://schemas.openxmlformats.org/package/2006/relationships}"
 def require(ok,message):
     if not ok:
         raise ValueError(message)
+
+def package_target(target):
+    return posixpath.normpath(target.lstrip("/") if target.startswith("/") else "word/"+target)
+
+def check_uri(path,target):
+    parsed=urlsplit(target)
+    if parsed.scheme in ("http","https","mailto"):
+        return
+    require(not parsed.scheme and not parsed.netloc,"unsupported external link scheme")
+    # Relative customer attachment links must resolve inside the delivery directory.
+    require(bool(parsed.path) and safe(path.parent,unquote(parsed.path)).is_file(),
+            "missing delivered link target")
 
 def check_docx(path):
     with zipfile.ZipFile(path) as z:
@@ -37,13 +51,14 @@ def check_docx(path):
                 target=rel.get("Target","")
                 require(bool(target),"empty Word hyperlink")
                 if rel.get("TargetMode")=="External":
+                    check_uri(path,target)
                     external+=1
                 else:
-                    require(posixpath.normpath("word/"+target) in names,"missing Word hyperlink target")
+                    require(package_target(target) in names,"missing Word hyperlink target")
         for rel in rels.values():
             if rel.get("Type","").endswith("/image") and rel.get("TargetMode")!="External":
                 target=rel.get("Target","")
-                require(posixpath.normpath("word/"+target) in names,"missing embedded Word image")
+                require(package_target(target) in names,"missing embedded Word image")
             elif rel.get("Type","").endswith("/image"):
                 raise ValueError("external Word image is not permitted")
         return {"status":"STRUCTURE_PRESENT","internal_links":internal,"external_links":external,
@@ -93,6 +108,7 @@ def check_pdf(path):
                     internal+=1
                 elif action.get("/S")=="/URI":
                     require(bool(action.get("/URI")),"empty PDF external link")
+                    check_uri(path,str(action["/URI"]))
                     external+=1
                 else:
                     raise ValueError("unsupported PDF link action")
