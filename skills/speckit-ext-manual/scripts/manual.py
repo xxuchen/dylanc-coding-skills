@@ -19,7 +19,7 @@ ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,79}$")
 LINK = re.compile(r"!?\[[^\]\n]*\]\(([^)\s]+)(?:\s+[^)]*)?\)")
 SECRET = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----|(?i:\b(?:password|api[_-]?key|access[_-]?token)\s*[:=]\s*['\"]?[^\s'\"<>]{8,})")
 DEFAULT = {"root": "docs/manuals", "dist": "docs/manuals/dist", "language": "zh-CN",
-           "formats": ["md"], "auto": False, "excluded_specs": [],
+           "formats": ["md"], "auto": False, "post_test_auto": False, "post_test_targets": {}, "excluded_specs": [],
            "require_human_review": False, "reference_doc": None,
            "pdf_engine": None, "viewport": {"width": 1440, "height": 900},
            "runtime": {"base_url": None, "accounts": {}}, "mask_selectors": [],
