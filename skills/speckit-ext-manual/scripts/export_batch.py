@@ -27,6 +27,8 @@ def manifest_check(m,relative,output,fmt,frozen):
             value.get("snapshot")==frozen["snapshot"] and value.get("config_sha256")==frozen["config_sha256"] and
             value.get("chapters")=={k:v["chapter"]["sha256"] for k,v in frozen["entries"].items()} and
             value.get("evidence")=={k:v["evidence_sha256"] for k,v in frozen["entries"].items()} and
+            value.get("chapter_metadata_sha256")==frozen["metadata_sha256"] and
+            value.get("revision_sha256")==frozen["revision_sha256"] and
             value.get("test_scope")==frozen["test_scope"],"delivery manifest does not match checkpoint")
     return sha(path.read_bytes())
 
@@ -38,7 +40,8 @@ def inputs(m, selected, formats, package, test_scope):
         evidence=safe(m.meta,"evidence/"+ident+".json")
         entries[ident]={"chapter":entry,"evidence_sha256":sha(evidence.read_bytes())}
     return {"snapshot":m.snapshot(),"config_sha256":sha(jbytes(m.cfg)),
-            "entries":entries,"formats":formats,"package":package,
+            "entries":entries,"metadata_sha256":sha(jbytes(selected)),
+            "revision_sha256":sha(m.revisions(selected).encode("utf-8")),"formats":formats,"package":package,
             "test_scope":list(test_scope) if test_scope else None}
 
 def run(m, selected, formats, package, test_scope, run_id):
