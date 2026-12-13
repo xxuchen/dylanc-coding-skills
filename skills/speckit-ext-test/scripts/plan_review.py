@@ -53,10 +53,12 @@ def validate(root, run, plan, safe, digest):
     sources = index(data.get("sources"), "source")
     require(bool(sources), "source inventory empty")
     require(any(x.get("kind") == "spec" for x in sources.values()), "approved Spec source required")
+    source_hashes = {}
     for key, source in sources.items():
         require(source.get("kind") in KINDS and text(source.get("locator")), "invalid source: " + key)
         p = safe(root, source.get("path"))
         require(p.is_file(), "source missing: " + key)
+        source_hashes[source["path"]] = digest(p)
         require(type(source.get("candidate_count")) is int and source["candidate_count"] >= 0,
                 "invalid source candidate count: " + key)
         if source["candidate_count"] == 0:
@@ -80,7 +82,8 @@ def validate(root, run, plan, safe, digest):
         native[pair] = key
     require(set(native) == planned, "final cases do not match all planned native cases")
     scope = {}
-    for row in data.get("coverage", []):
+    require(isinstance(data.get("coverage"), list), "coverage must be an array")
+    for row in data["coverage"]:
         require(isinstance(row, dict), "invalid coverage row")
         key = row.get("group"), row.get("id")
         require(key in obligations and key not in scope, "unknown or duplicate obligation: " + str(key))
@@ -89,6 +92,9 @@ def validate(root, run, plan, safe, digest):
         require({ref(cases[x]) for x in ids} == obligations[key], "coverage differs from execution plan: " + str(key))
         basis = unique_strings(row.get("source_ids"), "coverage source IDs")
         require(bool(basis) and basis <= sources.keys(), "missing coverage source: " + str(key))
+        if key[0] == "requirements":
+            require(any(sources[x]["kind"] in ("spec", "contract", "history", "policy") for x in basis),
+                    "requirement needs authoritative source: " + str(key))
         scope[key] = ids
     require(set(scope) == set(obligations), "omitted requirement, scenario or regression")
     candidates = index(data.get("candidates"), "candidate")
@@ -137,7 +143,8 @@ def validate(root, run, plan, safe, digest):
     require(text(review.get("designer")) and text(review.get("reviewer")) and
             review["designer"].strip() != review["reviewer"].strip() and text(review.get("provenance")),
             "separate reviewer and provenance required")
-    return hashes, {"sources": len(sources), "candidates": len(candidates),
+    return hashes, source_hashes, {"sources": len(sources), "candidates": len(candidates),
                     "actions": {action: sum(x["action"] == action for x in candidates.values()) for action in sorted(ACTIONS)},
                     "final_cases": len(cases), "obligations": len(scope),
+                    "origins": {origin: sum(x["origin"] == origin for x in cases.values()) for origin in ("reused", "modified", "new")},
                     "decision": "APPROVED"}

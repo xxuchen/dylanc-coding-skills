@@ -132,6 +132,45 @@ class GateTests(unittest.TestCase):
         (self.run_dir / "test-case-review.md").write_text("changed after execution")
         self.assertEqual(self.call("gate").returncode, 2)
 
+    def test_approved_keep_merge_and_exclude(self):
+        self.put("plan.json", self.plan)
+        matrix = prepare_design(self.root, self.run_dir, self.plan, "spec.md")
+        case = matrix["cases"][0]
+        case["origin"] = "reused"
+        candidate = matrix["candidates"][0]
+        candidate["action"] = "keep"
+        duplicate = dict(candidate, id="C2", action="merge", reason="duplicate scenario")
+        excluded = dict(candidate, id="C3", action="exclude", exclusion_reason="out-of-scope",
+                        obligations=[], case_ids=[], reason="unrelated legacy test")
+        matrix["candidates"].extend([duplicate, excluded])
+        matrix["sources"][0]["candidate_count"] = 3
+        self.put("test-matrix.json", matrix)
+        p = self.call("freeze")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.run_job()
+        self.gate("PASS", 0)
+        result = json.loads((self.run_dir / "gate.json").read_text())
+        self.assertEqual(result["test_design"]["actions"]["exclude"], 1)
+        self.assertEqual(result["test_design"]["origins"]["reused"], 1)
+
+    def test_new_cases_without_existing_candidates(self):
+        self.put("plan.json", self.plan)
+        matrix = prepare_design(self.root, self.run_dir, self.plan, "spec.md")
+        matrix["candidates"] = []
+        matrix["sources"][0].update(candidate_count=0, no_candidates_reason="no generated tests")
+        self.put("test-matrix.json", matrix)
+        self.assertEqual(self.call("freeze").returncode, 0)
+        self.run_job()
+        self.gate("PASS", 0)
+
+    def test_ignored_source_drift(self):
+        (self.root / ".gitignore").write_text("spec.md\n", encoding="utf-8")
+        self.freeze()
+        (self.root / "spec.md").write_text("changed ignored source", encoding="utf-8")
+        p = self.call("run", "--job", "api")
+        self.assertEqual(p.returncode, 2)
+        self.assertIn("reviewed source changed", p.stderr)
+
     def test_missing_job(self):
         self.freeze()
         self.gate("BLOCKED", 2)

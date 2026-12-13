@@ -175,6 +175,9 @@ def frozen(root, run):
     for filename in plan_review.FILES:
         if digest(safe(run, filename)) != seal.get("design_sha256", {}).get(filename):
             raise ValueError("reviewed test design changed; create a fresh run: " + filename)
+    for path, sha in seal.get("design_source_sha256", {}).items():
+        if digest(safe(root, path)) != sha:
+            raise ValueError("reviewed source changed; create a fresh run: " + path)
     return seal
 
 
@@ -313,6 +316,7 @@ def gate(root, run, plan, jobs, seal):
             "plan_sha256": seal["plan_sha256"], "counts": counts,
             "job_statuses": statuses, "metrics": actual_metrics, "browser_cases": browser_rows,
             "test_design": seal["test_design"], "design_sha256": seal["design_sha256"],
+            "design_source_sha256": seal["design_source_sha256"],
             "failures": failures, "blocked": blocked, "input_hashes": input_hashes,
             "evaluated_at": stamp()}
 
@@ -331,10 +335,11 @@ def main():
     if args.action == "freeze":
         if any((run / name).exists() for name in ("freeze.json", "gate.json")) or any(run.glob("*.result.json")):
             raise ValueError("run already frozen")
-        design_hashes, design_summary = plan_review.validate(root, run, plan, safe, digest)
+        design_hashes, source_hashes, design_summary = plan_review.validate(root, run, plan, safe, digest)
         write(run / "freeze.json", {"snapshot": snapshot(root),
                                     "plan_sha256": digest(run / "plan.json"), "frozen_at": stamp(),
-                                    "design_sha256": design_hashes, "test_design": design_summary})
+                                    "design_sha256": design_hashes, "design_source_sha256": source_hashes,
+                                    "test_design": design_summary})
         return 0
     seal = frozen(root, run)
     if args.action == "run":
