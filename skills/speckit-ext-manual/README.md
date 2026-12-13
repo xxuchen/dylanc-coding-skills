@@ -85,3 +85,7 @@ See [test evidence integration](references/test-integration.md). Explicitly run 
 ## Maintenance and recovery
 
 See [maintenance and recovery](references/maintenance.md) for protected human blocks, logical chapter migrations, Git history comparison/restoration and resumable chapter application with internal journals. Scope rules apply to writes and delivery; check/export support `--spec`. Git restore currently restores chapter text/metadata only and blocks on changed linked assets. Browser replay and full-run logging remain outside the batch helper.
+
+## Reviewed delivery profiles and operation evidence
+
+See [delivery and review](references/delivery-and-review.md) for template profiles, reviewed image import/recovery, sensitive_patterns and mask_text_patterns, external-link review, operation-level evidence and format-level resume. Strict operation review is enabled by default. Existing capture reports without snapshot metadata must be recreated. Customer delivery always requires semantic and render review; the non-Web strict evidence adapter and complete format-specific rendering remain in development.
