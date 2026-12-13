@@ -129,5 +129,19 @@ class BindingTests(unittest.TestCase):
         self.assertEqual("BLOCKED",self.m.export(selected,"md",test_scope=("run-1","other"))["status"])
         self.assertEqual("EXPORTED_PENDING_RENDER_REVIEW",self.m.export(selected,"md",test_scope=("run-1","order"))["status"])
 
+    def test_v2_environment_discovery_is_read_only(self):
+        from capture import resolve_base
+        config = self.root/".specify/verification/config.json"
+        config.parent.mkdir(parents=True,exist_ok=True)
+        value={"version":2,"environment":{"mode":"development","frontend_url":"http://localhost:8080"}}
+        manual.atomic(config,manual.jbytes(value))
+        before=config.read_bytes()
+        self.assertEqual("http://localhost:8080",resolve_base(self.m,{}))
+        self.assertEqual(before,config.read_bytes())
+        value["environment"]["mode"]="production"
+        manual.atomic(config,manual.jbytes(value))
+        with self.assertRaises(ValueError):
+            resolve_base(self.m,{})
+
 if __name__ == "__main__":
     unittest.main()
