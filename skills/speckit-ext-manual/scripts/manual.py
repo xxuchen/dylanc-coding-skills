@@ -27,7 +27,7 @@ DEFAULT = {"root": "docs/manuals", "dist": "docs/manuals/dist", "language": "zh-
            "include_modules": [], "exclude_modules": [], "include_roles": [], "exclude_roles": [],
            "include_specs": [], "include_languages": [], "exclude_languages": [],
            "require_test_binding": False, "template_profile": None, "template_profiles": {},
-           "sensitive_patterns": {}, "mask_text_patterns": []}
+           "sensitive_patterns": {}, "mask_text_patterns": [], "export_languages": []}
 FIELDS = ("module", "title", "role", "lang", "specs", "routes", "version", "release", "code_ref")
 
 def sha(data):
@@ -830,9 +830,14 @@ def main(argv=None):
         if cmd == "export":
             c.add_argument("--format", action="append", choices=["md", "html", "docx", "pdf", "site"])
             c.add_argument("--package", action="store_true")
+            c.add_argument("--run-id", help="resume a frozen multi-format export run")
     a = parser.parse_args(argv)
+    journal = None
     try:
         m = Manual(a.project)
+        if a.command in ("init","apply","check","export","prune-assets","test-bind"):
+            from runlog import RunLog
+            journal=RunLog(m,a.command)
         if a.command == "init":
             result = m.init()
         elif a.command == "status":
@@ -860,6 +865,14 @@ def main(argv=None):
             result = m.apply(read_json(Path(a.plan)))
         else:
             selected = m.select(a.id, a.module, a.role, a.lang, apply_scope=True, spec=a.spec)
+            if a.command=="export" and not a.lang and m.cfg.get("export_languages"):
+                languages=m.cfg["export_languages"]
+                if not isinstance(languages,list) or any(not isinstance(v,str) or not v for v in languages):
+                    raise ValueError("invalid export_languages")
+                filtered={k:v for k,v in selected.items() if v["lang"] in languages}
+                if a.id and set(selected)!=set(filtered):
+                    raise ValueError("explicit chapters outside configured export languages")
+                selected=filtered
             if bool(a.test_run) != bool(a.test_target):
                 raise ValueError("--test-run and --test-target must be used together")
             test_scope = (a.test_run, a.test_target) if a.test_run else None
@@ -869,13 +882,22 @@ def main(argv=None):
                 formats = a.format or m.cfg["formats"]
                 if not isinstance(formats, list) or not formats or any(f not in ("md", "html", "docx", "pdf", "site") for f in formats):
                     raise ValueError("invalid configured formats")
-                outputs = [m.export(selected, f, a.package, test_scope) for f in dict.fromkeys(formats)]
-                result = outputs[0] if len(outputs) == 1 else {
-                    "status": "BLOCKED" if any(o["status"] == "BLOCKED" for o in outputs) else "EXPORTED_PENDING_RENDER_REVIEW",
-                    "outputs": outputs}
+                formats=list(dict.fromkeys(formats))
+                if a.run_id:
+                    from export_batch import run
+                    result=run(m,selected,formats,a.package,test_scope,a.run_id)
+                else:
+                    outputs = [m.export(selected, f, a.package, test_scope) for f in formats]
+                    result = outputs[0] if len(outputs) == 1 else {
+                        "status": "BLOCKED" if any(o["status"] == "BLOCKED" for o in outputs) else "EXPORTED_PENDING_RENDER_REVIEW",
+                        "outputs": outputs}
+        if journal:
+            result["execution_log"]=journal.finish(result.get("status","COMPLETED"),result)
         print(json.dumps(result, ensure_ascii=False, indent=2))
-        return 2 if result.get("status") == "BLOCKED" else 0
-    except (OSError, ValueError, KeyError, TypeError, AttributeError, ImportError, subprocess.CalledProcessError) as e:
+        return 2 if result.get("status") in ("BLOCKED","FAIL","PARTIAL") else 0
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, ImportError, subprocess.SubprocessError) as e:
+        if journal:
+            journal.finish("BLOCKED",error=e)
         print(json.dumps({"status": "BLOCKED", "reason": str(e)}, ensure_ascii=False), file=sys.stderr)
         return 2
 
