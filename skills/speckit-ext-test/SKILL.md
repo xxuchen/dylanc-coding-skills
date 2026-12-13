@@ -5,9 +5,9 @@ description: Explicitly invoked project test initialization (init), readiness di
 
 # Spec-driven verification
 
-Version: 0.4.0
+Version: 0.4.1-dev (post-test handoff preview)
 
-Run only on an explicit request to use speckit-ext-test. Otherwise stop without executing tests or installing tools. This is a standalone Agent Skill, with no Spec Kit hooks or changes to official commands.
+Run only on an explicit request to use speckit-ext-test. Otherwise stop without executing tests or installing tools. This is a standalone Agent Skill, with no Spec Kit hooks or changes to official commands. The optional manual continuation below runs only within an already explicitly requested acceptance invocation.
 
 ## Dispatch (manual only)
 
@@ -50,6 +50,15 @@ Read [test design review](references/test-design.md). Treat generated Spec Kit t
 6. Before executing final tests, freeze scope, test assets and run plan. Create a unique run under `.specify/verification/runs/<run-id>/`; use the sample project config and plan in assets as starting points. Never commit raw evidence or secrets. Run each planned job with scripts/verify.py; use fresh native JUnit XML for executable requirement/scene mappings. Do not accept invented results, empty suites, skipped mandatory cases or screenshots alone as pass.
 7. Have an independent reviewer inspect specification coverage, actual assertions, impact scope, environment and native evidence. Record review and design evidence. Validate the programmatic gate with scripts/verify.py gate. Preserve the original failure evidence if rerunning; a changed plan or code requires a fresh run.
 8. Generate the human-readable report from actual results and gate JSON. Explain exact failures, missing evidence and remaining risks. Do not mark verified, commit, merge, deploy or close an issue automatically. Stop only services started by this run and remove only test data created by it.
+
+## Optional post-acceptance manual continuation (default off)
+
+After step 8, only for the explicitly requested feature/bug/module/full acceptance mode, after the actual strict gate returns PASS, the report has been generated and test-owned cleanup completed successfully:
+
+1. Read [post-test manual handoff](references/manual-handoff.md). Check the project-local opt-in; do not install any Skill, edit policy, invoke tests again, or execute arbitrary configured commands. For init, doctor, no arguments, FAIL, BLOCKED, interrupted cleanup or missing gate, stop without starting manual generation.
+2. If opted in and the compatible installed speckit-ext-manual is available, use its post_test.py begin with the exact current run ID and exact gate target. No new user confirmation is needed for this previously enabled continuation, subject to project and host safety policy.
+3. Only READY_FOR_MANUAL authorizes continuation. In the same Agent turn, load the installed manual Skill and execute its full test-backed workflow for the approved mapped Specs, then record the reviewed outcome. Do not merely print a suggested next command. Stop on missing capability, ambiguity, unsafe operation or failed review. Do not automatically resume an interrupted claim or invoke Git finish.
+4. Report the original test outcome separately from the manual outcome. Manual failure does not change the recorded test PASS. No automatic commit, merge, deployment or publication.
 
 ## Non-negotiable constraints
 
