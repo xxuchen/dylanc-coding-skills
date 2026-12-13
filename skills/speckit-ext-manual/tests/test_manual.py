@@ -30,6 +30,8 @@ class ManualTests(unittest.TestCase):
         (self.root / "app.txt").write_text("v1")
         subprocess.run(["git", "-C", str(self.root), "add", "app.txt"], check=True)
         self.x = m.Manual(self.root)
+        # Synthetic gate-plumbing fixtures are not semantic acceptance.
+        self.x.cfg["require_operation_review"]=False
         # Unit tests must not repeatedly launch a browser or depend on local tools.
         probe = patch.object(m, "inventory", return_value={})
         probe.start()
