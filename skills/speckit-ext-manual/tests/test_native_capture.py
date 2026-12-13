@@ -70,6 +70,13 @@ class NativeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             check(self.m,exported["manifest"])
         out.write_bytes(original)
+        registry=self.m.reg.read_bytes()
+        edited=self.m.registry()
+        edited["chapters"]["order"]["version"]="2"
+        manual.atomic(self.m.reg,manual.jbytes(edited))
+        with self.assertRaises(ValueError):
+            check(self.m,exported["manifest"])
+        manual.atomic(self.m.reg,registry)
         files[1].write_text("changed",encoding="utf-8")
         with self.assertRaises(ValueError):
             check(self.m,exported["manifest"])
