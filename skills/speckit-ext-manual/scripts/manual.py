@@ -131,6 +131,31 @@ FENCE = re.compile(r"^\s{0,3}(\x60{3,}|~{3,})")
 EXPLICIT = re.compile(r"\s+\{#([A-Za-z][A-Za-z0-9_-]*)\}$")
 MD_LINK = re.compile(r"(!?\[[^\]\n]*\]\()([^) \t\n]+)([^)\n]*\))")
 
+HUMAN_START = re.compile(r"^<!-- manual:human ([a-z0-9][a-z0-9-]{0,79}) -->\s*$")
+HUMAN_END = re.compile(r"^<!-- /manual:human ([a-z0-9][a-z0-9-]{0,79}) -->\s*$")
+
+def human_blocks(content):
+    """Explicit protected Markdown ranges, including marker lines and original bytes."""
+    blocks = {}
+    active = None
+    lines = content.splitlines(keepends=True)
+    for i, line in enumerate(lines):
+        start, end = HUMAN_START.fullmatch(line.rstrip("\r\n")), HUMAN_END.fullmatch(line.rstrip("\r\n"))
+        if start:
+            ident = start.group(1)
+            if active or ident in blocks:
+                raise ValueError("nested or duplicate protected human block")
+            active = (ident, i)
+        elif end:
+            if not active or end.group(1) != active[0]:
+                raise ValueError("unmatched protected human block")
+            ident, begin = active
+            blocks[ident] = "".join(lines[begin:i+1])
+            active = None
+    if active:
+        raise ValueError("unterminated protected human block")
+    return blocks
+
 def heading_rows(content):
     fence = None
     used = set()
@@ -349,6 +374,9 @@ class Manual:
                     raise ValueError("unexpected source hash: " + ident)
                 if sha(before) != prior.get("sha256") and change.get("human_edit_reviewed") is not True:
                     raise ValueError("human edit requires explicit review: " + ident)
+                protected = human_blocks(before.decode("utf-8"))
+                if action == "remove" and protected and change.get("protected_removal_approved") is not True:
+                    raise ValueError("protected human content removal requires separate approval: " + ident)
             else:
                 raise ValueError("unknown action")
             if action == "remove":
@@ -361,6 +389,9 @@ class Manual:
                 if any(not entry.get(k) for k in FIELDS if k not in ("specs", "routes")) or any(not isinstance(entry.get(k), list) for k in ("specs", "routes")):
                     raise ValueError("incomplete entry: " + ident)
                 content = change["markdown"].encode("utf-8")
+                proposed_blocks = human_blocks(content.decode("utf-8"))
+                if action == "update" and any(proposed_blocks.get(k) != v for k,v in protected.items()):
+                    raise ValueError("protected human content must be preserved verbatim: " + ident)
                 if not content.strip() or SECRET.search(content.decode("utf-8")):
                     raise ValueError("empty or potentially sensitive source: " + ident)
                 entry.update({"source": "chapters/" + ident + ".md", "sha256": sha(content)})
@@ -434,6 +465,10 @@ class Manual:
                     r"(?i)(?:\bBearer\s+[A-Za-z0-9_.-]{16,}|https?://[^/\s:@]+:[^/\s@]+@|"
                     r"\b(?:ghp_|github_pat_|sk-)[A-Za-z0-9_-]{16,})", content):
                 issues.append({"id": ident, "issue": "possible credential; inspect manually"})
+            try:
+                human_blocks(content)
+            except ValueError:
+                issues.append({"id": ident, "issue": "invalid protected human content markers"})
             try:
                 headings = list(heading_rows(content))
                 titles = {h[2].strip().casefold() for h in headings}
