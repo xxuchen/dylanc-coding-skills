@@ -796,6 +796,11 @@ class Manual:
                 atomic(pandoc_input,conversion.encode("utf-8"))
                 from render_checks import source_inventory
                 expected_render=source_inventory(pandoc_input)
+                # Only URLs explicitly present in reviewed chapter link evidence may be rendered.
+                reviewed_urls={u for _,source in chunks for u in LINK.findall(source)
+                               if u.startswith(("https://","http://"))}
+                if any(u.startswith(("https://","http://")) and u not in reviewed_urls for u in expected_render["links"]):
+                    raise ValueError("normalize external links to reviewed inline Markdown references")
                 page_header=None
                 args = ["pandoc", str(pandoc_input), "--from=markdown-raw_html", "--standalone", "--toc", "--number-sections", "--resource-path=" + str(stage), "-o", str(out)]
                 if fmt in ("html", "site"):
