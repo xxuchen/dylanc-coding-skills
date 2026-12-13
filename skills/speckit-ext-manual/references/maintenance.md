@@ -24,7 +24,7 @@ python <installed-skill>/scripts/maintenance.py compare --id order --ref <git-re
 python <installed-skill>/scripts/maintenance.py restore --plan <reviewed.json>
 ```
 
-Compare returns the resolved immutable commit, historic/current content hashes and unified diff. Review locally: diffs may contain internal content. For restore, add approved=true and a reason to the compare result, and optionally human_edit_reviewed for reviewed unmarked edits. Restore uses normal apply and protection checks. Only text and registry metadata are restored. If linked historical assets are missing or changed, restore blocks until an explicit asset migration is reviewed. Never reset the entire repository. Previous runtime evidence cannot certify a restored chapter; revalidate and export.
+Compare returns the resolved immutable commit, historic/current content hashes and unified diff. Review locally: diffs may contain internal content. For restore, add approved=true and a reason to the compare result, and optionally human_edit_reviewed for reviewed unmarked edits. Restore uses normal apply and protection checks. Restore can also recover explicitly reviewed historical raster images to immutable new paths without replacing shared assets. See [delivery and review](delivery-and-review.md). Changed non-image assets or protected ranges still require separate review. Never reset the entire repository. Previous runtime evidence cannot certify a restored chapter; revalidate and export.
 
 ## Resumable chapter updates
 
@@ -36,4 +36,4 @@ include_modules/exclude_modules, include_roles/exclude_roles, include_languages/
 
 ## Status boundary
 
-All commands require independent semantic review and real runtime verification before customer delivery. The resume helper covers chapter application, not browser/session or document-rendering recovery. The internal journal does not yet cover every command.
+All commands require independent semantic review and real runtime verification before customer delivery. The chapter resume helper covers application; independent document formats have a separate checkpointed export runner. Browser/session recovery needs explicit safe replay; internal execution logs cover core mutation/check/export/import/capture commands.
