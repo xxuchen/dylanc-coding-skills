@@ -109,7 +109,7 @@ class HTMLAssets(HTMLParser):
             if src.startswith("data:image/"):
                 head,sep,data=src.partition(",")
                 require(sep and head.endswith(";base64"),"unsupported embedded image")
-                decode_raster(base64.b64decode(data,validate=True))
+                decode_raster(base64.b64decode("".join(data.split()),validate=True))
             else:
                 require(src.startswith("assets/"),"external rendered image prohibited")
                 decode_raster(safe(self.path.parent,unquote(src)).read_bytes())
