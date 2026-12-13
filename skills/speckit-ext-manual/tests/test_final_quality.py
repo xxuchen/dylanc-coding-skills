@@ -12,7 +12,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
 import manual
 import maintenance
 import workflow_run
-from render_checks import check_docx,check_pdf
+from render_checks import check_docx,check_pdf,check_coverage,decode_raster
 from test_delivery_assets import png
 
 class QualityTests(unittest.TestCase):
@@ -109,13 +109,16 @@ class QualityTests(unittest.TestCase):
         self.m.cfg.update(template_profile="fixture",template_profiles={"fixture":{
             "reviewed":True,"title":"Fixture Manual","image_layout":{"max_width":5.5,"max_height":6},
             "page_style":{"header":"Fixture Header","footer":"Fixture Footer",
-                          "page_numbers":True,"cover_page":True}}})
+                          "page_numbers":True,"cover_page":True,"watermark":"Review & Draft"}}})
         self.proof("order",{"assets/step.png":manual.sha(image.read_bytes())})
         result=self.m.export(self.m.select(),"docx")
         doc=Document(Path(result["path"])/"manual.docx")
         self.assertIn("Fixture Header",doc.sections[0].header.paragraphs[0].text)
         self.assertIn("Fixture Footer",doc.sections[0].footer.paragraphs[0].text)
         self.assertIn("PAGE",doc.sections[0].footer._element.xml)
+        V="{urn:schemas-microsoft-com:vml}"
+        watermarks=[e.get("string") for e in doc.sections[0].header._element.iter(V+"textpath") if e.get("string")]
+        self.assertEqual(["Review & Draft"],watermarks)
         self.assertTrue(any(p.paragraph_format.page_break_before for p in doc.paragraphs if p.style.name=="Heading 1"))
         self.assertTrue(doc.inline_shapes)
         self.assertLessEqual(doc.inline_shapes[0].width.inches,5.51)
@@ -140,6 +143,28 @@ class QualityTests(unittest.TestCase):
         self.assertGreaterEqual(check["pages"],1)
         text=" ".join(p.extract_text() or "" for p in pypdf.PdfReader(str(Path(result["path"])/"manual.pdf")).pages)
         self.assertIn("Fixture Manual"," ".join(text.split()))
+    def test_source_link_inventory_blocks_lost_targets(self):
+        expected={"links":["#step","https://example.com/help","assets/help.txt"],
+                  "images":["assets/step.png"]}
+        with self.assertRaises(ValueError):
+            check_coverage(expected,["#other","https://example.com/help","assets/help.txt"],1,"html")
+        with self.assertRaises(ValueError):
+            check_coverage(expected,["#step","https://example.com/help"],1,"docx")
+        with self.assertRaises(ValueError):
+            check_coverage(expected,["#step","https://example.com/help","assets/help.txt"],0,"docx")
+        self.assertEqual("COUNTS_AND_EXTERNAL_TARGETS_CHECKED",
+            check_coverage(expected,["#step","https://example.com/help","assets/help.txt"],1,"html")["coverage"])
+    def test_decode_rejects_truncated_image(self):
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("Pillow unavailable")
+        import io
+        buf=io.BytesIO()
+        Image.new("RGB",(64,64),"white").save(buf,format="PNG")
+        decode_raster(buf.getvalue())
+        with self.assertRaises((OSError,ValueError,SyntaxError)):
+            decode_raster(buf.getvalue()[:40])
     def test_image_layout_preserves_aspect_and_no_upscale(self):
         try:
             from PIL import Image
