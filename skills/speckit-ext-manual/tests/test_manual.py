@@ -313,5 +313,14 @@ class ManualTests(unittest.TestCase):
         self.assertEqual("BLOCKED",self.x.export(self.x.select(),"md")["status"])
         self.assertTrue(any("reference-style" in x["issue"] for x in self.x.inspect(self.x.select())[0]))
 
+    def test_unregistered_chapter_blocks_asset_pruning(self):
+        self.add()
+        asset=self.x.root/"assets/unknown.png"
+        asset.write_bytes(png((1,2,3)))
+        (self.x.root/"chapters/unregistered.md").write_text("# Unknown\n![Image](assets/unknown.png)",encoding="utf-8")
+        with self.assertRaises(ValueError):
+            self.x.prune_assets({"approved":True,"assets":{"assets/unknown.png":m.sha(asset.read_bytes())}})
+        self.assertTrue(asset.is_file())
+
 if __name__ == "__main__":
     unittest.main()
