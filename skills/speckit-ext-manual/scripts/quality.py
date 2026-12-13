@@ -69,3 +69,31 @@ def privacy_issues(text, patterns):
         if matched:
             findings.append("configured sensitive pattern: "+ident)
     return findings
+
+
+def unsupported_markdown(text):
+    """The chapter manager accepts canonical inline references, not hidden alternate syntax."""
+    from manual import FENCE
+    fence=None
+    findings=set()
+    for line in text.splitlines():
+        marker=FENCE.match(line)
+        if marker:
+            token=marker.group(1)
+            if fence is None:
+                fence=token
+            elif token[0]==fence[0] and len(token)>=len(fence):
+                fence=None
+            continue
+        if fence:
+            continue
+        # Remove inline code before examining active Markdown syntax.
+        line=re.sub(r"(\x60+).*?\1","",line)
+        if re.search(r"^\s{0,3}\[[^\]\n]+\]:\s*|\]\s*\[[^\]\n]*\]",line):
+            findings.add("reference-style links require canonical reviewed inline links")
+        if re.search(r"<(?:https?://|mailto:|[^\s<>]+@[^\s<>]+)>",line,re.I):
+            findings.add("autolinks require canonical reviewed inline links")
+        # Human protection markers are ordinary HTML comments, not active HTML elements.
+        if re.search(r"</?[A-Za-z][A-Za-z0-9:-]*(?:\s|/?>)",line):
+            findings.add("raw HTML elements are not supported in managed chapter source")
+    return sorted(findings)
