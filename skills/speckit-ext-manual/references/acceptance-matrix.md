@@ -36,21 +36,21 @@
 | FR-030 | 自动生成操作结果及状态说明 | Agent 流程已定义，待实际运行 | workflow Source and chapters；需状态断言 |
 | FR-031 | 自动生成异常处理及常见问题说明 | Agent 流程已定义，待实际运行 | workflow Source and chapters；需异常场景 |
 | FR-032 | 自动生成操作注意事项 | Agent 流程已定义，待实际运行 | workflow Source and chapters；需注意事项审核 |
-| FR-033 | 自动生成手册目录及章节编号 | 代码/配置已编写，待最终验收 | manual.py combined_source：Markdown 编号目录和章节标题；Pandoc 格式目录；新增跨章节目录测试，待 CI |
+| FR-033 | 自动生成手册目录及章节编号 | 代码/配置已编写，待最终验收 | combined_source 编号目录、章节标题；修复真实 Pandoc 标题分隔问题，等待回归结果 |
 | FR-034 | 支持中英文及其他指定语言的手册生成 | Agent 流程已定义，待实际运行 | registry lang + workflow；需多语言输出审核 |
 | FR-035 | 支持已有操作手册增量更新 | 代码/配置已编写，待最终验收 | manual.py apply(update)；test_update_preserves_other_chapter |
 | FR-036 | 支持新增功能章节 | 代码/配置已编写，待最终验收 | manual.py apply(add)；test_add_select_and_duplicate_rejected |
 | FR-037 | 支持修改已有功能章节 | 代码/配置已编写，待最终验收 | manual.py apply(update)；test_update_preserves_other_chapter |
 | FR-038 | 支持删除已下线功能章节 | 代码/配置已编写，待最终验收 | manual.py apply(remove)；test_removal_requires_approval |
-| FR-039 | 支持功能重命名及章节迁移 | 部分覆盖，尚有缺项 | 稳定 ID 与元数据可改；章节迁移/引用重写未完整实现 |
+| FR-039 | 支持功能重命名及章节迁移 | 代码/配置已编写，待最终验收 | maintenance.py migrate：保留稳定 ID、逻辑模块/标题迁移、旧锚点保护；新增测试，待 CI 和真实项目验证 |
 | FR-040 | 支持业务流程变更后的完整操作步骤更新 | Agent 流程已定义，待实际运行 | workflow 影响分析与真实流程重跑 |
 | FR-041 | 支持菜单、页面、字段、按钮变更后的说明更新 | Agent 流程已定义，待实际运行 | workflow 影响分析与真实 UI 验证 |
 | FR-042 | 支持用户角色及权限变更后的说明更新 | Agent 流程已定义，待实际运行 | workflow 角色权限变更验证 |
 | FR-043 | 支持跨模块关联章节同步更新 | Agent 流程已定义，待实际运行 | workflow related chapter；需实际跨模块案例 |
 | FR-044 | 支持受影响截图的重新生成与替换 | Agent 流程已定义，待实际运行 | capture.py + workflow 重新捕获与替换；需实际更新 |
-| FR-045 | 自动维护目录、章节编号及内部引用 | 代码/配置已编写，待最终验收 | manual.py combined_source：选中章节锚点、编号及内部引用转换；不完整选区阻断，待真实导出 |
+| FR-045 | 自动维护目录、章节编号及内部引用 | 代码/配置已编写，待最终验收 | combined_source 选区锚点及内部引用；维护迁移保留旧锚点；Pandoc 修复待回归 |
 | FR-046 | 保留未受影响的章节和截图 | 代码/配置已编写，待最终验收 | manual.py apply 仅写变更章节；test_update_preserves_other_chapter |
-| FR-047 | 保留人工编写及人工修订的内容 | 部分覆盖，尚有缺项 | hash 和 human_edit_reviewed；人工内容自动合并保留未验证 |
+| FR-047 | 保留人工编写及人工修订的内容 | 代码/配置已编写，待最终验收 | manual.py human_blocks：显式人工内容逐字保护、删除需额外批准；未标记人工编辑仍须差异审核；新增测试待 CI |
 | FR-048 | 支持纯技术重构等无客户操作影响的变更自动跳过 | Agent 流程已定义，待实际运行 | SKILL.md 自动跳过；需纯技术重构对照 |
 | FR-049 | 支持手册更新前后差异对比 | 代码/配置已编写，待最终验收 | manual.py diff；Git HEAD 变更统计，Agent 可查看完整差异 |
 | FR-050 | 支持无法明确更新范围时输出待确认事项 | Agent 流程已定义，待实际运行 | SKILL.md ambiguous => BLOCKED；需真实歧义案例 |
@@ -101,7 +101,7 @@
 | FR-095 | 支持手册版本管理 | 代码/配置已编写，待最终验收 | registry version/history |
 | FR-096 | 支持手册与系统发布版本关联 | 代码/配置已编写，待最终验收 | registry release |
 | FR-097 | 支持手册与代码提交版本关联 | 代码/配置已编写，待最终验收 | registry code_ref、manual snapshot；test-backed 模式先绑定 v0.4 完整 Git 快照，再验证专用手册目录之外的 Git 投影 |
-| FR-098 | 支持历史版本查询、比较与恢复 | 部分覆盖，尚有缺项 | manual.py history 查询变更历史；Git 比较恢复由 Agent 执行，专用恢复命令仍缺 |
+| FR-098 | 支持历史版本查询、比较与恢复 | 部分覆盖，尚有缺项 | maintenance.py compare/restore：Git 不可变版本、差异、哈希与审核恢复；历史图片不一致时阻断，完整资产恢复待补 |
 | FR-099 | 支持手册变更记录自动生成 | 代码/配置已编写，待最终验收 | manual.py apply history 自动追加 |
 | FR-100 | 支持手册索引自动维护 | 代码/配置已编写，待最终验收 | manual.py apply registry 原子写入 |
 | FR-101 | 支持重复章节、失效章节及孤立资源识别 | 部分覆盖，尚有缺项 | 重复 ID/孤立资源检查；语义重复和失效章节需 Agent |
@@ -120,7 +120,7 @@
 | FR-114 | 支持自定义页眉、页脚、水印及页码 | 部分覆盖，尚有缺项 | Word reference_doc；页眉页脚水印页码跨格式未完整实现 |
 | FR-115 | 支持自动生成文档版本信息及修订记录 | 代码/配置已编写，待最终验收 | manual.py revisions：客户版功能/版本/发布信息及修订记录，排除内部变更原因；待真实渲染 |
 | FR-116 | 支持图文混排及图片自动排版 | 部分覆盖，尚有缺项 | Pandoc 图文转换；图片排版和分页质量需渲染验证 |
-| FR-117 | 支持可跳转目录及章节索引 | 代码/配置已编写，待最终验收 | manual.py combined_source：Markdown 可跳转目录与 Pandoc 显式标题 ID；实际 HTML 链接及 DOCX 测试待 CI |
+| FR-117 | 支持可跳转目录及章节索引 | 代码/配置已编写，待最终验收 | Markdown 跳转及 Pandoc 显式 ID；真实导出曾发现标题解析错误，已修复，待 CI 复验 |
 | FR-118 | 支持本次功能变更说明生成 | Agent 流程已定义，待实际运行 | workflow reviewed impact/change notes；需客户版变更说明样例 |
 | FR-119 | 支持客户交付文件自动打包 | 代码/配置已编写，待最终验收 | manual.py export --package |
 | FR-120 | 支持客户交付文档与内部验证报告分离 | 代码/配置已编写，待最终验收 | dist 与 .specify/manual 内部证据分离 |
@@ -156,18 +156,18 @@
 | FR-150 | 支持配置系统访问地址及登录账号 | 代码/配置已编写，待最终验收 | manual.py runtime 配置；capture.py base_url、按角色账号环境变量及 fill_account；browser_fixture 更新，待 CI 和实际登录 |
 | FR-151 | 支持复用项目开发环境及测试配置 | Agent 流程已定义，待实际运行 | capture.resolve_base 只读复用 v2 development/isolated frontend_url；启动及演示数据由 Agent 按已审核开发环境操作，真实项目待验证 |
 | FR-152 | 支持配置截图规格及脱敏规则 | 代码/配置已编写，待最终验收 | 配置 viewport/mask_selectors，capture.py 自动基线掩码及每步显式掩码；真实图像隐私审核待验 |
-| FR-153 | 支持配置手册生成范围及排除范围 | 部分覆盖，尚有缺项 | manual.py select(apply_scope=True) 提供模块包含/排除及角色排除；生成阶段由 Agent 执行，需集成验证 |
+| FR-153 | 支持配置手册生成范围及排除范围 | 代码/配置已编写，待最终验收 | manual.py in_scope/select/apply：模块、角色、语言、Spec 范围同时约束写入与交付；显式越界阻断；新增测试待 CI |
 | FR-154 | 支持配置人工审核要求 | 代码/配置已编写，待最终验收 | require_human_review |
-| FR-155 | 支持运行失败后的重试及断点续作 | 部分覆盖，尚有缺项 | workflow 重试及新证据；自动断点续作未实现 |
+| FR-155 | 支持运行失败后的重试及断点续作 | 部分覆盖，尚有缺项 | maintenance.py batch：章节应用失败可重试、检查点续作、输入/配置/完成项哈希校验；浏览器及导出断点续作未完成 |
 | FR-156 | 支持重复执行，避免重复生成章节及资源 | 代码/配置已编写，待最终验收 | manual.py 不变 update 返回 NO_CHANGES，不重复写历史；重复 add 拒绝；新增 test_repeat_update_is_noop，待 CI |
-| FR-157 | 支持运行过程日志及执行结果记录 | 部分覆盖，尚有缺项 | capture.json/history；完整每次执行日志和汇总待补 |
+| FR-157 | 支持运行过程日志及执行结果记录 | 部分覆盖，尚有缺项 | batch journal 增加每章尝试次数、时间、状态、异常类型及恢复记录；全流程统一执行日志仍缺 |
 | FR-158 | 支持执行异常时保护原有手册 | 代码/配置已编写，待最终验收 | apply 预检查、hash、防并发、异常回滚；进程崩溃恢复待验 |
 | FR-159 | 支持部分功能生成失败时保留已完成成果 | Agent 流程已定义，待实际运行 | workflow 按章节批次保留已完成成果；需部分失败验证 |
 | FR-160 | 支持输出执行结果汇总及待处理事项 | Agent 流程已定义，待实际运行 | SKILL.md Execution 6 汇总与待处理；需真实输出 |
 | FR-161 | 支持 Codex | Agent 流程已定义，待实际运行 | 标准 Skill + README Codex；需实际安装调用 |
 | FR-162 | 支持 Antigravity（反重力） | Agent 流程已定义，待实际运行 | README Antigravity；需实际安装调用 |
 | FR-163 | 支持 Grok Build | Agent 流程已定义，待实际运行 | README Grok Build；需实际安装调用 |
-| FR-164 | 支持 Windows、Linux、macOS | 部分覆盖，尚有缺项 | Python 跨平台设计与 CI；完整三系统实测未完成 |
+| FR-164 | 支持 Windows、Linux、macOS | 部分覆盖，尚有缺项 | Windows/Linux/macOS helper CI；上游固定 Playwright 与 Ubuntu 26.04 不兼容，联合任务已改为 Ubuntu 24.04，仍待全平台验证 |
 | FR-165 | 支持项目级安装与卸载 | Agent 流程已定义，待实际运行 | README -p 安装/卸载；需实际安装器测试 |
 | FR-166 | 支持全局安装与卸载 | Agent 流程已定义，待实际运行 | README -g 安装/卸载；需实际安装器测试 |
 | FR-167 | 支持 Skill 独立安装及版本升级 | Agent 流程已定义，待实际运行 | README 单独安装及 update；需实际安装器测试 |
@@ -177,9 +177,9 @@
 
 ## 汇总
 
-- 代码/配置已编写：73
+- 代码/配置已编写：76
 - Agent 流程已定义：76
-- 部分覆盖或缺项：21
+- 部分覆盖或缺项：18
 - 最终验收通过：0 / 170（未进行全部真实客户端、真实系统及交付物端到端验收）
 
 历史 CI：首次运行 49006353859 的 Linux/Python 3.10 和 3.12 各 8 个单元测试通过；Windows 两组因测试临时目录短路径未规范化而失败，已修正测试路径，重新验证以最新 Actions 为准。新增 Chromium、资产变更、压缩包测试及导入/标注能力以实际执行记录为准。
@@ -191,3 +191,5 @@
 本轮开发：提交 23c8003bfb5c2a7ebb0984519faa48b1ab92a739 至 f87297a6c87e0083be146f496814ec3ab605b1d3，增加目录和跨章节引用、配置化质量检查与交付门禁、修订记录、单页静态站点、审核导入入库；新增测试及实际 Pandoc 文档 CI job。上一轮 Chromium/跨平台 CI 49007359806 已确认 8/8 全通过。本轮新增代码等待对应 CI，最终验收仍为 0/170。需求原文保持不变。
 
 兼容性 P0 开发：适配上游 speckit-ext-test v0.4.0（main 提交 0255d972cc67b1fd2f6548032990167190265fc8）。禁止 Hook 隐式调用测试，新增 test-bind/test-check、测试证据及章节绑定门禁、v2 环境发现、截图候选索引。联合 CI 使用固定上游真实 Chromium/HTTP/SQLite fixture；测试结果需以实际 Actions 为准。当前适配器仅支持默认专用手册目录；真实业务系统与 Agent 客户端最终验收仍未完成。原170项需求未改变，最终验收仍为0/170。
+
+本轮：提交 b8c8638cc8b6911bfd30f3736d14549cbbaf56b1 至 85dc89654d4539b9716756a092a90e8ae1cb5cff，增加人工内容保护、章节迁移、Git 历史比较恢复、章节批量检查点及生成/交付范围门禁。上轮 CI 49130501260 实际发现 Ubuntu 26.04 与上游固定 Playwright 不兼容、Pandoc 标题紧邻段落造成 HTML 锚点丢失；均已提交修正，仍须新 CI 确认。完整资产恢复、浏览器及导出续作、全流程日志仍保留部分覆盖；170 项原文及最终验收状态不变。
