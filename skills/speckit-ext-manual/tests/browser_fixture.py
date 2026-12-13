@@ -92,6 +92,9 @@ class CaptureTests(unittest.TestCase):
                     ev["operation_review"]["operations"][0]["assertion_steps"]=["save"]
                     atomic(evidence,jbytes(ev))
                     self.assertEqual("BLOCKED",m.verify(m.select())[0]["status"])
+                    ev["operation_review"]["operations"][0]["assertion_steps"]=["result"]
+                    atomic(evidence,jbytes(ev))
+                    self.assertEqual("EVIDENCE_PRESENT",m.verify(m.select())[0]["status"])
                     plan["run_id"]="negative-fixture"
                     plan["steps"][4]["text"]="Incorrect"
                     with patch.dict(os.environ, {"MANUAL_DEMO_USER":"Demo"}):
