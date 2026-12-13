@@ -74,6 +74,14 @@ def check(m,entry,ev,snapshot):
             rows={item["id"]:item for item in receipt["screenshot_candidates"]}
             require(operation.get("case_id") in rows and operation.get("role_locale_reviewed") is True,
                     "upstream browser case or role/locale review missing")
+        elif kind=="native-capture":
+            if m.cfg.get("require_test_binding") or "test_binding" in ev:
+                from test_evidence import chapter_binding, RUNS
+                bound=chapter_binding(m,ev)
+                plan=read_json(safe(m.project,RUNS+"/"+bound["run_id"]+"/plan.json"))
+                require(plan["browser"]["required"] is False,"native-only proof cannot replace required browser proof")
+            from native_capture import check as check_native
+            check_native(m,entry,operation,sources,snapshot)
         elif kind=="test-native":
             from test_evidence import chapter_binding, RUNS
             receipt=chapter_binding(m,ev)
