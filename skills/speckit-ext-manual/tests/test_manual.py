@@ -266,7 +266,7 @@ class ManualTests(unittest.TestCase):
         html=(Path(site["path"])/"index.html").read_text(encoding="utf-8")
         self.assertIn('id="chapter-order-h2"',html)
         self.assertIn('href="#chapter-order-h2"',html)
-        self.assertIn("Revision history",html)
+        self.assertIn("Revision history"," ".join(html.split()))
         doc=self.x.export(self.x.select(),"docx")
         self.assertTrue((Path(doc["path"])/"manual.docx").read_bytes().startswith(b"PK"))
 
