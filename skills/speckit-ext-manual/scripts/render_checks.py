@@ -1,5 +1,11 @@
 """Inspect generated document structures. Visual review remains mandatory."""
 import posixpath
+import json
+import subprocess
+from collections import Counter
+import base64
+import io
+from html.parser import HTMLParser
 from pathlib import Path
 import xml.etree.ElementTree as ET
 from urllib.parse import unquote,urlsplit
@@ -26,7 +32,85 @@ def check_uri(path,target):
     require(bool(parsed.path) and safe(path.parent,unquote(parsed.path)).is_file(),
             "missing delivered link target")
 
-def check_docx(path):
+def decode_raster(data):
+    try:
+        from PIL import Image
+    except ImportError as exc:
+        raise ValueError("install Pillow for image decoding") from exc
+    with Image.open(io.BytesIO(data)) as image:
+        require(0<image.width*image.height<=40_000_000,"image dimensions exceed limits")
+        image.load()
+        image.verify()
+
+def source_inventory(source):
+    """Use the converter's Markdown parser, including reference-style links."""
+    proc=subprocess.run(["pandoc",str(source),"--from=markdown-raw_html","--to=json"],
+                        cwd=source.parent,capture_output=True,check=True,timeout=60)
+    ast=json.loads(proc.stdout)
+    links=[]
+    images=[]
+    def walk(node):
+        if isinstance(node,dict):
+            kind=node.get("t")
+            if kind in ("Link","Image"):
+                target=node["c"][-1][0]
+                (links if kind=="Link" else images).append(target)
+            for child in node.values():
+                walk(child)
+        elif isinstance(node,list):
+            for child in node:
+                walk(child)
+    walk(ast)
+    for target in images:
+        require(target.startswith("assets/"),"all expected images must be reviewed local assets")
+        decode_raster(safe(source.parent,unquote(target)).read_bytes())
+    return {"links":links,"images":images}
+
+def check_coverage(expected,links,images,fmt):
+    if expected is None:
+        return {}
+    norm=lambda value:unquote(value)
+    source=Counter(norm(x) for x in expected["links"] if not x.startswith("#"))
+    actual=Counter(norm(x) for x in links if not x.startswith("#"))
+    require(all(actual[k]>=v for k,v in source.items()),"rendered document lost expected external or attachment links")
+    internal=sum(x.startswith("#") for x in expected["links"])
+    actual_internal=sum(x.startswith("#") for x in links)
+    require(actual_internal>=internal,"rendered document lost expected internal links")
+    if fmt=="html":
+        require(images>=len(expected["images"]),"rendered HTML lost expected images")
+    elif fmt=="docx":
+        require(images>=len(expected["images"]),"rendered Word lost expected images")
+    else:
+        # PDF converters may reuse image objects or flatten graphics.
+        require(not expected["images"] or images>0,"rendered PDF contains no expected images")
+    return {"expected_links":len(expected["links"]),"expected_images":len(expected["images"]),
+            "coverage":"COUNTS_AND_EXTERNAL_TARGETS_CHECKED",
+            "internal_destination_review":"REQUIRED" if internal else "NOT_APPLICABLE"}
+
+class HTMLAssets(HTMLParser):
+    def __init__(self,path):
+        super().__init__()
+        self.path=path
+        self.links=[]
+        self.images=0
+    def handle_starttag(self,tag,attrs):
+        a=dict(attrs)
+        if tag=="a" and a.get("href"):
+            self.links.append(a["href"])
+            if not a["href"].startswith("#"):
+                check_uri(self.path,a["href"])
+        if tag=="img":
+            src=a.get("src","")
+            if src.startswith("data:image/"):
+                head,sep,data=src.partition(",")
+                require(sep and head.endswith(";base64"),"unsupported embedded image")
+                decode_raster(base64.b64decode(data,validate=True))
+            else:
+                require(src.startswith("assets/"),"external rendered image prohibited")
+                decode_raster(safe(self.path.parent,unquote(src)).read_bytes())
+            self.images+=1
+
+def check_docx(path,expected=None):
     with zipfile.ZipFile(path) as z:
         names=set(z.namelist())
         require("word/document.xml" in names,"missing Word document XML")
@@ -39,12 +123,14 @@ def check_docx(path):
             for rel in ET.fromstring(z.read(name)):
                 rels[rel.get("Id")]=rel
         internal=external=0
+        actual_links=[]
         for link in root.iter(W+"hyperlink"):
             anchor=link.get(W+"anchor")
             rid=link.get(R+"id")
             if anchor and not rid:
                 require(anchor in anchors,"Word hyperlink refers to missing bookmark")
                 internal+=1
+                actual_links.append("#"+anchor)
             if rid:
                 rel=rels.get(rid)
                 require(rel is not None and rel.get("Type","").endswith("/hyperlink"),"Word hyperlink relationship missing")
@@ -52,6 +138,7 @@ def check_docx(path):
                 require(bool(target),"empty Word hyperlink")
                 if rel.get("TargetMode")=="External":
                     check_uri(path,target)
+                    actual_links.append(target)
                     external+=1
                 else:
                     require(package_target(target) in names,"missing Word hyperlink target")
@@ -59,12 +146,15 @@ def check_docx(path):
             if rel.get("Type","").endswith("/image") and rel.get("TargetMode")!="External":
                 target=rel.get("Target","")
                 require(package_target(target) in names,"missing embedded Word image")
+                if Path(target).suffix.lower() in (".png",".jpg",".jpeg",".gif",".webp",".bmp",".tif",".tiff"):
+                    decode_raster(z.read(package_target(target)))
             elif rel.get("Type","").endswith("/image"):
                 raise ValueError("external Word image is not permitted")
+        images=sum(1 for e in root.iter() if e.tag.endswith("}blip") and e.get(R+"embed"))
         return {"status":"STRUCTURE_PRESENT","internal_links":internal,"external_links":external,
-                "visual_review":"REQUIRED"}
+                "visual_review":"REQUIRED",**check_coverage(expected,actual_links,images,"docx")}
 
-def check_pdf(path):
+def check_pdf(path,expected=None):
     try:
         from pypdf import PdfReader
     except ImportError as exc:
@@ -93,7 +183,10 @@ def check_pdf(path):
         else:
             raise ValueError("unsupported PDF destination")
     internal=external=0
+    actual_links=[]
+    images=0
     for page in reader.pages:
+        images+=len(page.images)
         for ref in page.get("/Annots",[]):
             annot=ref.get_object()
             if annot.get("/Subtype")!="/Link":
@@ -101,29 +194,36 @@ def check_pdf(path):
             if "/Dest" in annot:
                 destination(annot["/Dest"])
                 internal+=1
+                actual_links.append("#internal")
             elif "/A" in annot:
                 action=annot["/A"].get_object()
                 if action.get("/S")=="/GoTo":
                     destination(action["/D"])
                     internal+=1
+                    actual_links.append("#internal")
                 elif action.get("/S")=="/URI":
                     require(bool(action.get("/URI")),"empty PDF external link")
                     check_uri(path,str(action["/URI"]))
+                    actual_links.append(str(action["/URI"]))
                     external+=1
                 else:
                     raise ValueError("unsupported PDF link action")
             else:
                 raise ValueError("PDF link has no destination")
     return {"status":"STRUCTURE_PRESENT","pages":len(reader.pages),"internal_links":internal,
-            "external_links":external,"visual_review":"REQUIRED"}
+            "external_links":external,"visual_review":"REQUIRED",
+            **check_coverage(expected,actual_links,images,"pdf")}
 
-def check_output(path,fmt):
+def check_output(path,fmt,expected=None):
     if fmt=="docx":
-        return check_docx(path)
+        return check_docx(path,expected)
     if fmt=="pdf":
-        return check_pdf(path)
+        return check_pdf(path,expected)
     if fmt in ("html","site"):
         from quality import verify_rendered_html
         verify_rendered_html(path)
-        return {"status":"STRUCTURE_PRESENT","visual_review":"REQUIRED"}
+        parsed=HTMLAssets(path)
+        parsed.feed(path.read_text(encoding="utf-8"))
+        return {"status":"STRUCTURE_PRESENT","visual_review":"REQUIRED",
+                **check_coverage(expected,parsed.links,parsed.images,"html")}
     return {"status":"NOT_APPLICABLE","visual_review":"REQUIRED"}
