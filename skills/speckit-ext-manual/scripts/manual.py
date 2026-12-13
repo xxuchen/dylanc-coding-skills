@@ -229,12 +229,17 @@ def combined_source(selected, sources, markdown_anchors=True):
                 if first:
                     anchor = "chapter-" + ident
                     anchors[ident][key] = anchor
-                # Markdown needs explicit HTML anchors; Pandoc uses heading attributes.
+                # Pandoc needs blank lines around ATX headings; otherwise a heading
+                # adjacent to a paragraph may become literal paragraph text.
+                if lines and lines[-1].strip():
+                    lines.append("")
                 if markdown_anchors:
                     lines.append('<a id="' + anchor + '"></a>')
+                    lines.append("")
                     lines.append("#" * level + " " + (str(number) + ". " if first else "") + title)
                 else:
                     lines.append("#" * level + " " + title + " {#" + anchor + "}")
+                lines.append("")
                 continue
             def rewrite(m):
                 target = m.group(2)
