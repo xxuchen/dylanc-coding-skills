@@ -54,7 +54,7 @@ class BindingTests(unittest.TestCase):
         (self.run/"api.xml").write_text('<testsuite tests="1"><testcase classname="Demo" name="works"/></testsuite>',encoding="utf-8")
         design = {f:te.digest(self.run/f) for f in te.DESIGN}
         sources = {"app.txt":te.digest(self.root/"app.txt")}
-        seal = {"snapshot":snap,"plan_sha256":te.digest(self.run/"plan.json"),
+        seal = {"snapshot":snap,"plan_sha256":te.digest(self.run/"plan.json"),"frozen_at":"2026-01-01T00:00:00+00:00",
                 "design_sha256":design,"design_source_sha256":sources,"test_design":{"fixture":True}}
         self.put("freeze.json",seal)
         review = dict.fromkeys(te.REVIEWS,True)
@@ -64,7 +64,7 @@ class BindingTests(unittest.TestCase):
                "source_unchanged":True,"exit_code":0,"execution_error":None,
                "artifacts":{f:te.digest(self.run/f) for f in ("api.log","api.xml")}}
         self.put("api.result.json",rec)
-        gate = dict(seal,status=status,target="order",failures=[],blocked=[],
+        gate = dict(seal,status=status,target="order",failures=[],blocked=[],evaluated_at="2026-01-01T00:01:00+00:00",
                     counts={k:{"passed":n,"total":n} for k,n in
                             (("requirements",1),("scenarios",1),("regressions",0),("jobs",1),("browser",0))},
                     job_statuses={"api":"PASS"},browser_cases=[],
@@ -173,6 +173,25 @@ class BindingTests(unittest.TestCase):
         self.fixture()
         self.assertEqual(0,manual.main(["--project",str(self.root),"test-bind","--run-id","run-1","--target","order"]))
         self.assertEqual("BOUND_TEST_PASS",te.check(self.m,"run-1","order")["status"])
+
+    def test_newer_same_target_frozen_run_invalidates_old_pass(self):
+        self.fixture()
+        te.bind(self.m,"run-1","order")
+        later=self.root/te.RUNS/"run-2"
+        later.mkdir()
+        manual.atomic(later/"plan.json",manual.jbytes({"target":"unrelated"}))
+        manual.atomic(later/"freeze.json",manual.jbytes({"frozen_at":"2026-01-01T00:02:00+00:00"}))
+        self.assertEqual("BOUND_TEST_PASS",te.check(self.m,"run-1","order")["status"])
+        manual.atomic(later/"plan.json",manual.jbytes({"target":"order"}))
+        with self.assertRaises(ValueError):
+            te.check(self.m,"run-1","order")
+
+    def test_effective_policy_change_invalidates_binding(self):
+        self.fixture()
+        te.bind(self.m,"run-1","order")
+        self.m.cfg["require_human_review"]=True
+        with self.assertRaises(ValueError):
+            te.check(self.m,"run-1","order")
 
 if __name__ == "__main__":
     unittest.main()
