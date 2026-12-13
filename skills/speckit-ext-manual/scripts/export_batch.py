@@ -17,6 +17,19 @@ def files_hashes(root):
             result[p.relative_to(root).as_posix()]=sha(p.read_bytes())
     return result
 
+def manifest_check(m,relative,output,fmt,frozen):
+    path=safe(m.project,relative)
+    require(path.name=="manifest.json" and path.is_relative_to(safe(m.meta,"delivery-reviews")),
+            "invalid delivery manifest")
+    value=read_json(path)
+    require(value.get("output")==output.relative_to(m.project).as_posix() and
+            value.get("format")==fmt and value.get("files")==files_hashes(output) and
+            value.get("snapshot")==frozen["snapshot"] and value.get("config_sha256")==frozen["config_sha256"] and
+            value.get("chapters")=={k:v["chapter"]["sha256"] for k,v in frozen["entries"].items()} and
+            value.get("evidence")=={k:v["evidence_sha256"] for k,v in frozen["entries"].items()} and
+            value.get("test_scope")==frozen["test_scope"],"delivery manifest does not match checkpoint")
+    return sha(path.read_bytes())
+
 def inputs(m, selected, formats, package, test_scope):
     result,_=m.verify(selected,test_scope)
     require(result["status"]=="EVIDENCE_PRESENT","manual evidence invalid; review before export")
@@ -51,6 +64,8 @@ def run(m, selected, formats, package, test_scope, run_id):
                 output=safe(m.project,item["path"])
                 require(output.is_relative_to(m.dist) and output!=m.dist and output.is_dir() and
                         files_hashes(output)==item["hashes"],"completed delivery changed; start a new run")
+                require(manifest_check(m,item["manifest"],output,fmt,frozen)==item["manifest_sha256"],
+                        "completed delivery manifest changed; start a new run")
         for fmt in formats:
             item=record["formats"][fmt]
             if item["status"]=="DONE":
@@ -65,7 +80,10 @@ def run(m, selected, formats, package, test_scope, run_id):
                 output=Path(result["path"]).resolve()
                 require(output.is_relative_to(m.dist) and output!=m.dist and output.is_dir(),"invalid export path")
                 require(inputs(m,selected,formats,package,test_scope)==frozen,"export inputs changed during rendering")
+                manifest=result["manifest"]
+                digest=manifest_check(m,manifest,output,fmt,frozen)
                 item.update(status="DONE",path=output.relative_to(m.project).as_posix(),
+                            manifest=manifest,manifest_sha256=digest,
                             hashes=files_hashes(output),finished_at=stamp())
             except Exception as exc:
                 item.update(status="FAILED",error_type=type(exc).__name__,finished_at=stamp())
