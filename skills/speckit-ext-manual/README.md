@@ -81,3 +81,7 @@ For evidence: run manual.py snapshot, hash the real runtime artifacts, record pe
 ## speckit-ext-test v0.4.0 integration
 
 See [test evidence integration](references/test-integration.md). Explicitly run the test Skill, then bind the existing PASS with `manual.py test-bind --run-id <id> --target <exact target>` before writing manuals. Use `test-check` to revalidate. For test-backed delivery, record each chapter's `test_binding` and use `--test-run` / `--test-target` with `check` and `export`. The optional hook never runs the test Skill. Initialize manual config before explicit test acceptance. The adapter requires the dedicated default `docs/manuals` source and a delivery subdirectory; unsupported layouts block test-backed delivery. Standalone manual verification remains available subject to policy.
+
+## Maintenance and recovery
+
+See [maintenance and recovery](references/maintenance.md) for protected human blocks, logical chapter migrations, Git history comparison/restoration and resumable chapter application with internal journals. Scope rules apply to writes and delivery; check/export support `--spec`. Git restore currently restores chapter text/metadata only and blocks on changed linked assets. Browser replay and full-run logging remain outside the batch helper.
