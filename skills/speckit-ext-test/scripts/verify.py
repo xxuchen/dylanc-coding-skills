@@ -10,6 +10,7 @@ import re
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
+import browser_gate
 
 RUNS = ".specify/verification/runs"
 CHECKS = ("independent_design", "independent_review", "scope_complete",
@@ -81,7 +82,7 @@ def snapshot(root):
     return {"head": head.decode(), "fingerprint": h.hexdigest()}
 
 
-def plan_jobs(plan, run):
+def plan_jobs(plan, run, root):
     jobs = {}
     used = set()
     for job in plan["jobs"]:
@@ -100,7 +101,7 @@ def plan_jobs(plan, run):
             used.add(report)
         for name in job.get("artifacts", []):
             artifact = safe(run, name)
-            if artifact.parent != run or artifact in used or artifact.suffix.lower() not in (".xml", ".json", ".txt", ".csv", ".html", ".zip") or artifact.name in ("plan.json", "freeze.json", "gate.json", "review.json", "metrics.json") or artifact.name.endswith(".result.json"):
+            if artifact.parent != run or artifact in used or artifact.suffix.lower() not in (".xml", ".json", ".txt", ".csv", ".html", ".zip", ".png") or artifact.name in ("plan.json", "freeze.json", "gate.json", "review.json", "metrics.json") or artifact.name.endswith(".result.json"):
                 raise ValueError("invalid or reused raw artifact: " + name)
             used.add(artifact)
         jobs[key] = job
@@ -125,6 +126,8 @@ def plan_jobs(plan, run):
         minimum = metric["minimum"]
         if type(minimum) not in (int, float) or not 0 <= minimum <= 100:
             raise ValueError("invalid metric threshold: " + name)
+    names = [os.fsdecode(x) for x in git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard").split(b"\0") if x]
+    browser_gate.validate(plan, jobs, browser_gate.detected_web(root, names))
     return jobs
 
 
@@ -257,6 +260,9 @@ def gate(root, run, plan, jobs, seal):
                 blocked.append(group + ": no passing evidence for " + key)
         counts[group] = {"passed": passed, "total": len(mapping)}
     counts["jobs"] = {"passed": sum(v == "PASS" for v in statuses.values()), "total": len(jobs)}
+    browser_rows, browser_blocked = browser_gate.evaluate(run, plan["browser"].get("cases", []) if plan["browser"]["required"] else [], statuses, cases, safe)
+    blocked.extend(browser_blocked)
+    counts["browser"] = {"passed": sum(x["status"] == "PASS" for x in browser_rows), "total": len(browser_rows)}
     actual_metrics = {}
     for name, target in plan.get("metrics", {}).items():
         try:
@@ -281,7 +287,7 @@ def gate(root, run, plan, jobs, seal):
     try:
         review = read(run / "review.json")
         input_hashes["review.json"] = digest(run / "review.json")
-        for check in CHECKS:
+        for check in CHECKS + (("browser_reviewed",) if plan["browser"]["required"] else ()):
             if review.get(check) is not True:
                 blocked.append("review: " + check)
         for field in ("design_evidence", "review_evidence"):
@@ -302,7 +308,7 @@ def gate(root, run, plan, jobs, seal):
     return {"status": "FAIL" if failures else "BLOCKED" if blocked else "PASS",
             "target": plan["target"], "snapshot": seal["snapshot"],
             "plan_sha256": seal["plan_sha256"], "counts": counts,
-            "job_statuses": statuses, "metrics": actual_metrics,
+            "job_statuses": statuses, "metrics": actual_metrics, "browser_cases": browser_rows,
             "failures": failures, "blocked": blocked, "input_hashes": input_hashes,
             "evaluated_at": stamp()}
 
@@ -317,7 +323,7 @@ def main():
     root = Path(args.root).resolve()
     run = safe(root, RUNS + "/" + ident(args.run_id))
     plan = read(run / "plan.json")
-    jobs = plan_jobs(plan, run)
+    jobs = plan_jobs(plan, run, root)
     if args.action == "freeze":
         if any((run / name).exists() for name in ("freeze.json", "gate.json")) or any(run.glob("*.result.json")):
             raise ValueError("run already frozen")

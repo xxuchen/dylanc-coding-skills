@@ -10,5 +10,6 @@
   "blocking_defects": 0,
   "high_security_defects": 0,
   "design_evidence": "design.md",
-  "review_evidence": "review.md"
+  "review_evidence": "review.md",
+  "browser_reviewed": false
 }

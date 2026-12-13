@@ -18,6 +18,8 @@ The project can configure thresholds before freeze according to approved quality
 
 Environment readiness: a shared non-production development database, schema, services or configuration is valid by default. The environment_safe review check concerns actual non-production targets, protection of existing data, and prevention of real external effects; it does not require physical/logical isolation or a separate isolation approval unless explicitly mandated by project policy. See environment-policy.md. Initialization does not enforce feature acceptance thresholds.
 
+Browser gate (Web projects): mandatory current, smoke and exploratory browser cases; related regression cases for identified UI-impact regressions. Every scenario and regression is mapped to a browser testcase or explicitly classified non-browser with independent review rationale. Each browser case requires fresh native JUnit, a unique captured Playwright trace ZIP and PNG screenshot, verified navigation, interaction, native browser assertion and planned HTTP responses. Missing evidence => BLOCKED; actual mandatory test failure => FAIL. See browser-first.md.
+
 ## Mechanical checks
 
 The Python runner freezes a JSON plan plus a SHA-256 fingerprint of tracked and non-ignored untracked project files (excluding verification runs). It runs predeclared argv, records exit codes, fresh logs and native JUnit XML; gate rechecks evidence digests and plan/source fingerprint. Test case keys are classname::name (empty classname allowed only if unambiguous). Every mapped ID must refer to a uniquely reported passing case in a JUnit job. A JUnit test with failure/error/skipped is not a passing case. An exit-only job never provides case coverage.

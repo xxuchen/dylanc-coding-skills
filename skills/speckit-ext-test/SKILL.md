@@ -5,7 +5,7 @@ description: Explicitly invoked project test initialization (init), readiness di
 
 # Spec-driven verification
 
-Version: 0.2.2
+Version: 0.3.0
 
 Run only on an explicit request to use speckit-ext-test. Otherwise stop without executing tests or installing tools. This is a standalone Agent Skill, with no Spec Kit hooks or changes to official commands.
 
@@ -32,13 +32,17 @@ Accept a requirement name, exact spec directory/ID (optionally `spec=<id>`), `bu
 
 Read [workflow](references/workflow.md), [quality gates](references/quality-gates.md) and [report template](references/report-template.md). Use the bundled scripts relative to this installed skill, not the current project. Python 3.10+ and Git are required for the evidence runner; use the project's existing tools for actual tests.
 
+## Browser-first acceptance (mandatory for Web projects)
+
+Read [browser-first workflow](references/browser-first.md) before planning. A Web application requires real Playwright browser verification even when Spec only lists API/unit tests, including backend changes with possible UI impact. Inspect the running application, routes, menus and relevant user journeys; design current-feature, impacted regression, exploratory and core smoke scenarios beyond the Spec. Use a visible browser locally when supported (headless real browser in CI or unavailable display; report reason). Freeze distinct browser cases with native JUnit, per-case Playwright Trace ZIP and PNG screenshot, expected HTTP requests and business assertions. `verify.py` rejects missing browser applicability, missing mandatory browser categories or unclassified regression scope; Web detection prevents ordinary non-Web opt-out. Do not use page-load-only, mocks, simulated browser or screenshot-only substitutes. Review actual UI/API/DB behavior and persist reusable test assets. Show business-language test matrix before technical metrics. No feature PASS without the browser gate and independent review.
+
 ## Execution contract
 
 1. Read repository instructions, Spec Kit constitution, approved spec and related change/bug artifacts; determine effective historical requirements and approval evidence.
 2. Review spec completeness and implementation consistency; analyze the actual change range and direct/indirect impacts. If the historical baseline cannot be established, expand to a defensible full regression scope or block.
 3. Independently derive a requirement-to-test matrix and expected results from approved specs, before inspecting implementation details where possible. Delegate to a fresh agent/context if supported; never claim independence without evidence. Independent design and final review are required for strict PASS.
 4. Run static readiness preflight as described in setup.md and discover existing test frameworks and safe startup commands. Reuse the existing non-production development DB, accounts, services and configuration by default; use an external sandbox where a real external action would have side effects. Check the effective targets and protect pre-existing data. Block only genuinely missing/unusable required components, unsafe targets or specific unsafe operations; never block solely for shared dev/test configuration or missing isolation approval. Start real services and confirm health, then execute reviewed live probes and require applicable readiness; no production writes, real billing, dispatch, email or other external side effects.
-5. Reuse and supplement tests. For affected Web functionality, execute real browser UI, API and appropriate database assertions against running services. Cover success, negative, boundaries, permission, state transitions, data integrity and affected regressions. Run unit/integration and risk-appropriate architecture, mutation, security, concurrency/performance checks as defined by the project.
+5. Reuse and supplement tests. For Web projects, execute the mandatory browser-first suite against running services, including current feature, related regressions, exploratory tests and global core smoke; verify actual API and appropriate database assertions. Cover success, negative, boundaries, permission, state transitions, data integrity and affected regressions. Run unit/integration and risk-appropriate architecture, mutation, security, concurrency/performance checks as defined by the project.
 6. Before executing final tests, freeze scope, test assets and run plan. Create a unique run under `.specify/verification/runs/<run-id>/`; use the sample project config and plan in assets as starting points. Never commit raw evidence or secrets. Run each planned job with scripts/verify.py; use fresh native JUnit XML for executable requirement/scene mappings. Do not accept invented results, empty suites, skipped mandatory cases or screenshots alone as pass.
 7. Have an independent reviewer inspect specification coverage, actual assertions, impact scope, environment and native evidence. Record review and design evidence. Validate the programmatic gate with scripts/verify.py gate. Preserve the original failure evidence if rerunning; a changed plan or code requires a fresh run.
 8. Generate the human-readable report from actual results and gate JSON. Explain exact failures, missing evidence and remaining risks. Do not mark verified, commit, merge, deploy or close an issue automatically. Stop only services started by this run and remove only test data created by it.

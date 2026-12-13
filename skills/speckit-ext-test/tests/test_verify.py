@@ -28,7 +28,8 @@ class GateTests(unittest.TestCase):
         self.ref = [{"job": "api", "case": "Demo::works"}]
         self.plan = {"target": "fixture", "baseline": "fixture", "environment": "isolated",
                      "requirements": {"FR": self.ref}, "scenarios": {"SC": self.ref},
-                     "regressions": {"REG": self.ref}, "jobs": [self.job], "metrics": {}}
+                     "regressions": {"REG": self.ref}, "jobs": [self.job], "metrics": {},
+                     "browser": {"required": False, "reason": "synthetic non-Web unit fixture"}}
         self.review = dict.fromkeys(("independent_design", "independent_review", "scope_complete",
                                      "assertions_valid", "environment_safe", "applicability_valid",
                                      "metrics_valid", "source_approved"), True)
@@ -63,6 +64,23 @@ class GateTests(unittest.TestCase):
         self.freeze()
         self.run_job()
         self.gate("PASS", 0)
+
+    def test_browser_required_for_web_project(self):
+        (self.root / "App.vue").write_text("<template>fixture</template>")
+        self.put("plan.json", self.plan)
+        p = self.call("freeze")
+        self.assertEqual(p.returncode, 2)
+        self.assertIn("Web project requires browser", p.stderr)
+
+    def test_browser_applicability_cannot_be_omitted(self):
+        self.plan.pop("browser")
+        self.put("plan.json", self.plan)
+        self.assertEqual(self.call("freeze").returncode, 2)
+
+    def test_missing_browser_jobs(self):
+        self.plan["browser"] = {"required": True, "base_url": "http://localhost:8000", "cases": []}
+        self.put("plan.json", self.plan)
+        self.assertEqual(self.call("freeze").returncode, 2)
 
     def test_missing_job(self):
         self.freeze()

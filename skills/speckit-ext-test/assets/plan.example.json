@@ -54,5 +54,9 @@
       "minimum": 80
     }
   },
-  "applicability": "Document every check and approved exceptions in the reviewed matrix; this is an example, not an executable project plan. In a real plan assign each raw metric report to the job that generates it."
+  "applicability": "Document every check and approved exceptions in the reviewed matrix; this is an example, not an executable project plan. In a real plan assign each raw metric report to the job that generates it.",
+  "browser": {
+    "required": false,
+    "reason": "Non-Web example ONLY; replace with browser plan for Web projects, see browser-first.md"
+  }
 }

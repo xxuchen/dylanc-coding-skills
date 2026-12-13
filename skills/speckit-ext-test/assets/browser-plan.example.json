@@ -1,0 +1,77 @@
+{
+  "required": true,
+  "base_url": "http://localhost:8080",
+  "cases": [
+    {
+      "id": "UI-1",
+      "category": "current",
+      "title": "replace with business journey",
+      "steps": "replace with actual business actions",
+      "expected": "replace with independently derived expectation",
+      "job": "browser",
+      "case": "OrderTest::current",
+      "trace": "current.zip",
+      "screenshot": "current.png",
+      "page_url": "http://localhost:8080/orders",
+      "api_requests": [
+        {
+          "method": "POST",
+          "url": "http://localhost:8080/api/orders",
+          "status": 201
+        }
+      ],
+      "scenarios": [
+        "SC-001"
+      ]
+    },
+    {
+      "id": "UI-2",
+      "category": "related",
+      "title": "replace with business journey",
+      "steps": "replace with actual business actions",
+      "expected": "replace with independently derived expectation",
+      "job": "browser",
+      "case": "OrderTest::related",
+      "trace": "related.zip",
+      "screenshot": "related.png",
+      "page_url": "http://localhost:8080/orders",
+      "api_requests": [],
+      "regressions": [
+        "REG-001"
+      ],
+      "no_api_reason": "replace with actual rationale"
+    },
+    {
+      "id": "UI-3",
+      "category": "smoke",
+      "title": "replace with business journey",
+      "steps": "replace with actual business actions",
+      "expected": "replace with independently derived expectation",
+      "job": "browser",
+      "case": "OrderTest::smoke",
+      "trace": "smoke.zip",
+      "screenshot": "smoke.png",
+      "page_url": "http://localhost:8080/orders",
+      "api_requests": [],
+      "no_api_reason": "replace with actual rationale"
+    },
+    {
+      "id": "UI-4",
+      "category": "exploratory",
+      "title": "replace with business journey",
+      "steps": "replace with actual business actions",
+      "expected": "replace with independently derived expectation",
+      "job": "browser",
+      "case": "OrderTest::exploratory",
+      "trace": "exploratory.zip",
+      "screenshot": "exploratory.png",
+      "page_url": "http://localhost:8080/orders",
+      "api_requests": [],
+      "no_api_reason": "replace with actual rationale"
+    }
+  ],
+  "non_browser": {
+    "scenarios": {},
+    "regressions": {}
+  }
+}
