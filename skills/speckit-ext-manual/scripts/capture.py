@@ -203,6 +203,8 @@ def run(m, plan):
         source_unchanged=source_snapshot is not None and m.snapshot()==source_snapshot
     except (OSError,ValueError,subprocess.SubprocessError):
         source_unchanged=False
+    if status=="PASS_PENDING_VISUAL_REVIEW" and not source_unchanged:
+        status="BLOCKED"
     report = {"run_id":run_id,"at":stamp(),"status":status,
               "source_snapshot":source_snapshot,"source_unchanged":source_unchanged,
               "plan_sha256":plan_sha256,"role":plan.get("role","unspecified"),
