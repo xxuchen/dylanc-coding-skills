@@ -26,7 +26,7 @@ DEFAULT = {"root": "docs/manuals", "dist": "docs/manuals/dist", "language": "zh-
            "required_sections": [], "blocked_hosts": [], "required_review_checks": [],
            "include_modules": [], "exclude_modules": [], "include_roles": [], "exclude_roles": [],
            "include_specs": [], "include_languages": [], "exclude_languages": [],
-           "require_test_binding": False}
+           "require_test_binding": False, "template_profile": None, "template_profiles": {}}
 FIELDS = ("module", "title", "role", "lang", "specs", "routes", "version", "release", "code_ref")
 
 def sha(data):
@@ -732,7 +732,9 @@ class Manual:
             for ident, entry in selected.items():
                 text = safe(self.root, entry["source"]).read_text(encoding="utf-8")
                 chunks.append((ident, text))
-            combined = self.revisions(selected) + combined_source(selected, dict(chunks))
+            from delivery_templates import profile
+            template_args, cover = profile(self, fmt, stage)
+            combined = cover + self.revisions(selected) + combined_source(selected, dict(chunks))
             md = stage / "manual.md"
             atomic(md, combined.encode("utf-8"))
             for name in assets:
@@ -743,18 +745,19 @@ class Manual:
                 out = stage / ("index.html" if fmt == "site" else "manual." + fmt)
                 # Use explicit Pandoc heading attributes for converted formats.
                 pandoc_input = stage / ".conversion.md"
-                atomic(pandoc_input, (self.revisions(selected) + combined_source(selected, dict(chunks), False)).encode("utf-8"))
+                atomic(pandoc_input, (cover + self.revisions(selected) + combined_source(selected, dict(chunks), False)).encode("utf-8"))
                 args = ["pandoc", str(pandoc_input), "--from=markdown-raw_html", "--standalone", "--toc", "--number-sections", "--resource-path=" + str(stage), "-o", str(out)]
                 if fmt in ("html", "site"):
                     args.append("--embed-resources")
-                if fmt == "docx" and self.cfg.get("reference_doc"):
+                if fmt == "docx" and self.cfg.get("reference_doc") and "--reference-doc" not in template_args:
                     args.extend(["--reference-doc", str(safe(self.project, self.cfg["reference_doc"]))])
                 if fmt == "pdf":
                     engine = self.cfg["pdf_engine"]
                     if engine not in ("xelatex", "lualatex", "pdflatex"):
                         raise ValueError("unsupported PDF engine")
                     args.extend(["--pdf-engine", engine])
-                subprocess.run(args, cwd=stage, check=True)
+                args.extend(template_args)
+                subprocess.run(args, cwd=stage, check=True, timeout=180)
                 pandoc_input.unlink()
                 if not out.is_file() or out.stat().st_size == 0:
                     raise ValueError("empty conversion output")
