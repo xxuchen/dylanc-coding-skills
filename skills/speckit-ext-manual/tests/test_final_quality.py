@@ -96,6 +96,30 @@ class QualityTests(unittest.TestCase):
         path=Path(result["path"])/"manual.docx"
         self.assertGreaterEqual(check_docx(path)["internal_links"],1)
         self.assertEqual("STRUCTURE_PRESENT",result["render_check"]["status"])
+    @unittest.skipUnless(shutil.which("pandoc"),"Pandoc unavailable")
+    def test_real_word_page_style(self):
+        try:
+            from docx import Document
+            from PIL import Image
+        except ImportError:
+            self.skipTest("python-docx/Pillow unavailable")
+        image=self.m.root/"assets/step.png"
+        Image.new("RGB",(1920,1080),"white").save(image)
+        self.add("order","# Order\n![Step](assets/step.png)\n## Steps\nClick.")
+        self.m.cfg.update(template_profile="fixture",template_profiles={"fixture":{
+            "reviewed":True,"title":"Fixture Manual","image_layout":{"max_width":5.5,"max_height":6},
+            "page_style":{"header":"Fixture Header","footer":"Fixture Footer",
+                          "page_numbers":True,"cover_page":True}}})
+        self.proof("order",{"assets/step.png":manual.sha(image.read_bytes())})
+        result=self.m.export(self.m.select(),"docx")
+        doc=Document(Path(result["path"])/"manual.docx")
+        self.assertIn("Fixture Header",doc.sections[0].header.paragraphs[0].text)
+        self.assertIn("Fixture Footer",doc.sections[0].footer.paragraphs[0].text)
+        self.assertIn("PAGE",doc.sections[0].footer._element.xml)
+        self.assertTrue(any(p.paragraph_format.page_break_before for p in doc.paragraphs if p.style.name=="Heading 1"))
+        self.assertTrue(doc.inline_shapes)
+        self.assertLessEqual(doc.inline_shapes[0].width.inches,5.51)
+
     @unittest.skipUnless(shutil.which("pandoc") and shutil.which("xelatex"),"Pandoc/XeLaTeX unavailable")
     def test_real_pdf_links(self):
         try:
@@ -106,7 +130,7 @@ class QualityTests(unittest.TestCase):
         self.add("order","# Order\n[Steps](#steps)\n## Steps\nClick.")
         self.m.cfg["pdf_engine"]="xelatex"
         self.m.cfg.update(template_profile="fixture",template_profiles={"fixture":{
-            "reviewed":True,"title":"Fixture Manual",
+            "reviewed":True,"title":"Fixture Manual","pdf_mainfont":"Noto Sans CJK SC",
             "page_style":{"header":"Fixture Header","footer":"Fixture Footer",
                           "page_numbers":True,"watermark":"DRAFT","cover_page":True}}})
         self.proof("order")
