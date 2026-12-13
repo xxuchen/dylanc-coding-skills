@@ -10,9 +10,40 @@
       "sha256": "REPLACE"
     }
   ],
-  "notes": "Example only; real evidence required.",
+  "notes": "Example only; blocked placeholders. Replace every field with actual reviewed evidence, never mark this template PASS.",
   "snapshot": "REPLACE_WITH_ACTUAL_FINGERPRINT",
   "asset_hashes": {
     "assets/example.png": "REPLACE_WITH_REVIEWED_SHA256"
+  },
+  "operation_review": {
+    "approved": false,
+    "reviewer": "REPLACE_WITH_ACTUAL_REVIEWER",
+    "checks": {
+      "coverage": "BLOCKED",
+      "business_rules": "BLOCKED",
+      "roles": "BLOCKED",
+      "language": "BLOCKED",
+      "privacy": "BLOCKED",
+      "screenshot_alignment": "BLOCKED"
+    },
+    "review_path": ".specify/manual/reviews/REPLACE.md",
+    "review_sha256": "REPLACE_WITH_ACTUAL_HASH",
+    "operations": [
+      {
+        "id": "example-operation",
+        "manual_step": "REPLACE_WITH_ACTUAL_MANUAL_STEP",
+        "kind": "capture",
+        "capture": ".specify/manual/runs/example/capture.json",
+        "action_steps": [
+          "open"
+        ],
+        "assertion_steps": [
+          "heading"
+        ],
+        "screenshot_steps": [
+          "capture"
+        ]
+      }
+    ]
   }
 }
