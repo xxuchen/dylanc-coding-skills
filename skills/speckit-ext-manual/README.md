@@ -89,3 +89,7 @@ See [maintenance and recovery](references/maintenance.md) for protected human bl
 ## Reviewed delivery profiles and operation evidence
 
 See [delivery and review](references/delivery-and-review.md) for template profiles, reviewed image import/recovery, sensitive_patterns and mask_text_patterns, external-link review, operation-level evidence and format-level resume. Strict operation review is enabled by default. Existing capture reports without snapshot metadata must be recreated. Customer delivery always requires semantic and render review; the non-Web strict evidence adapter and complete format-specific rendering remain in development.
+
+## Full workflow checkpoint and document layout
+
+See [workflow-resume.md](references/workflow-resume.md) and [delivery-and-review.md](references/delivery-and-review.md). The reviewed workflow journal and SPECKIT_MANUAL_RUN_ID correlate stage and command records. Word/PDF delivery optionally uses Pillow image fitting, python-docx page styling and pypdf structure validation. PDF conversion requires the configured engine and fonts. Native non-Web operation mappings consume reviewed upstream JUnit evidence only; independent non-Web projects still need an explicit verified execution adapter. Historical supported raster images and TXT/CSV/JSON/PDF attachments can be restored without overwriting shared assets. Full customer render and actual client acceptance remain mandatory.
