@@ -655,6 +655,11 @@ class Manual:
 
     def orphan_assets(self):
         entries = self.registry()["chapters"]
+        # Unknown chapter sources may still reference assets; never quarantine until resolved.
+        if any(p.is_file() and p.relative_to(self.root).as_posix() not in
+               {v["source"] for v in entries.values()}
+               for p in safe(self.root,"chapters").rglob("*.md")):
+            raise ValueError("resolve unregistered chapter sources before pruning assets")
         issues, referenced = self.inspect(entries)
         if issues:
             raise ValueError("resolve structural issues before pruning assets")
