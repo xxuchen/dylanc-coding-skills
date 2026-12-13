@@ -363,13 +363,26 @@ class Manual:
                 raise ValueError("explicit chapter selection outside requested or configured scope")
         return result
 
-    def apply(self, plan):
+    def apply(self, plan, assets=None):
         original_registry_sha = sha(self.reg.read_bytes())
         reg = self.registry()
         changes = plan.get("changes")
         if not isinstance(changes, list) or not changes:
             raise ValueError("empty change plan")
         writes = {}
+        # Only content-addressed, reviewed images may join the chapter transaction.
+        asset_writes = {}
+        for rel, data in (assets or {}).items():
+            from manual_assets import asset_name
+            if not isinstance(data, bytes) or rel != asset_name(data, Path(rel).suffix):
+                raise ValueError("invalid content-addressed asset")
+            target = safe(self.root, rel)
+            if target.exists():
+                if not target.is_file() or target.read_bytes() != data:
+                    raise ValueError("asset collision")
+            else:
+                asset_writes[target] = data
+        writes.update(asset_writes)
         seen = set()
         unchanged = []
         for change in changes:
@@ -446,6 +459,8 @@ class Manual:
                     raise ValueError("concurrent source change")
             if sha(self.reg.read_bytes()) != original_registry_sha:
                 raise ValueError("registry changed during apply")
+            if any(old[p] is not None for p in asset_writes):
+                raise ValueError("concurrent asset creation; retry reviewed transaction")
             try:
                 for p, content in writes.items():
                     if content is None:
