@@ -37,6 +37,8 @@ class DeliveryTests(unittest.TestCase):
                      ["config","user.name","Fixture"],["commit","--allow-empty","-qm","init"]):
             self.git(*args)
         self.m=manual.Manual(self.root)
+        # Synthetic gate-plumbing fixtures are not semantic acceptance.
+        self.m.cfg["require_operation_review"]=False
         with patch.object(manual,"inventory",return_value={}):
             self.m.init()
     def git(self,*args):
