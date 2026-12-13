@@ -101,5 +101,29 @@ class MaintenanceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             maintenance.run_batch(self.m,plan)
 
+    def test_scope_rejects_writes_and_explicit_delivery(self):
+        self.add()
+        self.m.cfg["excluded_specs"]=["001"]
+        self.assertEqual({},self.m.select(apply_scope=True))
+        with self.assertRaises(ValueError):
+            self.m.select(ids=["order"],apply_scope=True)
+        with self.assertRaises(ValueError):
+            self.update("# Order\nBlocked.")
+        with self.assertRaises(ValueError):
+            self.add("new")
+        self.assertEqual(["order"],list(self.m.select(spec="001")))
+        self.assertEqual([],list(self.m.select(spec="002")))
+
+    def test_migration_rejects_changed_anchor(self):
+        self.add(text="# Order {#order-title}\n## Steps {#steps}\nClick.")
+        entry=self.m.select()["order"]
+        plan={"approved":True,"reason":"rename","id":"order",
+              "expected_sha256":entry["sha256"],"metadata":{"title":"Sales order"},
+              "markdown":"# Sales order\n## New steps\nClick."}
+        with self.assertRaises(ValueError):
+            maintenance.migrate(self.m,plan)
+        plan["markdown"]="# Sales order {#order-title}\n## New steps {#steps}\nClick."
+        self.assertEqual("APPLIED",maintenance.migrate(self.m,plan)["status"])
+
 if __name__=="__main__":
     unittest.main()
