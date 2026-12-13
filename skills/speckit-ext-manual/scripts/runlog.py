@@ -1,13 +1,26 @@
 """Local, redacted execution journals. Never store command arguments or exception messages."""
 from pathlib import Path
+import os
 import uuid
-from manual import safe, atomic, jbytes, stamp
+from manual import ID, safe, atomic, jbytes, stamp, read_json
 
 class RunLog:
     def __init__(self,m,command):
         self.m=m
-        self.path=safe(m.meta,"execution/"+uuid.uuid4().hex+".json")
-        self.record={"command":command,"status":"RUNNING","started_at":stamp(),"events":[]}
+        workflow=os.environ.get("SPECKIT_MANUAL_RUN_ID")
+        stage=None
+        if workflow:
+            if not ID.fullmatch(workflow):
+                raise ValueError("invalid correlated workflow run ID")
+            record=read_json(safe(m.meta,"workflow-runs/"+workflow+"/journal.json"))
+            running=[k for k,v in record["stages"].items() if v["status"]=="RUNNING"]
+            if len(running)!=1:
+                raise ValueError("start one workflow stage before executing a correlated command")
+            stage=running[0]
+        prefix="execution/"+(workflow+"/" if workflow else "")
+        self.path=safe(m.meta,prefix+uuid.uuid4().hex+".json")
+        self.record={"command":command,"workflow_run_id":workflow,"stage":stage,
+                     "status":"RUNNING","started_at":stamp(),"events":[]}
         atomic(self.path,jbytes(self.record))
     def event(self,stage,status,**details):
         allowed={k:v for k,v in details.items() if k in ("error_type","count","format","run_id")
