@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import subprocess
 import sys
 from urllib.parse import urljoin, urlsplit
 
@@ -75,6 +76,11 @@ def run(m, plan):
     viewport = plan.get("viewport", m.cfg["viewport"])
     if not all(isinstance(viewport.get(k),int) and 100 <= viewport[k] <= 4096 for k in ("width","height")):
         raise ValueError("invalid viewport")
+    try:
+        source_snapshot=m.snapshot()
+    except (OSError,ValueError,subprocess.SubprocessError):
+        source_snapshot=None
+    plan_sha256=hashlib.sha256(jbytes(plan)).hexdigest()
     root.mkdir(parents=True)
     records = []
     screenshots = []
@@ -193,7 +199,13 @@ def run(m, plan):
                 browser.close()
     except Exception as exc:
         records.append({"step":"runtime","status":"FAIL","error_type":type(exc).__name__})
-    report = {"run_id":run_id,"at":stamp(),"status":status,"role":plan.get("role","unspecified"),
+    try:
+        source_unchanged=source_snapshot is not None and m.snapshot()==source_snapshot
+    except (OSError,ValueError,subprocess.SubprocessError):
+        source_unchanged=False
+    report = {"run_id":run_id,"at":stamp(),"status":status,
+              "source_snapshot":source_snapshot,"source_unchanged":source_unchanged,
+              "plan_sha256":plan_sha256,"role":plan.get("role","unspecified"),
               "locale":plan.get("locale","zh-CN"),"viewport":viewport,
               "steps":records,"screenshots":screenshots,"blocked_request_count":len(blocked_requests)}
     atomic(safe(root,"capture.json"),jbytes(report))
