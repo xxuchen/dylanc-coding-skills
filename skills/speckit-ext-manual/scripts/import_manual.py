@@ -9,7 +9,8 @@ import subprocess
 import sys
 import tempfile
 
-from manual import Manual, safe, atomic, jbytes, stamp
+from manual import Manual, safe, atomic, jbytes, stamp, sha
+from manual_assets import asset_name, image_targets, rewrite_images
 
 def prepare(m, source):
     source=Path(source).resolve(strict=True)
@@ -26,7 +27,7 @@ def prepare(m, source):
         notes=["Review headings, tables, images, links, permissions and operation accuracy before importing into registry."]
         if ext in (".md",".markdown"):
             shutil.copyfile(original,draft)
-            notes.append("Referenced assets are not copied automatically; review and import referenced resources separately.")
+            notes.append("Relative local images are staged as review candidates; remote and unsupported references require manual resolution.")
         elif ext in (".docx",".html",".htm"):
             if not shutil.which("pandoc"):
                 raise ValueError("Pandoc required for DOCX/HTML conversion")
@@ -42,10 +43,48 @@ def prepare(m, source):
             if not shutil.which("pdftotext"):
                 raise ValueError("pdftotext required for PDF text extraction")
             subprocess.run(["pdftotext","-layout",str(original),str(draft)],check=True)
-            notes.append("PDF extraction is text only. Reconstruct headings, tables and screenshots manually; scanned PDFs require separate OCR.")
+            notes.append("PDF text layout and image positions need review and reconstruction; scanned PDFs require separate OCR.")
+            if shutil.which("pdfimages"):
+                media = dest/"media"
+                media.mkdir(exist_ok=True)
+                subprocess.run(["pdfimages","-png",str(original),str(media/"image")],check=True,timeout=120)
+                notes.append("Extracted PDF images are candidates; assign them to reviewed Markdown steps explicitly.")
         if not draft.read_bytes().strip():
             raise ValueError("no extracted text")
+        candidates = {}
+        unresolved = []
+        for link in set(image_targets(draft.read_text(encoding="utf-8"))):
+            try:
+                # DOCX extraction paths may be absolute, but must stay inside the prepared folder.
+                if ext == ".docx" and Path(link).is_absolute():
+                    rel = Path(link).relative_to(dest).as_posix()
+                    path = safe(dest,rel)
+                elif ext == ".docx":
+                    path = safe(dest,link)
+                elif ext in (".md",".markdown",".html",".htm"):
+                    path = safe(source.parent,link)
+                else:
+                    raise ValueError("manual image mapping required")
+                data = path.read_bytes()
+                target = asset_name(data,path.suffix)
+                staged = safe(dest,"candidates/"+Path(target).name)
+                atomic(staged,data)
+                candidates[link]={"path":staged.relative_to(dest).as_posix(),"sha256":sha(data),"target":target}
+            except (OSError,ValueError):
+                unresolved.append(link)
+        if (dest/"media").is_dir():
+            for path in sorted((dest/"media").rglob("*")):
+                if not path.is_file() or path.is_symlink():
+                    continue
+                try:
+                    data=path.read_bytes()
+                    target=asset_name(data,path.suffix)
+                except (OSError,ValueError):
+                    continue
+                key=path.relative_to(dest).as_posix()
+                candidates.setdefault(key,{"path":key,"sha256":sha(data),"target":target})
         result={"status":"REVIEW_REQUIRED","source_sha256":hashlib.sha256(original.read_bytes()).hexdigest(),
+                "image_candidates":candidates,"unresolved_images":sorted(unresolved),
                 "original":str(original),"draft":str(draft),"notes":notes,"at":stamp()}
         atomic(dest/"import.json",jbytes(result))
         return result
@@ -68,6 +107,25 @@ def commit_import(m, plan):
         raise ValueError("reviewed chapter mapping required")
     lines = data.decode("utf-8").splitlines(keepends=True)
     changes = []
+    assets = {}
+    manifest = json.loads(safe(draft.parent,"import.json").read_text(encoding="utf-8"))
+    approved = plan.get("approved_images", {})
+    if not isinstance(approved,dict):
+        raise ValueError("approved_images must map exact references to reviewed hashes")
+    mapping = {}
+    for key,digest in approved.items():
+        candidate = manifest.get("image_candidates",{}).get(key)
+        if not candidate or candidate["sha256"] != digest:
+            raise ValueError("unreviewed image candidate")
+        path = safe(draft.parent,candidate["path"])
+        raw = path.read_bytes()
+        target = asset_name(raw,path.suffix)
+        if sha(raw)!=digest or target!=candidate["target"]:
+            raise ValueError("image candidate changed since review")
+        mapping[key]=target
+        assets[target]=raw
+    if assets and plan.get("image_privacy_reviewed") is not True:
+        raise ValueError("image privacy review required")
     previous_end = 0
     for record in records:
         first, end = record["first_line"], record["last_line"]
@@ -75,11 +133,13 @@ def commit_import(m, plan):
             raise ValueError("invalid or overlapping chapter ranges")
         previous_end = end
         content = "".join(lines[first-1:end]).strip() + "\n"
-        # Images and links must be normalized and assets copied/reviewed separately.
-        content = record.get("reviewed_markdown", content)
+        content = rewrite_images(record.get("reviewed_markdown", content),mapping)
+        for target in image_targets(content):
+            if not target.startswith("assets/") or (target not in assets and not safe(m.root,target).is_file()):
+                raise ValueError("unresolved or unapproved image reference")
         changes.append({"id":record["id"],"action":"add","entry":record["entry"],
                         "markdown":content,"reason":"reviewed existing manual import"})
-    return m.apply({"changes":changes})
+    return m.apply({"changes":changes},assets=assets)
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
