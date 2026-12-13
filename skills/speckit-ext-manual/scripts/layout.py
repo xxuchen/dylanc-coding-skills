@@ -86,3 +86,36 @@ def apply_docx(path,style):
             raise ValueError("Word cover requires a body heading")
         heading.paragraph_format.page_break_before=True
     doc.save(path)
+
+def latex_escape(text):
+    return "".join({"\\":r"\textbackslash{}","{":r"\{","}":r"\}","$":r"\$",
+        "&":r"\&","#":r"\#","%":r"\%","_":r"\_","~":r"\textasciitilde{}",
+        "^":r"\textasciicircum{}"}.get(c,c) for c in text)
+
+def pdf_page_args(style,stage):
+    from manual import atomic
+    if not style:
+        return [],None
+    lines=[]
+    args=[]
+    if any(k in style for k in ("header","footer","page_numbers")):
+        lines.extend([r"\usepackage{fancyhdr}",r"\pagestyle{fancy}",r"\fancyhf{}",
+                      r"\setlength{\headheight}{16pt}"])
+        if style.get("header"):
+            lines.append(r"\fancyhead[L]{"+latex_escape(style["header"])+"}")
+        if style.get("footer"):
+            lines.append(r"\fancyfoot[L]{"+latex_escape(style["footer"])+"}")
+        if style.get("page_numbers"):
+            lines.append(r"\fancyfoot[R]{\thepage}")
+    if style.get("watermark"):
+        lines.extend([r"\usepackage{draftwatermark}",
+                      r"\SetWatermarkText{"+latex_escape(style["watermark"])+"}",
+                      r"\SetWatermarkScale{0.8}"])
+    if style.get("cover_page"):
+        args.extend(["--variable","classoption=titlepage"])
+    if not lines:
+        return args,None
+    path=safe(stage,".page-style.tex")
+    atomic(path,("\n".join(lines)+"\n").encode("utf-8"))
+    args.extend(["--include-in-header",str(path)])
+    return args,path
