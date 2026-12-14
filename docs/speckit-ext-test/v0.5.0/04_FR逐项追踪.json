@@ -12,10 +12,10 @@
       "task": "T01",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "267987378463a69f976e8b1b2a1a1f972fd4c38e : skills/speckit-ext-test/scripts/maintain.py; knowledge.py; scope_contract.py; runtime_session.py; verify.py; tests/test_maintain.py",
+      "implementation_ref": "267987378463a69f976e8b1b2a1a1f972fd4c38e : skills/speckit-ext-test/scripts/maintain.py; knowledge.py; scope_contract.py; runtime_session.py; verify.py; tests/test_maintain.py; 8949b7a02c18ee2e2949e143c70b9af1a2accf8c : CLI JSON output, tests/test_delivery.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49310005330 (Linux Python3.10/3.12 200项Skill及29项评测自测通过，10项维护自测及1项Windows安全分支反例；Windows实际修复与真实native维护以该CI实际状态为准，非完整FR验收)",
-      "remaining_risk": "新增显式maintain/all/feature-id及spec=maintain逃逸，真实宿主调用待验。"
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49310005330 (Linux Python3.10/3.12 200项Skill及29项评测自测通过，10项维护自测及1项Windows安全分支反例；Windows实际修复与真实native维护以该CI实际状态为准，非完整FR验收); https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49337134875 (prior candidate 6/6 success); https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49341096808 (new candidate queued when recorded)",
+      "remaining_risk": "新增显式maintain/all/feature-id及spec=maintain逃逸，真实宿主调用待验。；新增旧编码控制台结构化输出修复、中文路径真实CLI回归；最新CI及真实宿主验收待核。"
     },
     {
       "id": "FR-002",
@@ -26,10 +26,10 @@
       "task": "T01",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "07ef0ce55dd162e3b33a5558668a8f8fd5ec9a9a : skills/speckit-ext-test/SKILL.md; skills/speckit-ext-test/references/tool-report.md",
+      "implementation_ref": "07ef0ce55dd162e3b33a5558668a8f8fd5ec9a9a : skills/speckit-ext-test/SKILL.md; skills/speckit-ext-test/references/tool-report.md; 8949b7a02c18ee2e2949e143c70b9af1a2accf8c : CLI JSON output, tests/test_delivery.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49288295302 (首批候选完整 CI); https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49288716181 (修正版 CI，状态单独核查)",
-      "remaining_risk": "原规范与初始化程序保留；真实宿主前置用户输出待验证。"
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49288295302 (首批候选完整 CI); https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49288716181 (修正版 CI，状态单独核查); https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49337134875 (prior candidate 6/6 success); https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49341096808 (new candidate queued when recorded)",
+      "remaining_risk": "原规范与初始化程序保留；真实宿主前置用户输出待验证。；新增旧编码控制台结构化输出修复、中文路径真实CLI回归；最新CI及真实宿主验收待核。"
     },
     {
       "id": "FR-003",
@@ -124,10 +124,10 @@
       "task": "T01",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "1bd054575729b6a03bc6129c856363ba31a57936 : scripts/setup.py; tests/test_delivery.py; runtime.py native evidence",
+      "implementation_ref": "1bd054575729b6a03bc6129c856363ba31a57936 : scripts/setup.py; tests/test_delivery.py; runtime.py native evidence; 8949b7a02c18ee2e2949e143c70b9af1a2accf8c : CLI JSON output, tests/test_delivery.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v; python -m unittest discover -s ci/speckit-ext-test/evaluations -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49332344492 (prior frozen candidate, 6/6 success); new candidate CI pending; not full FR acceptance",
-      "remaining_risk": "原生工具优先；新增隔离复制、路径含空格、相对安装位置脚本/资源加载及重复init测试；完整三宿主、多栈业务与用户工作区安全待验。"
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49332344492 (prior frozen candidate, 6/6 success); new candidate CI pending; not full FR acceptance; https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49337134875 (prior candidate 6/6 success); https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49341096808 (new candidate queued when recorded)",
+      "remaining_risk": "原生工具优先；新增隔离复制、路径含空格、相对安装位置脚本/资源加载及重复init测试；完整三宿主、多栈业务与用户工作区安全待验。；新增旧编码控制台结构化输出修复、中文路径真实CLI回归；最新CI及真实宿主验收待核。"
     },
     {
       "id": "FR-010",
@@ -1300,10 +1300,10 @@
       "task": "T10",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "66dbb5077ef04190658ba394c2960605446dbe44 : skills/speckit-ext-test/scripts/scope_contract.py; assets.py; reconcile.py; knowledge.py; asset_batch.py; scan_index.py",
+      "implementation_ref": "66dbb5077ef04190658ba394c2960605446dbe44 : skills/speckit-ext-test/scripts/scope_contract.py; assets.py; reconcile.py; knowledge.py; asset_batch.py; scan_index.py; 8949b7a02c18ee2e2949e143c70b9af1a2accf8c : CLI JSON output, tests/test_delivery.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49299296326 (首批阶段3.1全6组CI成功，14项整改测试；扩展候选CI待查，非完整FR验收)",
-      "remaining_risk": "首批报告及日志测试通过；修正版gate包装器CI成功；实际上下文消耗待验证。；阶段3.1增加范围契约、实际变更审核、逐断言映射、历史定位、工作区恢复及辅助缓存；真实独立Agent、实际语义、规模与完整FR验收仍待验证。"
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49299296326 (首批阶段3.1全6组CI成功，14项整改测试；扩展候选CI待查，非完整FR验收); https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49337134875 (prior candidate 6/6 success); https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49341096808 (new candidate queued when recorded)",
+      "remaining_risk": "首批报告及日志测试通过；修正版gate包装器CI成功；实际上下文消耗待验证。；阶段3.1增加范围契约、实际变更审核、逐断言映射、历史定位、工作区恢复及辅助缓存；真实独立Agent、实际语义、规模与完整FR验收仍待验证。；新增旧编码控制台结构化输出修复、中文路径真实CLI回归；最新CI及真实宿主验收待核。"
     },
     {
       "id": "FR-094",
@@ -1524,10 +1524,10 @@
       "task": "T00/T12",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "07ef0ce55dd162e3b33a5558668a8f8fd5ec9a9a : ci/speckit-ext-test/evaluations/score.py",
+      "implementation_ref": "07ef0ce55dd162e3b33a5558668a8f8fd5ec9a9a : ci/speckit-ext-test/evaluations/score.py; 54bcde1f699da30a0f2265bf1ab5afb7148db82e : evaluations/score.py; 28e18712941f08e6c5a72cbe325e7a64027a528f : evaluations/test_score.py",
       "test_command": "python -m unittest discover -s ci/speckit-ext-test/evaluations -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49285630617 (程序自测证据，非完整FR验收)",
-      "remaining_risk": "统计原型合成自测通过；隐藏缺陷真值、实际检出和置信区间独立审核未完成。"
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49285630617 (程序自测证据，非完整FR验收); https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49341096808 (new candidate queued when recorded)",
+      "remaining_risk": "新增预注册cluster_id的分层配对bootstrap、比率未定义及零事件保护和5项反例测试；仍需真实独立聚类、实际样本、零事件适当分析、统计审核；不证明目标达成。"
     },
     {
       "id": "FR-110",
@@ -1566,10 +1566,10 @@
       "task": "T00/T12",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "1bd054575729b6a03bc6129c856363ba31a57936 : ci/speckit-ext-test/evaluations/score.py; 03_评测方案.md",
+      "implementation_ref": "1bd054575729b6a03bc6129c856363ba31a57936 : ci/speckit-ext-test/evaluations/score.py; 03_评测方案.md; 54bcde1f699da30a0f2265bf1ab5afb7148db82e : evaluations/score.py; 28e18712941f08e6c5a72cbe325e7a64027a528f : evaluations/test_score.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v; python -m unittest discover -s ci/speckit-ext-test/evaluations -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49332344492 (prior frozen candidate, 6/6 success); new candidate CI pending; not full FR acceptance",
-      "remaining_risk": "实际配对缺陷计数、错误PASS、覆盖、误报、不可用与描述性不确定性统计保留；独立样本和正式聚类统计评估未执行，旧版零漏检不定义比值。"
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49332344492 (prior frozen candidate, 6/6 success); new candidate CI pending; not full FR acceptance; https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49341096808 (new candidate queued when recorded)",
+      "remaining_risk": "新增预注册cluster_id的分层配对bootstrap、比率未定义及零事件保护和5项反例测试；仍需真实独立聚类、实际样本、零事件适当分析、统计审核；不证明目标达成。"
     },
     {
       "id": "FR-113",
@@ -1608,10 +1608,10 @@
       "task": "T00/T12",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "0a3df340f1ad062c79fb43c80cb9cadd7c5abe57 : skills/speckit-ext-test/SKILL.md; scripts/runtime.py; verify.py; design_docs.py; tests/test_native_evidence.py; test_design_reuse.py",
+      "implementation_ref": "0a3df340f1ad062c79fb43c80cb9cadd7c5abe57 : skills/speckit-ext-test/SKILL.md; scripts/runtime.py; verify.py; design_docs.py; tests/test_native_evidence.py; test_design_reuse.py; 8949b7a02c18ee2e2949e143c70b9af1a2accf8c : CLI JSON output, tests/test_delivery.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49328667771 (Linux 262+29 tests, 7 native evidence tests passed); https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49329708271 (latest CI; verify job status)",
-      "remaining_risk": "Linux首批262+29自测及原真实应用通过；最新CI状态待核查，完整FR和真实三宿主未验。"
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49328667771 (Linux 262+29 tests, 7 native evidence tests passed); https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49329708271 (latest CI; verify job status); https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49337134875 (prior candidate 6/6 success); https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49341096808 (new candidate queued when recorded)",
+      "remaining_risk": "Linux首批262+29自测及原真实应用通过；最新CI状态待核查，完整FR和真实三宿主未验。；新增旧编码控制台结构化输出修复、中文路径真实CLI回归；最新CI及真实宿主验收待核。"
     },
     {
       "id": "FR-116",
