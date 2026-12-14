@@ -94,6 +94,8 @@ def write_new(p,value):
     with p.open("x",encoding="utf-8") as f:
         json.dump(value,f,ensure_ascii=False,indent=2)
         f.write("\n")
+        f.flush()
+        os.fsync(f.fileno())
 
 
 def decode_names(raw):
