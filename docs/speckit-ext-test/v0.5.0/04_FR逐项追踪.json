@@ -838,10 +838,10 @@
       "task": "T07",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "6a5ce4df69c6f1ba439edfcf30f17ff6c94fa26d : skills/speckit-ext-test/scripts/runtime.py; runtime_session.py; verify.py; tests/test_runtime.py",
-      "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -p test_runtime.py -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49308022053 (Linux Python3.12日志确认11项运行控制测试、189项Skill及29项评测自测成功；其他任务按实际记录；非完整FR验收)",
-      "remaining_risk": "只读身份探测和会话启动前检查；真实多栈宿主待验证。"
+      "implementation_ref": "420a56d2edfe7866f72a86e4a2129b70923175b9 : skills/speckit-ext-test/scripts/fixture_data.py; diagnostic.py; runtime_assets.py; runtime.py; verify.py",
+      "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49311856331 (Linux 209 Skill+29评测自测及真实应用维护通过；诊断/构建候选尚未实测，非完整FR验收)",
+      "remaining_risk": "实际Java/Vue候选发现及补充构建证据；完整项目实际适配和独立身份验证待完成。"
     },
     {
       "id": "FR-061",
@@ -852,10 +852,10 @@
       "task": "T07",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "267987378463a69f976e8b1b2a1a1f972fd4c38e : skills/speckit-ext-test/scripts/maintain.py; knowledge.py; scope_contract.py; runtime_session.py; verify.py; tests/test_maintain.py",
+      "implementation_ref": "420a56d2edfe7866f72a86e4a2129b70923175b9 : skills/speckit-ext-test/scripts/fixture_data.py; diagnostic.py; runtime_assets.py; runtime.py; verify.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49310005330 (Linux Python3.10/3.12 200项Skill及29项评测自测通过，10项维护自测及1项Windows安全分支反例；Windows实际修复与真实native维护以该CI实际状态为准，非完整FR验收)",
-      "remaining_risk": "Windows监听表修复候选，运行生命周期原Linux验证通过；修复CI待核查。"
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49311856331 (Linux 209 Skill+29评测自测及真实应用维护通过；诊断/构建候选尚未实测，非完整FR验收)",
+      "remaining_risk": "增加只读构建候选发现，实际复用原运行会话；尚无通用Spring/Vue自动启动适配。"
     },
     {
       "id": "FR-062",
@@ -866,10 +866,10 @@
       "task": "T07",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "6a5ce4df69c6f1ba439edfcf30f17ff6c94fa26d : skills/speckit-ext-test/scripts/runtime.py; runtime_session.py; verify.py; tests/test_runtime.py",
-      "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -p test_runtime.py -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49308022053 (Linux Python3.12日志确认11项运行控制测试、189项Skill及29项评测自测成功；其他任务按实际记录；非完整FR验收)",
-      "remaining_risk": "HTTP挑战、文件摘要、配置、实例及owned PID；应用适配器必须证明实际语义，当前仅本地协议。"
+      "implementation_ref": "420a56d2edfe7866f72a86e4a2129b70923175b9 : skills/speckit-ext-test/scripts/fixture_data.py; diagnostic.py; runtime_assets.py; runtime.py; verify.py",
+      "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49311856331 (Linux 209 Skill+29评测自测及真实应用维护通过；诊断/构建候选尚未实测，非完整FR验收)",
+      "remaining_risk": "可选实际服务静态资源字节及JAR/运行版本匹配，仍需实际进程/配置/数据库和业务身份复核。"
     },
     {
       "id": "FR-063",
@@ -922,10 +922,10 @@
       "task": "T07",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "24a089c82e0014e0c8785d1daa19b71c9005204d : skills/speckit-ext-test/scripts/fixture_data.py; runtime.py; runtime_session.py; verify.py; tests/test_fixture_data.py",
+      "implementation_ref": "420a56d2edfe7866f72a86e4a2129b70923175b9 : skills/speckit-ext-test/scripts/fixture_data.py; diagnostic.py; runtime_assets.py; runtime.py; verify.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "候选CI待核查；前版CI49310005330 Linux实际维护正负例通过、Windows维护fixture字节基线失败",
-      "remaining_risk": "新增显式SQLite专用表归属、同一行精准清理及证据门禁；不支持任意业务表、共享远程DB、跨表清理、通用进程树或自动孤儿恢复；真实CI及完整FR验收待完成。"
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49311856331 (Linux 209 Skill+29评测自测及真实应用维护通过；诊断/构建候选尚未实测，非完整FR验收)",
+      "remaining_risk": "Linux已验证9项专用SQLite表归属清理；真实业务表、远程数据库与跨表、通用进程树仍待。"
     },
     {
       "id": "FR-067",
@@ -936,10 +936,10 @@
       "task": "T07",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "24a089c82e0014e0c8785d1daa19b71c9005204d : skills/speckit-ext-test/scripts/fixture_data.py; runtime.py; runtime_session.py; verify.py; tests/test_fixture_data.py",
+      "implementation_ref": "420a56d2edfe7866f72a86e4a2129b70923175b9 : skills/speckit-ext-test/scripts/fixture_data.py; diagnostic.py; runtime_assets.py; runtime.py; verify.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "候选CI待核查；前版CI49310005330 Linux实际维护正负例通过、Windows维护fixture字节基线失败",
-      "remaining_risk": "新增显式SQLite专用表归属、同一行精准清理及证据门禁；不支持任意业务表、共享远程DB、跨表清理、通用进程树或自动孤儿恢复；真实CI及完整FR验收待完成。"
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49311856331 (Linux 209 Skill+29评测自测及真实应用维护通过；诊断/构建候选尚未实测，非完整FR验收)",
+      "remaining_risk": "SQLite事务及归属标记，跨run pending保护，通用跨worktree/远程DB并发尚未完整验证。"
     },
     {
       "id": "FR-068",
@@ -962,12 +962,12 @@
       "requirement": "对偶发失败采用有上限的诊断重试、单独记录尝试及稳定性风险。",
       "acceptance": "首轮 FAIL 及后续成功均保留，确认真实缺陷不得被重试抹除；不稳定必测项未解决则不严格 PASS。",
       "task": "T07",
-      "implementation_status": "NOT_ASSESSED_FOR_V050",
+      "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": null,
-      "test_command": null,
-      "evidence_ref": null,
-      "remaining_risk": null
+      "implementation_ref": "420a56d2edfe7866f72a86e4a2129b70923175b9 : skills/speckit-ext-test/scripts/fixture_data.py; diagnostic.py; runtime_assets.py; runtime.py; verify.py",
+      "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49311856331 (Linux 209 Skill+29评测自测及真实应用维护通过；诊断/构建候选尚未实测，非完整FR验收)",
+      "remaining_risk": "显式最多2次独立诊断尝试，原FAIL不改写，尝试成功不产生PASS；真实稳定性根因及跨宿主待验。"
     },
     {
       "id": "FR-070",
@@ -1188,10 +1188,10 @@
       "task": "T09",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "24a089c82e0014e0c8785d1daa19b71c9005204d : skills/speckit-ext-test/scripts/fixture_data.py; runtime.py; runtime_session.py; verify.py; tests/test_fixture_data.py",
+      "implementation_ref": "420a56d2edfe7866f72a86e4a2129b70923175b9 : skills/speckit-ext-test/scripts/fixture_data.py; diagnostic.py; runtime_assets.py; runtime.py; verify.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "候选CI待核查；前版CI49310005330 Linux实际维护正负例通过、Windows维护fixture字节基线失败",
-      "remaining_risk": "新增显式SQLite专用表归属、同一行精准清理及证据门禁；不支持任意业务表、共享远程DB、跨表清理、通用进程树或自动孤儿恢复；真实CI及完整FR验收待完成。"
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49311856331 (Linux 209 Skill+29评测自测及真实应用维护通过；诊断/构建候选尚未实测，非完整FR验收)",
+      "remaining_risk": "运行证据补充实际构建文件匹配及诊断历史校验；任意代码伪造、实际部署完整性仍需独立审核。"
     },
     {
       "id": "FR-086",
@@ -1202,10 +1202,10 @@
       "task": "T09",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "24a089c82e0014e0c8785d1daa19b71c9005204d : skills/speckit-ext-test/scripts/fixture_data.py; runtime.py; runtime_session.py; verify.py; tests/test_fixture_data.py",
+      "implementation_ref": "420a56d2edfe7866f72a86e4a2129b70923175b9 : skills/speckit-ext-test/scripts/fixture_data.py; diagnostic.py; runtime_assets.py; runtime.py; verify.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "候选CI待核查；前版CI49310005330 Linux实际维护正负例通过、Windows维护fixture字节基线失败",
-      "remaining_risk": "新增显式SQLite专用表归属、同一行精准清理及证据门禁；不支持任意业务表、共享远程DB、跨表清理、通用进程树或自动孤儿恢复；真实CI及完整FR验收待完成。"
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49311856331 (Linux 209 Skill+29评测自测及真实应用维护通过；诊断/构建候选尚未实测，非完整FR验收)",
+      "remaining_risk": "数据清理与诊断结果纳入原门禁；缺少证据阻塞，真实业务验收仍待。"
     },
     {
       "id": "FR-087",
@@ -1608,10 +1608,10 @@
       "task": "T00/T12",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "24a089c82e0014e0c8785d1daa19b71c9005204d : skills/speckit-ext-test/scripts/fixture_data.py; runtime.py; runtime_session.py; verify.py; tests/test_fixture_data.py",
+      "implementation_ref": "420a56d2edfe7866f72a86e4a2129b70923175b9 : skills/speckit-ext-test/scripts/fixture_data.py; diagnostic.py; runtime_assets.py; runtime.py; verify.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "候选CI待核查；前版CI49310005330 Linux实际维护正负例通过、Windows维护fixture字节基线失败",
-      "remaining_risk": "新增显式SQLite专用表归属、同一行精准清理及证据门禁；不支持任意业务表、共享远程DB、跨表清理、通用进程树或自动孤儿恢复；真实CI及完整FR验收待完成。"
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49311856331 (Linux 209 Skill+29评测自测及真实应用维护通过；诊断/构建候选尚未实测，非完整FR验收)",
+      "remaining_risk": "数据归属候选CI Linux 209+29及真实维护正负例通过；新诊断/构建证据候选CI待核查，Windows和三Agent未完成验收。"
     },
     {
       "id": "FR-116",

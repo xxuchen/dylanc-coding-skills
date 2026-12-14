@@ -21,6 +21,8 @@ MAX_INFO=128*1024
 
 def jar_metadata(path):
     r.require(path.stat().st_size<=MAX_ARTIFACT,"JAR exceeds inspection bound")
+    if not zipfile.is_zipfile(path):
+        raise ValueError("invalid JAR archive")
     with zipfile.ZipFile(path) as z:
         names=z.namelist()
         candidates=[n for n in ("BOOT-INF/classes/git.properties","git.properties") if n in names]

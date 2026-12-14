@@ -32,3 +32,13 @@ Initial adapter and direct process supervisor only. Real test data lifecycle, ge
 ## Opt-in SQLite fixture ownership
 
 See [fixture-data.md](fixture-data.md). Dedicated existing test tables only. The supervised session creates one reviewed uniquely owned row after live identity checks, verifies ownership before and after native jobs, then removes only its exact row after owned processes stop. Unknown ownership or changed data remains blocked. Gate rechecks absence and journal evidence. No generic business-table cleanup.
+
+## Supplementary Java/Vue build evidence
+
+    python <skill>/scripts/runtime_assets.py inspect --root .
+
+Read-only conventional Maven/Gradle and Vue/Vite build candidates, JAR metadata and existing dist/assets digests; no automatic installation, build or launch. Inspect actual project commands and nonstandard outputs independently. Optional runtime_binding.build_checks rows: {id,kind,url,artifact,artifact_sha256}; kind=served_bytes compares actual loopback served JS/CSS/HTML bytes with reviewed local build artifact. kind=spring_git additionally needs git_commit, full current HEAD SHA matching actual JAR git.properties and the explicit loopback Spring info response git.commit.id (or id.full). Both types are bound in the runtime review and verified during live observation before/after native jobs. No credentials, automatic actuator enabling or production probes. Metadata alone does not prove the active process loaded that exact JAR, dirty-source rebuild, browser navigation or actual DB connection. This is supplementary evidence; original runtime identity, effective profile, actual API/DB and mandatory browser tests remain required. Unsupported adapters remain explicit limitations.
+
+## Bounded diagnostic retries
+
+See [diagnostic.md](diagnostic.md). Explicit reviewed new diagnostic runs only, maximum two per original attempt. Preserve original result and evidence, keep each run separate, and never issue PASS for diagnostic attempts.

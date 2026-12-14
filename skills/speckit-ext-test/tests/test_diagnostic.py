@@ -20,6 +20,9 @@ class DiagnosticTests(unittest.TestCase):
         self.addCleanup(self.f.doCleanups)
         self.root=self.f.root.resolve()
         self.origin=self.f.run_dir.resolve()
+        self.f.root=self.root
+        self.f.run_dir=self.origin
+        self.f.report=self.origin/"api.xml"
         (self.root/".gitignore").write_text(r.RUNS+"/\nlocal-state.txt\n",encoding="utf-8")
         self.state=self.root/"local-state.txt"
         self.state.write_text("bad",encoding="utf-8")
