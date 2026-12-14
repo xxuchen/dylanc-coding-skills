@@ -113,6 +113,8 @@ def session(root,run):
     verify.plan_jobs(plan,run,root)
     verify.plan_review.validate(root,run,plan,verify.safe,verify.digest)
     verify.assets.binding(root,run,plan)
+    import maintain
+    maintain.plan_contract(root,run,plan)
     r.require(not any((run/name).exists() for name in ("freeze.json","gate.json","runtime.pending.json",
                   "runtime.session.json","runtime.cleanup.json")),"session already attempted")
     # Cross-run exclusion is conservative; no automatic recovery of orphan processes.

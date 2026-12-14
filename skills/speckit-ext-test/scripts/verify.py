@@ -16,6 +16,7 @@ import plan_review
 import assets
 import runtime
 import sqlite3
+import fixture_data
 
 RUNS = ".specify/verification/runs"
 CHECKS = ("independent_design", "independent_review", "scope_complete",
@@ -289,7 +290,9 @@ def execute(root, run, job, seal):
     start = stamp()
     reuse_before = content_snapshot(root) if seal.get("reuse_content") else None
     check_knowledge(root, run, seal)
-    live_before = runtime.observe(check_runtime_contract(root, run, seal),run)
+    runtime_bound = check_runtime_contract(root, run, seal)
+    fixture_data.check_active(root,run,runtime_bound)
+    live_before = runtime.observe(runtime_bound,run)
     code, problem = None, None
     with log.open("xb") as output:
         try:
@@ -317,8 +320,10 @@ def execute(root, run, job, seal):
     if seal.get("runtime_binding") is not None:
         value["runtime_before"] = live_before
         try:
-            value["runtime_after"] = runtime.observe(check_runtime_contract(root, run, seal),run)
-        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            runtime_bound = check_runtime_contract(root, run, seal)
+            fixture_data.check_active(root,run,runtime_bound)
+            value["runtime_after"] = runtime.observe(runtime_bound,run)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, sqlite3.Error):
             value["runtime_after"] = None
             value["runtime_error"] = "identity unavailable or changed"
     if seal.get("knowledge_binding") is not None:
@@ -530,6 +535,7 @@ def main():
         import maintain
         maintenance_bound = maintain.plan_contract(root, run, plan)
         runtime_bound = runtime.contract(root, run, plan)
+        fixture_data.check_active(root,run,runtime_bound)
         runtime.observe(runtime_bound,run)
         seal = {"snapshot": snapshot(root),
                                     "reuse_content": content_snapshot(root),

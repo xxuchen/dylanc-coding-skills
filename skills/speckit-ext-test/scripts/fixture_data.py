@@ -46,7 +46,10 @@ def identity(path):
 
 @contextmanager
 def db(root,spec,write=False,expected_identity=None):
+    r.require(re.fullmatch(r"speckit_fixture_[a-z0-9_]{1,40}",spec["table"]) and spec["table"]!="speckit_fixture_identity",
+              "invalid fixture table")
     path=k.direct(root,spec["database"])
+    r.require(path.is_file() and path.stat().st_nlink==1,"fixture file identity invalid")
     file_id=identity(path)
     r.require(expected_identity is None or file_id==expected_identity,"database file identity changed")
     con=sqlite3.connect(path.as_uri()+("?mode=rw" if write else "?mode=ro"),uri=True,timeout=5,isolation_level=None)
@@ -55,6 +58,9 @@ def db(root,spec,write=False,expected_identity=None):
         con.execute("PRAGMA foreign_keys=ON")
         con.execute("BEGIN IMMEDIATE" if write else "BEGIN")
         r.require(identity(path)==file_id,"database replaced during open")
+        marker_def=con.execute("SELECT sql FROM sqlite_master WHERE name='speckit_fixture_identity' AND type='table'").fetchone()
+        r.require(marker_def is not None and " ".join(marker_def[0].split()).lower()==
+                  "create table speckit_fixture_identity (target_sha256 text not null)","invalid fixture identity table")
         marker=con.execute("SELECT target_sha256 FROM speckit_fixture_identity LIMIT 2").fetchall()
         r.require(marker==[(spec["target_sha256"],)],"actual SQLite target identity mismatch")
         table=spec["table"]
@@ -134,6 +140,19 @@ def cleanup(root,run,spec,contract_sha):
     r.write_new(done,result)
     p.unlink()
     return result
+
+
+def check_active(root,run,bound):
+    if bound is None or "data_fixture" not in bound:
+        return
+    spec=bound["data_fixture"]
+    value=r.read_json(r.local_file(run,CREATED))
+    r.require(r.read_json(r.local_file(run,PENDING))==value and not (run/CLEANED).exists() and
+              value["workspace"]==r.identity(root) and value["contract_sha256"]==bound["contract_sha256"] and
+              value["spec_sha256"]==digest(spec) and value["row_sha256"]==digest(expected_row(spec)),
+              "active fixture ownership not proven")
+    with db(root,spec,False,value["database_identity"]) as (con,_):
+        r.require(lookup(con,spec)==expected_row(spec),"fixture row absent or changed during run")
 
 
 def check_completion(root,run,spec,contract_sha,hashes):
