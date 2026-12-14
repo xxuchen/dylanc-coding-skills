@@ -382,10 +382,18 @@ def preserve_history(prior,new):
         if old.get("lifecycle","ACTIVE")=="ACTIVE" and fresh.get("lifecycle","ACTIVE")=="RETIRED":
             # Only fully retired obligations and features can currently retire
             # without an executable replacement protocol. Fail closed otherwise.
-            require(bool(old["requirement_ids"]) and
+            retired_scope=(bool(old["requirement_ids"]) and
                     all(new_reqs[q]["state"]=="RETIRED" for q in old["requirement_ids"]) and
-                    all(new_features[f]["lifecycle"]=="RETIRED" for f in old["feature_ids"]),
+                    all(new_features[f]["lifecycle"]=="RETIRED" for f in old["feature_ids"]))
+            replacement=fresh.get("retirement")
+            require(retired_scope or replacement is not None,
                     "active asset retirement requires explicit reviewed executable replacement or retired scope")
+            require(set(old["requirement_ids"])<=set(fresh["requirement_ids"]) and
+                    set(old["feature_ids"])<=set(fresh["feature_ids"]),
+                    "retirement cannot erase original coverage")
+        if old.get("retirement") is not None:
+            require(fresh.get("retirement")==old["retirement"],
+                    "historical retirement disposition cannot silently change")
     def authority(req,sources):
         return {(sources[i]["kind"],sources[i]["locator_sha256"])
                 for i in req["source_refs"] if sources[i]["kind"] in k.AUTHORITY}

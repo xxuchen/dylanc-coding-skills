@@ -291,7 +291,7 @@ def validate(root,data):
             require(k in assets[asset]["feature_ids"],"inconsistent feature/asset reference")
     acyclic(feature_graph)
     for k,a in assets.items():
-        fields(a,("id","native_key","path","feature_ids","requirement_ids","assertion_refs","driver_refs","review_ref"),("lifecycle","assertion_obligations",))
+        fields(a,("id","native_key","path","feature_ids","requirement_ids","assertion_refs","driver_refs","review_ref"),("lifecycle","assertion_obligations","retirement",))
         require(a.get("lifecycle","ACTIVE") in {"ACTIVE","RETIRED"},"invalid asset lifecycle")
         label(a["native_key"],500)
         path_name(a["path"])
@@ -318,6 +318,22 @@ def validate(root,data):
             require(k in features[f]["asset_ids"],"inconsistent asset/feature reference")
         if a["review_ref"] is not None:
             checked_source(a["review_ref"],sources,{"review"})
+    for key,a in assets.items():
+        if "retirement" in a:
+            require(a.get("lifecycle")=="RETIRED","retirement record requires retired asset")
+            row=a["retirement"]
+            fields(row,("replacement_asset_ids","review_ref","reason"))
+            replacements=refs(row["replacement_asset_ids"],ak,True)
+            require(key not in replacements and all(assets[x].get("lifecycle","ACTIVE")=="ACTIVE" for x in replacements),
+                    "retirement requires active replacement assets")
+            checked_source(row["review_ref"],sources,{"review"})
+            require(states[row["review_ref"]]=="SOURCE_MATCH","retirement review source stale")
+            label(row["reason"],1000)
+            require(set(a["requirement_ids"])<=set().union(*(set(assets[x]["requirement_ids"]) for x in replacements)),
+                    "replacement assets omit retired asset obligation")
+            require({f for f in a["feature_ids"] if features[f]["lifecycle"]!="RETIRED"}<=
+                    set().union(*(set(assets[x]["feature_ids"]) for x in replacements)),
+                    "replacement assets omit retired asset feature")
     seen=set()
     for a in assets.values():
         key=(a["path"],a["native_key"])

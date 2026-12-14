@@ -103,10 +103,14 @@ def facts(root,plan,spec,model):
             else:
                 r.require(eff["status"]!="BLOCKED","unresolved relevant authority")
                 effective[scope]=eff["effective_candidates"]
-        # Defect regression may connect multiple features. Expand conservatively
-        # before binding any requirement or asset.
+        # Defect-added features can have further ordinary dependencies. Close
+        # both relationship types together, not just the known-defect loop.
         while True:
             previous=set(required_features)
+            extra_paths={model["sources"][sid]["path"] for fid in required_features
+                         for sid in model["features"][fid]["source_refs"]}
+            related=r.impacted(model,extra_paths,[])
+            required_features.update(related["regression_candidates"])
             for did,d in model.get("known_defects",{}).items():
                 if set(d["feature_ids"])&required_features:
                     r.require(model["defect_states"][did]!="STALE","historical defect mapping stale")
@@ -119,7 +123,7 @@ def facts(root,plan,spec,model):
         for scope in sorted({model["requirements"][q]["scope"] for f in required_features
                              for q in model["features"][f]["requirements"]}-set(effective)):
             eff=k.effective(model,scope,spec["view"])
-            r.require(eff["status"]!="BLOCKED","historical defect authority unresolved")
+            r.require(eff["status"]!="BLOCKED","expanded regression authority unresolved")
             effective[scope]=eff["effective_candidates"]
         allowed={q for v in effective.values() for q in v}
         for f in required_features:

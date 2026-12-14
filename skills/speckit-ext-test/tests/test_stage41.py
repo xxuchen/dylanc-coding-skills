@@ -1,0 +1,116 @@
+"""Stage 4.1 remediation regressions, not complete FR acceptance."""
+import copy
+import json
+import unittest
+
+import test_reconcile as f3
+import test_verify as fv
+import test_diagnostic as fd
+import diagnostic
+import runtime
+import verify
+
+
+class Stage41Tests(unittest.TestCase):
+    def fixture(self,cls,name):
+        f=cls(name)
+        f.setUp()
+        self.addCleanup(f.doCleanups)
+        return f
+
+    def test_c01_managed_service_requires_runtime(self):
+        f=self.fixture(f3.Stage3Tests,"test_bound_gate_positive")
+        f.data["features"][0]["entrypoints"][0]["kind"]="api"
+        f.save_catalog()
+        plan=f.make_plan()
+        f.bind(plan)
+        with self.assertRaisesRegex(ValueError,"managed service"):
+            runtime.contract(f.root,f.run,plan)
+
+    def test_c02_lower_floor_without_approval_blocks(self):
+        f=self.fixture(fv.GateTests,"test_pass")
+        f.plan["metrics"]={"changed_line":{"minimum":0}}
+        f.put("plan.json",f.plan)
+        result=f.call("freeze")
+        self.assertEqual(result.returncode,2,result.stdout+result.stderr)
+        self.assertIn("quality floor",result.stderr)
+
+    def test_c02_explicit_policy_bound_and_drift_rejected(self):
+        f=self.fixture(fv.GateTests,"test_pass")
+        f.plan["metrics"]={"changed_line":{"minimum":80}}
+        ev=f.run_dir/"policy.md"
+        ev.write_text("Synthetic approved exception to line coverage 80 for this fixture only",encoding="utf-8")
+        f.put("policy.json",{"schema_version":1,"decision":"APPROVED","reviewer":"fixture",
+              "provenance":"synthetic","target":f.plan["target"],"baseline":f.plan["baseline"],
+              "exceptions":{"changed_line":{"default":90,"minimum":80}},
+              "evidence":ev.name,"evidence_sha256":verify.digest(ev),"reason":"fixture"})
+        f.plan["quality_policy"]={"review":"policy.json","sha256":verify.digest(f.run_dir/"policy.json")}
+        f.freeze()
+        ev.write_text("changed",encoding="utf-8")
+        result=f.call("run","--job","api")
+        self.assertEqual(result.returncode,2,result.stdout+result.stderr)
+
+    def test_c03_constant_dead_guard_blocks_update(self):
+        f=self.fixture(f3.Stage3Tests,"test_bound_gate_positive")
+        f.request(f.old.replace("expect(price).toBe(100);","if (false) {\nexpect(price).toBe(100);\n}"))
+        with self.assertRaisesRegex(ValueError,"constant-dead"):
+            f.apply()
+        self.assertEqual((f.root/f.test).read_text(),f.old)
+
+    def test_c04_retirement_without_replacement_blocks(self):
+        f=self.fixture(f3.Stage3Tests,"test_bound_gate_positive")
+        f.data["assets"][0]["lifecycle"]="RETIRED"
+        expected=f.publication()
+        with self.assertRaisesRegex(ValueError,"retirement"):
+            f3.r.publish(f.root,f.run,"catalog.candidate.json","catalog.review.json",expected)
+
+    def test_c04_reviewed_replacement_preserves_coverage(self):
+        f=self.fixture(f3.Stage3Tests,"test_bound_gate_positive")
+        old=f.data["assets"][0]
+        new=copy.deepcopy(old)
+        new.update(id="TC2",native_key="Demo::replacement")
+        f.data["assets"].append(new)
+        f.data["features"][0]["asset_ids"].append("TC2")
+        old.update(lifecycle="RETIRED",retirement={"replacement_asset_ids":["TC2"],
+                   "review_ref":"V","reason":"synthetic equivalent case"})
+        expected=f.publication()
+        result=f3.r.publish(f.root,f.run,"catalog.candidate.json","catalog.review.json",expected)
+        self.assertEqual(result["status"],"PUBLISHED_UNVERIFIED")
+        self.assertEqual(f.model()["assets"]["TC2"]["lifecycle"] if "lifecycle" in new else "ACTIVE","ACTIVE")
+
+    def test_c05_dependency_deletion_blocks(self):
+        f=self.fixture(f3.Stage3Tests,"test_bound_gate_positive")
+        f.data["edges"]=[]
+        expected=f.publication()
+        with self.assertRaisesRegex(ValueError,"historical stable"):
+            f3.r.publish(f.root,f.run,"catalog.candidate.json","catalog.review.json",expected)
+
+    def test_c07_original_bound_input_drift_blocks_diagnostic(self):
+        f=self.fixture(fd.DiagnosticTests,"test_actual_retry_success_never_overrides_original_failure")
+        # Original binding is a synthetic frozen source record, specifically
+        # testing original evidence() path; full managed diagnostic is separate.
+        path=f.origin/"freeze.json"
+        seal=json.loads(path.read_text(encoding="utf-8"))
+        seal["knowledge_binding"]={"sources":{"local-state.txt":verify.digest(f.state)}}
+        path.write_text(json.dumps(seal),encoding="utf-8")
+        diagnostic.evidence(f.root,f.origin)
+        f.state.write_text("changed",encoding="utf-8")
+        with self.assertRaisesRegex(ValueError,"original bound input changed"):
+            diagnostic.evidence(f.root,f.origin)
+
+    def test_c08_linked_ignored_input_blocks_snapshot(self):
+        f=self.fixture(fv.GateTests,"test_pass")
+        (f.root/".gitignore").write_text(".specify/verification/runs/\nignored.txt\n",encoding="utf-8")
+        target=f.root/"ignored.txt"
+        target.write_text("first",encoding="utf-8")
+        try:
+            (f.root/"link.txt").symlink_to(target)
+        except (OSError,NotImplementedError):
+            self.skipTest("symlink creation unavailable")
+        with self.assertRaisesRegex(ValueError,"redirected source"):
+            verify.snapshot(f.root.resolve())
+        self.assertIsNone(verify.content_snapshot(f.root.resolve()))
+
+
+if __name__=="__main__":
+    unittest.main()
