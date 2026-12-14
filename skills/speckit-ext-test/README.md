@@ -2,7 +2,7 @@
 
 Spec-driven automated acceptance / 规格驱动自动化验收
 
-Version 0.4.1-dev — autonomous test design review and browser-first acceptance; mandatory real browser acceptance, tool-first reporting and shared development environment; real client/project validation pending.
+Version 0.4.2-dev — autonomous test design review and browser-first acceptance; manual generation is a separate explicitly invoked Skill.
 
 ## Install and invoke
 
@@ -16,7 +16,7 @@ Codex: `$speckit-ext-test 订单导出功能`; Antigravity/Grok Build: `/speckit
     $speckit-ext-test bug=tracking-actor-dropped
     $speckit-ext-test 全量回归
 
-Only explicit invocation is supported by the workflow. Codex policy disables implicit invocation; other clients rely on their own dispatch behavior and the explicit-request guard. No Spec Kit Hook is installed. An optional project-authorized manual continuation runs only after successful explicitly requested acceptance; default off. See [post-test manual handoff](references/manual-handoff.md). No official commands are replaced. This is a community Skill, not an installable Specify CLI extension.
+Only explicit invocation is supported by the workflow. Codex policy disables implicit invocation; other clients rely on their own dispatch behavior and the explicit-request guard. No Spec Kit Hook is installed. Manual generation is independent: invoke speckit-ext-manual separately when an operation manual is needed. This test Skill never invokes manual generation automatically. No official commands are replaced. This is a community Skill, not an installable Specify CLI extension.
 
 ## First-time setup / 项目初始化
 
