@@ -13,6 +13,8 @@ import urllib.parse
 import knowledge as k
 import reconcile as r
 import runtime
+import fixture_data
+import sqlite3
 import verify
 
 
@@ -154,6 +156,8 @@ def session(root,run):
             except (OSError,ValueError,KeyError,TypeError):
                 r.require(time.monotonic()<deadline,"runtime readiness/identity timeout")
                 time.sleep(.2)
+        if "data_fixture" in bound:
+            fixture_data.create(root,run,bound["data_fixture"],bound["contract_sha256"])
         command=[sys.executable,str(Path(verify.__file__).resolve()),"--root",str(root),"--run-id",run.name]
         # Run the existing verification runner; final semantic review and gate remain separate.
         def invoke(action,*extra):
@@ -168,12 +172,26 @@ def session(root,run):
             if code not in (0,1):
                 raise ValueError("job blocked; inspect original log")
         status="EXECUTED_REVIEW_REQUIRED"
-    except (OSError,ValueError,KeyError,TypeError,subprocess.SubprocessError) as exc:
+    except (OSError,ValueError,KeyError,TypeError,subprocess.SubprocessError,sqlite3.Error) as exc:
         error=type(exc).__name__
     finally:
         cleaned=stop(handles,components,run)
         complete=set(cleaned)==set(components) and all(x["exited"] and x["endpoint_closed"] for x in cleaned.values())
+        data_status="NOT_APPLICABLE"
+        if "data_fixture" in bound:
+            data_status="NOT_CREATED"
+            if (run/fixture_data.PENDING).exists():
+                try:
+                    r.require(complete,"process cleanup unconfirmed; preserve owned data")
+                    data_status=fixture_data.cleanup(root,run,bound["data_fixture"],bound["contract_sha256"])["status"]
+                except (OSError,ValueError,KeyError,TypeError,sqlite3.Error):
+                    data_status="CLEANUP_UNCONFIRMED"
+                    complete=False
+            elif (run/fixture_data.CREATED).exists():
+                data_status="CLEANUP_UNCONFIRMED"
+                complete=False
         result={"status":"DIRECT_CHILDREN_STOPPED" if complete else "CLEANUP_UNCONFIRMED",
+                "data_status":data_status,
                 "session_sha256":r.digest(session_path) if session_path.is_file() else None,
                 "components":cleaned,"note":"Only owned direct children and their reviewed endpoints checked; no process-tree/data cleanup guarantee."}
         r.write_new(r.local_file(run,"runtime.cleanup.json"),result)

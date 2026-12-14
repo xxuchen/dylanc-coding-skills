@@ -74,6 +74,7 @@ class MaintenanceTests(unittest.TestCase):
             self.ref={"job":"api","case":"test_quote::test_quote"}
             self.data["assets"][0]["native_key"]=self.ref["case"]
         self.save_catalog()
+        self.git("config","core.autocrlf","false")
         self.git("add",".")
         self.git("commit","-qm","maintenance fixture baseline")
         self.plan["baseline"]=r.head(self.root)

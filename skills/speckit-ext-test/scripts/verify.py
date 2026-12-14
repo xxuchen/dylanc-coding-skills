@@ -15,6 +15,7 @@ import browser_gate
 import plan_review
 import assets
 import runtime
+import sqlite3
 
 RUNS = ".specify/verification/runs"
 CHECKS = ("independent_design", "independent_review", "scope_complete",
@@ -379,8 +380,8 @@ def gate(root, run, plan, jobs, seal):
             blocked.append(key + ": " + str(e))
     if seal.get("runtime_binding") is not None:
         try:
-            runtime.validate_completion(run,seal["runtime_binding"],jobs,input_hashes)
-        except (OSError,ValueError,KeyError,TypeError,AttributeError):
+            runtime.validate_completion(run,seal["runtime_binding"],jobs,input_hashes,root)
+        except (OSError,ValueError,KeyError,TypeError,AttributeError,sqlite3.Error):
             blocked.append("runtime cleanup or required sandbox evidence missing or inconsistent")
     if seal.get("maintenance_binding") is not None:
         for token, row in plan["maintenance"]["checks"].items():

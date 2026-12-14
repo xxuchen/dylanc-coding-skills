@@ -13,6 +13,7 @@ import urllib.parse
 import uuid
 import knowledge as k
 import reconcile as r
+import fixture_data
 
 CONFIG=".specify/verification/config.json"
 KINDS={"frontend","backend","database","worker","cli"}
@@ -39,12 +40,15 @@ def contract(root,run,plan):
     config_path=root/CONFIG
     r.require(config_path.resolve()==config_path,"redirected runtime config")
     configured=r.read_json(config_path) if config_path.is_file() else {}
+    r.require(not any(x.parent!=run for x in directory.glob("*/"+fixture_data.PENDING)),
+              "another run has unresolved owned test data")
     if spec is None:
+        r.require(not (run/fixture_data.PENDING).exists(),"unresolved owned test data")
         r.require(not (run/"runtime.pending.json").exists(),"unresolved owned runtime session")
         r.require(not configured.get("runtime_identity_required"),
                   "managed acceptance requires runtime identity binding")
         return None
-    k.fields(spec,("schema_version","config_sha256","components","review","review_sha256","external_segments"))
+    k.fields(spec,("schema_version","config_sha256","components","review","review_sha256","external_segments"),("data_fixture",))
     r.require(spec["schema_version"]==1,"unsupported runtime contract")
     r.require(config_path.resolve()==config_path and r.digest(config_path)==spec["config_sha256"],"runtime config drift")
     env=configured.get("environment",{})
@@ -113,7 +117,11 @@ def contract(root,run,plan):
         r.require(any(c["kind"]=="frontend" and urllib.parse.urlsplit(c["url"]).netloc==u.netloc for c in components),"browser target identity mismatch")
     if env.get("database_identity"):
         r.require("database" in kinds,"configured database identity missing")
-    return {"contract_sha256":canonical(spec),"review_evidence_sha256":r.digest(evidence),"components":components,"external_segments":segments}
+    bound={"contract_sha256":canonical(spec),"review_evidence_sha256":r.digest(evidence),"components":components,"external_segments":segments}
+    if "data_fixture" in spec:
+        r.require(any("launch" in c for c in components),"owned data requires supervised foreground session")
+        bound["data_fixture"]=fixture_data.validate(root,run,spec["data_fixture"],configured,components)
+    return bound
 
 def observe(bound,run=None,only=None):
     if bound is None:
@@ -165,7 +173,10 @@ def validate_observations(bound,before,after):
                 r.require(type(record.get("pid")) is int and record["pid"]>0 and before["components"][c["id"]].get("pid")==record["pid"],"owned process identity changed")
 
 
-def validate_completion(run,bound,jobs,hashes):
+def validate_completion(run,bound,jobs,hashes,root=None):
+    if "data_fixture" in bound:
+        r.require(root is not None,"fixture root missing")
+        fixture_data.check_completion(root,run,bound["data_fixture"],bound["contract_sha256"],hashes)
     owned={c["id"] for c in bound["components"] if "launch" in c}
     if owned:
         session_path=r.local_file(run,"runtime.session.json")
