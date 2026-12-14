@@ -643,7 +643,7 @@ def main():
     plan = read(run / "plan.json")
     jobs = plan_jobs(plan, run, root)
     if args.action == "reuse-check":
-        print(json.dumps(reuse_check(root, run, plan, jobs), ensure_ascii=False, indent=2))
+        print(json.dumps(reuse_check(root, run, plan, jobs), ensure_ascii=True, indent=2))
         return 0
     if args.action == "freeze":
         if any((run / name).exists() for name in ("freeze.json", "gate.json")) or any(run.glob("*.result.json")):
@@ -690,7 +690,7 @@ def main():
     # Recheck at the end to reject concurrent modification during review.
     frozen(root, run)
     write(run / "gate.json", result)
-    print(json.dumps(result, ensure_ascii=False, indent=2))
+    print(json.dumps(result, ensure_ascii=True, indent=2))
     return {"PASS": 0, "FAIL": 1, "BLOCKED": 2}[result["status"]]
 
 

@@ -1,5 +1,6 @@
 """Disposable Git repository smoke tests; no application or network required."""
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -80,6 +81,16 @@ class GateTests(unittest.TestCase):
         self.gate("PASS", 0)
         if commit:
             self.commit_sources()
+
+    def test_gate_json_on_non_utf8_console_preserves_unicode(self):
+        self.plan["target"]="报价功能"
+        self.freeze()
+        self.run_job()
+        env=dict(os.environ,PYTHONIOENCODING="cp1252")
+        p=subprocess.run([sys.executable,str(SCRIPT),"gate","--root",str(self.root),"--run-id","test"],
+                         capture_output=True,env=env)
+        self.assertEqual(p.returncode,0,p.stderr)
+        self.assertEqual(json.loads(p.stdout)["target"],"报价功能")
 
     def test_reuse_after_commit_same_content(self):
         self.reuse_fixture()

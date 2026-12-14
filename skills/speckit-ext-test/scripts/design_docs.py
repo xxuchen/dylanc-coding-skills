@@ -184,26 +184,43 @@ def prior_design(root,origin):
     return plan,seal,matrix
 
 
-def reuse_candidates(root,origin,run,plan):
+def reuse_candidates(root,origin,run,plan=None,target=None):
     """Extract scoped historical design fragments, never approval or a new matrix."""
     r.require(origin!=run and not (run/"freeze.json").exists() and not (run/"gate.json").exists(),
               "reuse requires a distinct unfrozen destination")
-    r.require(r.read_json(r.local_file(run,"plan.json"))==plan,"current plan differs from disk")
+    early=plan is None
+    if early:
+        r.require(not (run/"plan.json").exists() and target is not None,
+                  "pre-design reuse requires exact feature and no existing plan")
+    else:
+        r.require(target is None and r.read_json(r.local_file(run,"plan.json"))==plan,
+                  "current plan differs from disk or target ambiguous")
     old,seal,matrix=prior_design(root,origin)
     model=k.validate(root,k.read_catalog(root,k.CATALOG))
     old_binding=seal["knowledge_binding"]
-    current_scope=plan.get("knowledge_binding")
-    r.require(current_scope is not None and current_scope["catalog_sha256"]==r.catalog_hash(root),
-              "current catalog scope must be explicit")
-    assets=plan.get("asset_execution",{})
     original_assets=old.get("asset_execution",{})
+    if early:
+        feature=model["features"].get(target)
+        r.require(feature is not None and feature["lifecycle"]!="RETIRED","active exact feature ID required")
+        # Before the new plan exists, historical fragments are leads only.
+        # Include new assets as explicit gaps. Never invent current mappings.
+        assets={aid:original_assets.get(aid) for aid in feature["asset_ids"]
+                if model["assets"][aid].get("lifecycle","ACTIVE")=="ACTIVE"}
+        current_scope={"requirement_ids":feature["requirements"]}
+    else:
+        current_scope=plan.get("knowledge_binding")
+        r.require(current_scope is not None and current_scope["catalog_sha256"]==r.catalog_hash(root),
+                  "current catalog scope must be explicit")
+        assets=plan.get("asset_execution",{})
     sources=plan_review.index(matrix["sources"],"source")
     old_cases=plan_review.index(matrix["cases"],"case")
     old_jobs={j["id"]:j for j in old["jobs"]}
-    current_jobs={j["id"]:j for j in plan["jobs"]}
+    current_jobs=old_jobs if early else {j["id"]:j for j in plan["jobs"]}
     selected={}
     missing=[]
     for aid,entry in sorted(assets.items()):
+        if entry is None:
+            missing.append({"asset":aid,"reason":"no historical native mapping"});continue
         pair=plan_review.ref(entry)
         a=model["assets"].get(aid)
         old_entry=original_assets.get(aid)
@@ -220,9 +237,9 @@ def reuse_candidates(root,origin,run,plan):
                 verify.parse_junit(r.local_file(origin,old_jobs[entry["job"]]["junit"])).get(entry["case"])!="PASS"):
             missing.append({"asset":aid,"reason":"native case evidence missing"});continue
         old_obligations={(x["group"],x["id"]) for x in matrix["coverage"] if case["id"] in x["case_ids"]}
-        current_obligations={(g,q) for g in plan_review.GROUPS for q,refs in plan[g].items()
+        current_obligations=None if early else {(g,q) for g in plan_review.GROUPS for q,refs in plan[g].items()
                              if pair in {plan_review.ref(x) for x in refs}}
-        if old_obligations!=current_obligations or not set(a["requirement_ids"])<=set(current_scope["requirement_ids"]):
+        if (not early and old_obligations!=current_obligations) or not set(a["requirement_ids"])<=set(current_scope["requirement_ids"]):
             missing.append({"asset":aid,"reason":"business obligation mapping changed"});continue
         basis=set(case["source_ids"])
         for row in matrix["coverage"]:
@@ -258,21 +275,24 @@ def reuse_candidates(root,origin,run,plan):
         selected[aid]={"case":case,"obligations":[{"group":g,"id":q} for g,q in sorted(old_obligations)],
                        "sources":[sources[x] for x in sorted(basis)],"candidate_leads":candidates}
     selected_pairs={plan_review.ref(x["case"]) for x in selected.values()}
-    remaining=[]
-    for group in plan_review.GROUPS:
-        for key,rows in sorted(plan[group].items()):
-            for row in rows:
-                if plan_review.ref(row) not in selected_pairs:
-                    remaining.append({"group":group,"id":key,"job":row["job"],"case":row["case"]})
+    remaining=None if early else []
+    if not early:
+        for group in plan_review.GROUPS:
+            for key,rows in sorted(plan[group].items()):
+                for row in rows:
+                    if plan_review.ref(row) not in selected_pairs:
+                        remaining.append({"group":group,"id":key,"job":row["job"],"case":row["case"]})
     out={"schema_version":1,"status":"REVIEW_REQUIRED","runtime_status":"NOT_RUN","origin_run":origin.name,
          "origin_gate_sha256":r.digest(origin/"gate.json"),"origin_matrix_sha256":r.digest(origin/"test-matrix.json"),
-         "current_catalog_sha256":r.catalog_hash(root),"current_plan_sha256":r.digest(run/"plan.json"),
+         "current_catalog_sha256":r.catalog_hash(root),"current_plan_sha256":None if early else r.digest(run/"plan.json"),
+         "phase":"PRE_DESIGN" if early else "PLAN_REVIEW","target":target,
          "reusable_candidates":selected,"missing":missing,"remaining_obligation_cases":remaining,
          "note":"Historical design fragments only. Review current authority, new candidates, impact, runtime and every obligation; create fresh independent review and execute current native tests."}
     path=r.local_file(run,"design.reuse.json")
     r.write_new(path,out)
     return {"status":"REVIEW_REQUIRED","runtime_status":"NOT_RUN","reusable":len(selected),
-            "not_reused":len(missing),"remaining_obligation_cases":len(remaining),
+            "not_reused":len(missing),"remaining_obligation_cases":None if early else len(remaining),
+            "phase":out["phase"],
             "missing":k.page(missing,20,0),"file":path.name,"sha256":r.digest(path)}
 
 
@@ -305,6 +325,7 @@ def main():
     parser.add_argument("--root", default=".")
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--origin-run")
+    parser.add_argument("--target",help="exact feature ID for pre-design reuse before plan exists")
     args = parser.parse_args()
     try:
         root = Path(args.root).resolve()
@@ -314,7 +335,8 @@ def main():
             return 0
         if args.action == "reuse":
             origin=run_directory(root,args.origin_run)
-            print(json.dumps(reuse_candidates(root,origin,run,verify.read(run/"plan.json")),ensure_ascii=False))
+            plan=None if args.target is not None else verify.read(run/"plan.json")
+            print(json.dumps(reuse_candidates(root,origin,run,plan,target=args.target),ensure_ascii=False))
             return 0
         data = verify.read(run / "test-matrix.json")
         if args.action == "mappings":

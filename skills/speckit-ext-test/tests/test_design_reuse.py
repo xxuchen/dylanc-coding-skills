@@ -36,6 +36,23 @@ class ReuseTests(unittest.TestCase):
         self.assertFalse((self.run/"test-matrix.json").exists())
         self.assertFalse((self.run/"freeze.json").exists())
 
+    def test_pre_design_reuse_needs_no_current_plan(self):
+        result=d.reuse_candidates(self.root,self.origin,self.run,target="F1")
+        self.assertEqual(result["reusable"],1,result)
+        self.assertEqual(result["phase"],"PRE_DESIGN")
+        self.assertIsNone(result["remaining_obligation_cases"])
+        self.assertFalse((self.run/"plan.json").exists())
+        data=r.read_json(self.run/"design.reuse.json")
+        self.assertIsNone(data["current_plan_sha256"])
+        self.assertNotIn("review",data)
+        self.assertEqual(data["runtime_status"],"NOT_RUN")
+
+    def test_pre_design_changed_authority_not_reused(self):
+        self.f.put("spec.md","FR: quote amount is 200\n")
+        result=d.reuse_candidates(self.root,self.origin,self.run,target="F1")
+        self.assertEqual(result["reusable"],0)
+        self.assertEqual(result["not_reused"],1)
+
     def test_unrelated_new_file_can_reuse_candidate_not_gate(self):
         self.f.put("unrelated.txt","another feature changed\n")
         result=self.candidate()
