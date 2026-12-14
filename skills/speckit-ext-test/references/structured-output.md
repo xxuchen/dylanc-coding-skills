@@ -1,0 +1,33 @@
+# Structured design and evidence output (v0.5.0 stage 1 candidate)
+
+The existing plan, four frozen design files, independent reviews, verify.py gates and real test requirements remain authoritative. These helpers only project structured facts and reduce repeated writing. Manual creation of the legacy artifacts remains supported. No new dependencies.
+
+## One structured design source
+
+Use the existing test-matrix.json version 1 format. Optional documentation extension for the renderer:
+
+- documentation.scope, test_data, impact, risks, applicability, tools, browser_mode: actual project-specific narrative (no secrets).
+- documentation.candidate_assessments: one object for every candidate, id matching candidate ID, assessment (review dimensions and reasons), before_assertion, after_assertion. For absent assertions explain why; do not invent them.
+- documentation.review_scope and review_findings: actual independent reviewer's findings, array of finding/evidence/resolution. The existing review fields retain actual provenance and decision; do not generate approval from the helper.
+
+Before freeze, use the installed script with the current project root and exact fresh run ID:
+
+    python <skill>/scripts/design_docs.py mappings --root . --run-id <id>
+    python <skill>/scripts/design_docs.py preview --root . --run-id <id>
+    python <skill>/scripts/design_docs.py materialize --root . --run-id <id>
+
+mappings projects coverage into the three plan maps; merge into the actual reviewed execution plan before preview. preview shows the business plan and candidate disposition counts without asserting approval. The reviewer reads actual inputs and the preview, reviews each relevant obligation and writes actual independent findings into the matrix. materialize checks consistency, requires recorded approved review, generates the three Markdown files and runs existing structural validation. It refuses overwrite or frozen runs; the matrix stays unchanged. Display the preview before formal test execution. Use manual legacy artifacts if the extension is unavailable, but never skip review. Neither renderer nor gate can prove reviewer independence or business semantics.
+
+## Compact result and local evidence
+
+After original gate execution:
+
+    python <skill>/scripts/report.py render --root . --run-id <id>
+    python <skill>/scripts/report.py summary --root . --run-id <id>
+    python <skill>/scripts/report.py log-index --root . --run-id <id> --job <job>
+
+render and summary re-evaluate the recorded gate without modifying evidence; stale/tampered gate, source or artifacts block. They return the original gate status/exit code. render writes report.generated.md once, never overwriting a report. It includes all mapped cases, complete failures/blockers, sources, jobs and evidence references. summary limits lists (40 items), records omitted counts and links to full local evidence. It does not return raw log text, commands or actual environment values. Identifiers/metadata still require sensitivity review. log-index scans a planned job log locally, records counts and byte offsets for common warning/error patterns, with no raw text in stdout; unrecognized errors can be present. It is diagnostic only, never an acceptance signal. Inspect full original evidence when needed, especially unknown or failing results. A nonzero gate result must never be hidden by summarization.
+
+Complete the user-facing report using actual business findings, actual values/expected differences, runtime provenance, external boundaries, browser mode, semantic reviewer findings, risks and cleanup. Raw logs, traces, generated local reports can contain sensitive content; keep under ignored runs, redact separately before sharing and never change hashed originals. The generated report is a projection, not full independent semantic review or new acceptance.
+
+If helper is unavailable or reports BLOCKED, preserve actual failure, investigate locally, use the legacy report flow where appropriate; do not claim a current PASS from stale evidence. Token savings need actual host measurements.
