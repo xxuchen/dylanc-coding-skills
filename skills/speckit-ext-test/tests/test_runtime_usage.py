@@ -2,9 +2,11 @@
 import json
 from pathlib import Path
 import tempfile
+import sys
 import unittest
 import zipfile
 
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
 import runtime_usage as u
 import reconcile as r
 
