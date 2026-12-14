@@ -197,6 +197,42 @@ class MaintenanceTests(unittest.TestCase):
         self.assertEqual(history["records"]["items"][0]["state"],"STALE")
         self.assertEqual(history["records"]["items"][0]["features"],{"F1":"STALE"})
 
+    def test_trust_projection_is_current_source_evidence_only(self):
+        self.configure()
+        self.execute()
+        self.review()
+        m.record(self.root,self.run)
+        result=m.trust(self.root,self.run,"F1")
+        self.assertEqual(result["evidence_state"],"RECALCULATED")
+        self.assertEqual(result["counts"],{"FRESH":1,"VALID":1})
+        self.assertEqual(result["runtime_status"],"NOT_RUN")
+        self.assertEqual(result["status"],"KNOWLEDGE_PROJECTION_ONLY")
+        self.put("spec.md","FR changed\n")
+        result=m.trust(self.root,self.run,"F1")
+        self.assertEqual(result["counts"],{"STALE":2})
+
+    def test_trust_tampered_projection_and_raw_artifact_never_promote(self):
+        self.configure()
+        self.execute()
+        self.review()
+        m.record(self.root,self.run)
+        path=self.run/"maintenance.result.json"
+        data=path.read_bytes()
+        changed=json.loads(data)
+        changed["features"]["F1"]="UNVERIFIED"
+        path.write_text(json.dumps(changed),encoding="utf-8")
+        self.assertEqual(m.trust(self.root,self.run,"F1")["counts"],{"UNVERIFIED":2})
+        path.write_bytes(data)
+        (self.run/"api.target-usage.json").write_text("{}",encoding="utf-8")
+        self.assertEqual(m.trust(self.root,self.run,"F1")["counts"],{"UNVERIFIED":2})
+
+    def test_trust_unresolved_maintenance_stays_unverified(self):
+        self.configure()
+        self.execute()
+        self.review(unknowns=False)
+        m.record(self.root,self.run)
+        self.assertEqual(m.trust(self.root,self.run,"TC")["counts"],{"UNVERIFIED":2})
+
     def test_tampered_operation_evidence_rejected(self):
         self.configure()
         self.execute()

@@ -304,9 +304,75 @@ def history(root,target,limit,offset):
             "records":k.page(rows,limit,offset),"note":"Local history is an advisory regression lead. No current acceptance or inferred product diagnosis."}
 
 
+def trust(root,run,target,limit=20,offset=0):
+    """Recalculate one exact maintenance record, never scan history or issue PASS.
+
+    FRESH/VALID describe evidence-backed knowledge and test design for the
+    exact bound source/configuration snapshot, not present application state.
+    A source change outside the mapped feature is conservative STALE until
+    actual impact is reviewed; no unproven cross-snapshot promotion.
+    """
+    model=model_at(root)
+    r.require(target=="all" or target in model["features"] or target in model["assets"],
+              "unknown exact feature or asset ID")
+    selected_f=set(model["features"]) if target=="all" else (
+        {target} if target in model["features"] else set(model["assets"][target]["feature_ids"]))
+    selected_a=set(model["assets"]) if target=="all" else (
+        {target} if target in model["assets"] else set(model["features"][target]["asset_ids"]))
+    selected_f={f for f in selected_f if model["features"][f]["lifecycle"]!="RETIRED"}
+    selected_a={a for a in selected_a if model["assets"][a].get("lifecycle","ACTIVE")=="ACTIVE"}
+    result={"status":"KNOWLEDGE_PROJECTION_ONLY","runtime_status":"NOT_RUN",
+            "run_id":run.name,"target":target,"coverage":"UNKNOWN","evidence_state":"UNVERIFIED"}
+    fs={f:"UNVERIFIED" for f in selected_f}
+    aa={a:"UNVERIFIED" for a in selected_a}
+    try:
+        path=r.local_file(run,"maintenance.result.json")
+        proof_hash=r.digest(path)
+        value=r.read_json(path)
+        r.require(value["schema_version"]==1 and value["workspace"]==r.identity(root) and
+                  value["run_id"]==run.name,"maintenance record identity mismatch")
+        r.require(all(r.digest(r.local_file(run,name))==sha for name,sha in value["proof"].items()),
+                  "maintenance proof changed")
+        if value["snapshot"]!=verify.snapshot(root) or value["catalog_sha256"]!=r.catalog_hash(root):
+            # Historical projections cannot assert current coverage. Only mark
+            # known requested records stale; do not trust editable stored states.
+            result["evidence_state"]="STALE"
+            fs={f:"STALE" for f in selected_f}
+            aa={a:"STALE" for a in selected_a}
+        else:
+            plan,seal,jobs,gate=original_gate(root,run)
+            review=r.read_json(r.local_file(run,"maintenance.review.json"))
+            r.require(review_record(root,run,plan,seal,jobs,gate,review)==value,
+                      "maintenance projection changed")
+            r.require(r.digest(path)==proof_hash,"maintenance record changed")
+            result["evidence_state"]="RECALCULATED"
+            result["record_sha256"]=r.digest(path)
+            result["original_gate_status"]=gate["status"]
+            for f in selected_f:
+                if model["feature_states"][f]=="STALE":
+                    fs[f]="STALE"
+                elif value["features"].get(f)=="VERIFIED_IN_RUN":
+                    fs[f]="FRESH"
+            for a in selected_a:
+                if model["asset_states"][a]=="STALE":
+                    aa[a]="STALE"
+                elif value["assets"].get(a)=="VALID_IN_RUN":
+                    aa[a]="VALID"
+    except (OSError,ValueError,KeyError,TypeError,AttributeError,subprocess.SubprocessError):
+        result["evidence_state"]="UNVERIFIED"
+        fs={f:"STALE" if model["feature_states"][f]=="STALE" else "UNVERIFIED" for f in selected_f}
+        aa={a:"STALE" if model["asset_states"][a]=="STALE" else "UNVERIFIED" for a in selected_a}
+    rows=[{"id":f,"kind":"feature","state":v} for f,v in sorted(fs.items())]
+    rows.extend({"id":a,"kind":"asset","state":v} for a,v in sorted(aa.items()))
+    result["states"]=k.page(rows,limit,offset)
+    result["counts"]=dict(Counter(x["state"] for x in rows))
+    result["note"]="FRESH/VALID are exact-snapshot historical knowledge/asset evidence, not live runtime or current acceptance. Any source/config/evidence drift invalidates reuse; run current tests."
+    return result
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument("action",choices=("inventory","record","history"))
+    p.add_argument("action",choices=("inventory","record","history","trust"))
     p.add_argument("--root",default=".")
     p.add_argument("--run-id")
     p.add_argument("--target",default="all")
@@ -320,7 +386,10 @@ def main():
             result=history(root,args.target,args.limit,args.offset)
         else:
             run=r.run_directory(root,args.run_id)
-            result=inventory(root,run,args.target,args.spec_root or ROOTS) if args.action=="inventory" else record(root,run)
+            if args.action=="trust":
+                result=trust(root,run,args.target,args.limit,args.offset)
+            else:
+                result=inventory(root,run,args.target,args.spec_root or ROOTS) if args.action=="inventory" else record(root,run)
         print(json.dumps(result,ensure_ascii=False,indent=2))
         return 0
     except (OSError,ValueError,KeyError,TypeError,AttributeError,subprocess.SubprocessError) as exc:
