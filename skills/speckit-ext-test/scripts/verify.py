@@ -361,7 +361,7 @@ def execute(root, run, job, seal):
     fixture_data.check_active(root,run,runtime_bound)
     live_before = runtime.observe(runtime_bound,run)
     code, problem = None, None
-    target_policy = runtime_bound["job_targets"][key] if runtime_bound is not None else None
+    target_policy = runtime_bound["job_targets"][key] if runtime_bound is not None and runtime_bound.get("mode")!="native" else None
     target_path = safe(run, runtime_usage.filename(key)) if target_policy is not None else None
     argv = runtime_usage.command(job, run, target_policy) if target_policy is not None else job["argv"]
     with log.open("xb") as output:
@@ -460,7 +460,7 @@ def gate(root, run, plan, jobs, seal):
                 statuses[key] = "FAIL" if failed else "PASS"
             if failed:
                 failures.append(key + ": command or native test failed")
-            if seal.get("runtime_binding") is not None:
+            if seal.get("runtime_binding") is not None and seal["runtime_binding"].get("mode")!="native":
                 # Preserve an actual native failure even when target evidence
                 # is incomplete; missing target evidence can never yield PASS.
                 try:
@@ -552,6 +552,11 @@ def gate(root, run, plan, jobs, seal):
                 failures.append(field + ": " + str(v))
     except (OSError, ValueError, KeyError, TypeError) as e:
         blocked.append("review: " + str(e))
+    if (seal.get("runtime_binding") or {}).get("mode")=="native":
+        try:
+            runtime.native_final(run,seal["runtime_binding"],plan,seal,read(run/"review.json"),input_hashes)
+        except (OSError,ValueError,KeyError,TypeError,AttributeError):
+            blocked.append("runtime native evidence or independent final review missing or inconsistent")
     if seal.get("diagnostic_binding") is not None:
         blocked.append(diagnostic.ONLY)
     result = {"status": "FAIL" if failures else "BLOCKED" if blocked else "PASS",
@@ -572,7 +577,8 @@ def gate(root, run, plan, jobs, seal):
     if seal.get("knowledge_binding") is not None:
         result["knowledge_binding"] = seal["knowledge_binding"]
     if seal.get("runtime_binding") is not None:
-        result["runtime_identity"] = "RECORDED_MATCH" if seal.get("runtime_binding") is not None and not any("runtime " in x for x in blocked) and counts["jobs"]["passed"] == counts["jobs"]["total"] else "UNVERIFIED"
+        matched="REVIEWED_NATIVE" if seal["runtime_binding"].get("mode")=="native" else "RECORDED_MATCH"
+        result["runtime_identity"] = matched if not failures and not blocked and counts["jobs"]["passed"] == counts["jobs"]["total"] else "UNVERIFIED"
     return result
 
 

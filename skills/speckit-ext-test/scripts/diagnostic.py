@@ -39,6 +39,9 @@ def comparable(plan,run):
         r.require("data_fixture" not in rt,"owned data fixture diagnostics require separate reviewed recovery")
         r.require(not any(x["required_real"] or x["mode"]=="sandbox" for x in rt["external_segments"]),
                   "external sandbox actions require separate approved acceptance, not diagnostic retry")
+        if rt.get("mode")=="native":
+            value["runtime"]={key:rt[key] for key in ("mode","config_sha256","inputs","jobs","external_segments")}
+            return normalized(value,run)
         comps=[]
         for c in rt["components"]:
             row=dict(c)

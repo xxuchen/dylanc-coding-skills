@@ -167,7 +167,7 @@ def review_record(root,run,plan,seal,jobs,gate,review):
             status,files=native(run,jobs,gate,plan_row["job"],plan_row["case"],plan_row["artifact"])
             proof.update(files)
             if row["decision"]=="VERIFIED":
-                r.require(status=="PASS" and gate["status"]=="PASS" and gate.get("runtime_identity")=="RECORDED_MATCH",
+                r.require(status=="PASS" and gate["status"]=="PASS" and gate.get("runtime_identity") in {"RECORDED_MATCH","REVIEWED_NATIVE"},
                           "operation verification requires current passing native/runtime/gate evidence")
                 result="VERIFIED_IN_RUN"
             elif row["decision"]=="FAILED" and status=="FAIL":
@@ -224,7 +224,7 @@ def review_record(root,run,plan,seal,jobs,gate,review):
         if not set(asset["feature_ids"])&feature_ids:
             continue
         actual="UNVERIFIED"
-        if gate["status"]=="PASS" and gate.get("runtime_identity")=="RECORDED_MATCH" and model["asset_states"][aid]!="STALE":
+        if gate["status"]=="PASS" and gate.get("runtime_identity") in {"RECORDED_MATCH","REVIEWED_NATIVE"} and model["asset_states"][aid]!="STALE":
             status,files=native(run,jobs,gate,mapping["job"],mapping["case"])
             proof.update(files)
             if status=="PASS" and all(states.get(x)=="VERIFIED_IN_RUN" for x in asset["feature_ids"]):

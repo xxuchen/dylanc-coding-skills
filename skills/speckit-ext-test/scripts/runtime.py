@@ -60,7 +60,13 @@ def contract(root,run,plan):
                       all(model["features"][f]["entrypoints"] for f in selected),
                       "managed service or unknown entrypoints require reviewed runtime identity")
         return None
-    k.fields(spec,("schema_version","config_sha256","components","review","review_sha256","external_segments"),("data_fixture","build_checks","job_targets",))
+    native=spec.get("mode")=="native"
+    if native:
+        k.fields(spec,("schema_version","mode","config_sha256","inputs","jobs","review","review_sha256","external_segments"))
+        r.require(not configured.get("runtime_identity_required") or configured.get("runtime_evidence_mode")=="native",
+                  "project requires instrumented runtime; native evidence needs explicit project policy")
+    else:
+        k.fields(spec,("schema_version","config_sha256","components","review","review_sha256","external_segments"),("data_fixture","build_checks","job_targets",))
     r.require(spec["schema_version"]==1,"unsupported runtime contract")
     r.require(config_path.resolve()==config_path and r.digest(config_path)==spec["config_sha256"],"runtime config drift")
     env=configured.get("environment",{})
@@ -92,6 +98,8 @@ def contract(root,run,plan):
             k.fields(ev,("job","artifact"))
             r.require(any(j["id"]==ev["job"] and ev["artifact"] in j.get("artifacts",[]) for j in plan["jobs"]),
                       "required sandbox segment needs planned native evidence")
+    if native:
+        return native_contract(root,plan,spec,evidence)
     components=spec["components"]
     r.require(isinstance(components,list) and components,"runtime components missing")
     ids=set(); kinds=set()
@@ -138,9 +146,83 @@ def contract(root,run,plan):
         bound["build_checks"]=runtime_assets.validate(root,spec["build_checks"])
     return bound
 
+def native_contract(root,plan,spec,evidence):
+    """Use existing project evidence and real independent review, not an agent-specific protocol.
+    Artifact binding is mechanical. Its meaning and actual environment are reviewed separately.
+    No commands, probes or application changes are invented here.
+    """
+    inputs=spec["inputs"]
+    r.require(isinstance(inputs,dict) and bool(inputs),"native runtime requires reviewed build/config inputs")
+    for name,sha in inputs.items():
+        path=r.safe_path(root,name)
+        r.require(path.is_file() and path.resolve()==path and r.digest(path)==sha,
+                  "native runtime input missing or changed")
+    jobs={j["id"]:j for j in plan["jobs"]}
+    rows=spec["jobs"]
+    r.require(isinstance(rows,dict) and set(rows)==set(jobs),"native runtime review must cover every job")
+    browser={x["job"] for x in plan["browser"].get("cases",[])} if plan["browser"]["required"] else set()
+    live=False
+    for key,row in rows.items():
+        k.fields(row,("kind","artifacts","reason"))
+        k.label(row["reason"],1000)
+        names=row["artifacts"]
+        r.require(isinstance(names,list) and len(set(names))==len(names) and
+                  set(names)<=set(jobs[key].get("artifacts",[])),"native evidence must be planned raw job artifacts")
+        r.require(row["kind"] in {"service","local"},"unknown native job applicability")
+        if row["kind"]=="service":
+            live=True
+            r.require(names,"service job requires actual raw runtime evidence beyond JUnit")
+        else:
+            r.require(key not in browser,"browser job cannot omit runtime evidence")
+        if key in browser:
+            required={x["trace"] for x in plan["browser"]["cases"] if x["job"]==key}
+            r.require(required<=set(names),"native browser runtime evidence requires original case traces")
+    r.require(live,"runtime verification requires at least one actual service job")
+    return {"mode":"native","contract_sha256":canonical(spec),"review_evidence_sha256":r.digest(evidence),
+            "components":[],"inputs":inputs,"jobs":rows,"external_segments":spec["external_segments"]}
+
+
+def native_final(run,bound,plan,seal,review,hashes):
+    """Bind the existing independent final review to actual captured native evidence.
+    A declaration without actual raw artifacts or review provenance cannot pass.
+    This does not mechanically prove arbitrary report semantics.
+    """
+    row=review.get("runtime_native")
+    k.fields(row,("decision","reviewer","provenance","plan_sha256","records","evidence_sha256"))
+    r.require(row["decision"]=="APPROVED" and row["plan_sha256"]==seal["plan_sha256"],
+              "native runtime final review missing or not bound to plan")
+    k.label(row["reviewer"]);k.label(row["provenance"])
+    matrix=r.read_json(r.local_file(run,"test-matrix.json"),10*1024*1024)
+    r.require(row["reviewer"].strip()!=matrix["review"]["designer"].strip(),
+              "native runtime review requires independent reviewer")
+    ev=r.local_file(run,review["review_evidence"])
+    r.require(ev.stat().st_size>0 and r.digest(ev)==row["evidence_sha256"],
+              "native runtime review evidence missing or changed")
+    records={}
+    for key,spec in bound["jobs"].items():
+        path=r.local_file(run,key+".result.json")
+        sha=r.digest(path)
+        record=r.read_json(path)
+        r.require(hashes.get(path.name)==sha and record["job"]==key and
+                  record["plan_sha256"]==seal["plan_sha256"] and record["snapshot"]==seal["snapshot"],
+                  "native runtime job identity not bound to gate")
+        for name in spec["artifacts"]:
+            raw=r.local_file(run,name)
+            r.require(raw.is_file() and raw.stat().st_size>0 and record["artifacts"].get(name)==r.digest(raw),
+                      "native runtime raw evidence absent or changed")
+            hashes[name]=r.digest(raw)
+        records[key]=sha
+    r.require(row["records"]==records,"native runtime review must cover exact current job records")
+    return True
+
+
 def observe(bound,run=None,only=None):
     if bound is None:
         return None
+    if bound.get("mode")=="native":
+        # No fabricated live identity. Actual evidence is supplied by the
+        # original project jobs and separately reviewed after execution.
+        return {"status":"NATIVE_REVIEW_PENDING","contract_sha256":bound["contract_sha256"]}
     opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
     observations={}
     owners={}
@@ -174,6 +256,10 @@ def observe(bound,run=None,only=None):
     return result
 
 def validate_observations(bound,before,after):
+    if bound.get("mode")=="native":
+        expected={"status":"NATIVE_REVIEW_PENDING","contract_sha256":bound["contract_sha256"]}
+        r.require(before==after==expected,"native runtime binding changed")
+        return
     seen=set()
     for item in (before,after):
         r.require(isinstance(item,dict) and item.get("status")=="IDENTITY_MATCH" and
