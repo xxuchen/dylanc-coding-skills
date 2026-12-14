@@ -52,6 +52,15 @@ class ManualSkillContractTests(unittest.TestCase):
                          "delivery_review.py", "workflow_run.py"):
             self.assertNotIn(obsolete, skill)
 
+    def test_legacy_lifecycle_tooling_is_removed_from_skill_package(self):
+        self.assertFalse((SKILL_DIR / "scripts").exists())
+        self.assertFalse((SKILL_DIR / "assets").exists())
+        allowed = {"workflow.md", "requirements.md", "acceptance-matrix.md"}
+        actual = {p.name for p in (SKILL_DIR / "references").iterdir()}
+        self.assertEqual(actual, allowed)
+        self.assertFalse((REPO_ROOT / "extensions/manual").exists())
+        self.assertFalse((REPO_ROOT / "skills/speckit-ext-test/references/manual-handoff.md").exists())
+
     def test_test_skill_does_not_auto_invoke_manual_generation(self):
         test_skill = (REPO_ROOT / "skills/speckit-ext-test/SKILL.md").read_text(encoding="utf-8")
         test_readme = (REPO_ROOT / "skills/speckit-ext-test/README.md").read_text(encoding="utf-8")
