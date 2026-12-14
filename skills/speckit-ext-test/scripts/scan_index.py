@@ -93,7 +93,7 @@ def main():
         root=k.project(args.root)
         run=r.run_directory(root,args.run_id)
         result=refresh(root,run,args.spec_root or ["specs",".specify/bugs",".specify/memory"]) if args.action=="refresh" else page(root,run,args.sha256,args.limit,args.offset)
-        print(json.dumps(result,ensure_ascii=False))
+        print(json.dumps(result,ensure_ascii=True))
         return 0
     except (OSError,ValueError,TypeError,KeyError,AttributeError,subprocess.SubprocessError) as e:
         print("BLOCKED: "+type(e).__name__+"; use ordinary scan and broader review",file=sys.stderr)

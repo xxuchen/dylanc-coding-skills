@@ -262,15 +262,15 @@ def main():
         root=Path(args.root).resolve()
         run=run_directory(root,args.run_id)
         if args.action=="prepare":
-            print(json.dumps(prepare_execution(root,run),ensure_ascii=False))
+            print(json.dumps(prepare_execution(root,run),ensure_ascii=True))
             return 0
         if args.action=="execute":
             value,code=execute_plan(root,run)
-            print(json.dumps(value,ensure_ascii=False))
+            print(json.dumps(value,ensure_ascii=True))
             return code
         if args.action=="gate":
             value,code=capture_gate(root,run)
-            print(json.dumps(value,ensure_ascii=False))
+            print(json.dumps(value,ensure_ascii=True))
             return code
         if args.action=="log-index":
             key=verify.ident(args.job)
@@ -280,7 +280,7 @@ def main():
             # Can diagnose a failed or unfinished run without declaring its evidence verified.
             value=log_index(verify.safe(run,key+".log"))
             value.update(job=key,status="DIAGNOSTIC_ONLY",source=key+".log")
-            print(json.dumps(value,ensure_ascii=False))
+            print(json.dumps(value,ensure_ascii=True))
             return 0
         plan,jobs,seal,gate=verified_gate(root,run)
         gate_hash=verify.digest(run/"gate.json")
@@ -299,7 +299,7 @@ def main():
         else:
             # Summary does not claim the report already exists.
             value["local_report_exists"]=(run/"report.generated.md").is_file()
-        print(json.dumps(value,ensure_ascii=False))
+        print(json.dumps(value,ensure_ascii=True))
         return {"PASS":0,"FAIL":1,"BLOCKED":2}[gate["status"]]
     except (OSError,ValueError,KeyError,TypeError,AttributeError,ET.ParseError,subprocess.SubprocessError,sqlite3.Error) as exc:
         # Avoid echoing arbitrary file contents/URLs from errors on this compact path.

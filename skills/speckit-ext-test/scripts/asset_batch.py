@@ -216,7 +216,7 @@ def main():
             result=apply(root,run,args.request,args.review)
         else:
             result=recover(root,run,args.batch_id,args.review)
-        print(json.dumps(result,ensure_ascii=False))
+        print(json.dumps(result,ensure_ascii=True))
         return 0
     except (OSError,ValueError,KeyError,TypeError,AttributeError,subprocess.SubprocessError) as e:
         print("BLOCKED: "+type(e).__name__+"; inspect local journal",file=sys.stderr)

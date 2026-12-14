@@ -390,7 +390,7 @@ def main():
                 result=trust(root,run,args.target,args.limit,args.offset)
             else:
                 result=inventory(root,run,args.target,args.spec_root or ROOTS) if args.action=="inventory" else record(root,run)
-        print(json.dumps(result,ensure_ascii=False,indent=2))
+        print(json.dumps(result,ensure_ascii=True,indent=2))
         return 0
     except (OSError,ValueError,KeyError,TypeError,AttributeError,subprocess.SubprocessError) as exc:
         print(json.dumps({"status":"BLOCKED","error_type":type(exc).__name__,

@@ -719,7 +719,7 @@ def main():
                     result[key]=page(result[key],args.limit,args.offset)
             else:
                 result=audit(root,model,roots,args.limit,args.offset)
-        print(json.dumps(result,ensure_ascii=False,indent=2))
+        print(json.dumps(result,ensure_ascii=True,indent=2))
         return 2 if result.get("status")=="BLOCKED" else 0
     except (OSError,ValueError,KeyError,TypeError,AttributeError,UnicodeError,subprocess.SubprocessError) as exc:
         print(json.dumps({"status":"BLOCKED","error_type":type(exc).__name__,

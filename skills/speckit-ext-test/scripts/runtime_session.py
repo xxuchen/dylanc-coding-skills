@@ -224,7 +224,7 @@ def main():
                    "note":"Read-only; no stale PID termination. Inspect actual resources."}
         else:
             value=session(root,run)
-        print(json.dumps(value,ensure_ascii=False))
+        print(json.dumps(value,ensure_ascii=True))
         return 2 if value["status"]=="BLOCKED" else 0
     except (OSError,ValueError,KeyError,TypeError,AttributeError,subprocess.SubprocessError) as exc:
         print(json.dumps({"status":"BLOCKED","error_type":type(exc).__name__}),file=sys.stderr)

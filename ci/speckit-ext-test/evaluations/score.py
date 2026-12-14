@@ -310,7 +310,7 @@ def main():
             with args.output.open("x", encoding="utf-8") as f:
                 f.write(content)
         else:
-            print(content, end="")
+            print(json.dumps(result, ensure_ascii=True, indent=2))
     except (ValueError, OSError, KeyError, TypeError) as e:
         p.exit(2, f"invalid input: {e}\n")
 

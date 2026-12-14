@@ -159,7 +159,7 @@ def main():
     p.add_argument("--root",default=".")
     args=p.parse_args()
     try:
-        print(json.dumps(inspect(k.project(args.root)),ensure_ascii=False,indent=2))
+        print(json.dumps(inspect(k.project(args.root)),ensure_ascii=True,indent=2))
         return 0
     except (OSError,ValueError,TypeError,KeyError,AttributeError,subprocess.SubprocessError) as exc:
         print(json.dumps({"status":"BLOCKED","error_type":type(exc).__name__}),file=sys.stderr)

@@ -331,7 +331,7 @@ def main():
         root=k.project(args.root)
         run=r.run_directory(root,args.run_id)
         result=bind_plan(root,run) if args.action=="bind" else prepare(root,run,args.action)
-        print(json.dumps(result,ensure_ascii=False))
+        print(json.dumps(result,ensure_ascii=True))
         return 0
     except (OSError,ValueError,KeyError,TypeError,AttributeError,subprocess.SubprocessError) as e:
         print("BLOCKED: "+type(e).__name__,file=sys.stderr)

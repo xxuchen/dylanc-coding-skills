@@ -540,7 +540,7 @@ def main():
             result["base"]=delta["base"]
             result["head"]=delta["head"]
             result=bounded(result,args.limit,args.offset)
-        print(json.dumps(result,ensure_ascii=False,indent=2))
+        print(json.dumps(result,ensure_ascii=True,indent=2))
         return 0
     except (OSError,ValueError,TypeError,KeyError,AttributeError,subprocess.SubprocessError) as e:
         print(json.dumps({"status":"BLOCKED","error_type":type(e).__name__,

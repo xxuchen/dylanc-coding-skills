@@ -1,5 +1,6 @@
 """Standalone copy smoke: no actual Coding Agent installation claim."""
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -39,6 +40,33 @@ class DeliveryTests(unittest.TestCase):
             out=subprocess.run(cmd,cwd=project,capture_output=True,timeout=30)
             self.assertEqual(out.returncode,0,out.stderr)
             self.assertEqual(config.read_bytes(),original)
+
+
+
+    def test_ascii_console_preserves_chinese_json_values(self):
+        source=Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory(prefix="skill console ") as tmp:
+            project=Path(tmp).resolve()/"中文项目"
+            project.mkdir()
+            subprocess.run(["git","-C",str(project),"init","-q"],check=True)
+            spec=project/"specs"/"中文需求"/"spec.md"
+            spec.parent.mkdir(parents=True)
+            spec.write_text("# 中文需求\nFR-001: Example\n",encoding="utf-8")
+            subprocess.run(["git","-C",str(project),"add","--","specs"],check=True)
+            env=dict(os.environ,PYTHONIOENCODING="ascii")
+            for script,action,expected in (
+                ("setup.py","inventory","tool_catalog"),
+                ("knowledge.py","scan","records"),
+            ):
+                out=subprocess.run([sys.executable,str(source/"scripts"/script),action,
+                                    "--root",str(project)],cwd=project,env=env,
+                                   capture_output=True,timeout=30)
+                self.assertEqual(out.returncode,0,(script,out.stderr))
+                data=json.loads(out.stdout.decode("ascii"))
+                self.assertIn(expected,data)
+                if script=="knowledge.py":
+                    self.assertTrue(any(r["path"]=="specs/中文需求/spec.md"
+                                        for r in data["records"]["items"]))
 
 
 if __name__=="__main__":

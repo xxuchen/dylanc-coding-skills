@@ -331,25 +331,29 @@ def main():
         root = Path(args.root).resolve()
         run = run_directory(root, args.run_id)
         if args.action == "assemble":
-            print(json.dumps(assemble(root,run),ensure_ascii=False))
+            print(json.dumps(assemble(root,run),ensure_ascii=True))
             return 0
         if args.action == "reuse":
             origin=run_directory(root,args.origin_run)
             plan=None if args.target is not None else verify.read(run/"plan.json")
-            print(json.dumps(reuse_candidates(root,origin,run,plan,target=args.target),ensure_ascii=False))
+            print(json.dumps(reuse_candidates(root,origin,run,plan,target=args.target),ensure_ascii=True))
             return 0
         data = verify.read(run / "test-matrix.json")
         if args.action == "mappings":
-            print(json.dumps(derive_mappings(data), ensure_ascii=False, indent=2))
+            print(json.dumps(derive_mappings(data), ensure_ascii=True, indent=2))
             return 0
         plan = verify.read(run / "plan.json")
         if args.action == "preview":
             docs = documents(plan, data, approved=False)
+            # Preserve readable Chinese on Unicode terminals; a legacy pipe
+            # must not crash after a successful design operation.
+            if hasattr(sys.stdout,"reconfigure"):
+                sys.stdout.reconfigure(errors="backslashreplace")
             print(docs["test-plan.md"])
             counts = {a:sum(x["action"]==a for x in data["candidates"]) for a in sorted(plan_review.ACTIONS)}
-            print("候选处置（未验收）：" + json.dumps(counts, ensure_ascii=False))
+            print("候选处置（未验收）：" + json.dumps(counts, ensure_ascii=True))
             return 0
-        print(json.dumps({"documents":materialize(root, run, plan, data),"status":"RENDERED_NOT_FROZEN"},ensure_ascii=False))
+        print(json.dumps({"documents":materialize(root, run, plan, data),"status":"RENDERED_NOT_FROZEN"},ensure_ascii=True))
         return 0
     except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError) as exc:
         print("BLOCKED: " + str(exc), file=sys.stderr)
