@@ -39,6 +39,15 @@ class Stage41Tests(unittest.TestCase):
         self.assertEqual(result.returncode,2,result.stdout+result.stderr)
         self.assertIn("quality floor",result.stderr)
 
+    def test_c02_managed_metric_omission_requires_explicit_approval(self):
+        f=self.fixture(f3.Stage3Tests,"test_bound_gate_positive")
+        plan=f.make_plan()
+        f.bind(plan)
+        verify.quality_binding(f.root,f.run,plan)
+        plan.pop("quality_policy")
+        with self.assertRaisesRegex(ValueError,"missing managed metric"):
+            verify.quality_binding(f.root,f.run,plan)
+
     def test_c02_explicit_policy_bound_and_drift_rejected(self):
         f=self.fixture(fv.GateTests,"test_pass")
         f.plan["metrics"]={"changed_line":{"minimum":80}}

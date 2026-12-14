@@ -16,7 +16,7 @@ import runtime
 import runtime_session as session
 import reconcile as r
 import verify
-from design_fixture import prepare_design
+from design_fixture import prepare_design, approve_fixture_quality
 
 
 SERVER=Path(__file__).resolve().parent/"fixtures"/"runtime_app.py"
@@ -75,6 +75,7 @@ class RuntimeTests(unittest.TestCase):
         self.prepare()
 
     def prepare(self):
+        approve_fixture_quality(self.run,self.plan)
         self.spec["job_targets"]={"api":{"adapter":"python-audit","job_sha256":runtime.canonical(self.f.job),**self.targets}}
         evidence=self.run/"runtime-review.md"
         evidence.write_text("Synthetic safety review of local disposable process",encoding="utf-8")

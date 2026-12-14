@@ -157,36 +157,43 @@ METRIC_FLOORS = {"changed_line": 90, "changed_branch": 85, "core_mutation": 80}
 
 
 def quality_binding(root, run, plan):
-    """Freeze exact approved exceptions for canonical quality floors.
-    Legacy plans without a named metric retain the independent applicability
-    review; absence is not evidence that a metric is inapplicable.
+    """Bind exact pre-freeze quality exceptions and managed applicability.
+    Legacy plans retain original review semantics. Managed plans must account
+    for every canonical metric even when the approved decision is inapplicable.
     """
     metrics = plan.get("metrics", {})
     lowered = {name: {"default": floor, "minimum": metrics[name]["minimum"]}
                for name, floor in METRIC_FLOORS.items()
                if name in metrics and metrics[name]["minimum"] < floor}
+    managed = plan.get("knowledge_binding") is not None or plan.get("runtime_binding") is not None
+    missing = set(METRIC_FLOORS) - set(metrics) if managed else set()
     policy = plan.get("quality_policy")
-    if not lowered and policy is None:
+    if not lowered and not missing and policy is None:
         return None
     if not isinstance(policy, dict) or set(policy) != {"review", "sha256"}:
-        raise ValueError("lower quality floor requires explicit pre-freeze policy approval")
+        raise ValueError("lower quality floor or missing managed metric requires explicit pre-freeze policy approval")
     path = safe(run, policy["review"])
     if path.parent != run or digest(path) != policy["sha256"]:
         raise ValueError("quality policy approval changed")
     review = read(path)
     required = {"schema_version", "decision", "reviewer", "provenance", "target", "baseline",
                 "exceptions", "evidence", "evidence_sha256", "reason"}
-    if (set(review) != required or type(review["schema_version"]) is not int or
+    if (not required<=set(review)<=required|{"omissions"} or type(review["schema_version"]) is not int or
             review["schema_version"] != 1 or review["decision"] != "APPROVED" or
             review["exceptions"] != lowered or review["target"] != plan["target"] or
             review["baseline"] != plan["baseline"] or
             any(not isinstance(review[x], str) or not review[x].strip()
                 for x in ("reviewer", "provenance", "reason"))):
         raise ValueError("quality exception approval does not bind exact thresholds and scope")
+    omissions = review.get("omissions", {})
+    if (not isinstance(omissions, dict) or set(omissions) != missing or
+            any(not isinstance(x, str) or not x.strip() for x in omissions.values())):
+        raise ValueError("managed metric omissions require exact approved applicability rationale")
     ev = safe(run, review["evidence"])
     if ev.parent != run or ev == path or not ev.is_file() or not ev.stat().st_size or digest(ev) != review["evidence_sha256"]:
         raise ValueError("quality exception approval evidence missing or changed")
-    return {"review_sha256": digest(path), "evidence_sha256": digest(ev), "exceptions": lowered}
+    return {"review_sha256": digest(path), "evidence_sha256": digest(ev), "exceptions": lowered,
+            "omissions": sorted(omissions)}
 
 
 def plan_jobs(plan, run, root):

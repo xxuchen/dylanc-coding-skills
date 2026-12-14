@@ -73,6 +73,8 @@ def execute(case,output):
               "view":"target","feature_ids":["F1"],"requirement_ids":["R1","R2"],
               "review":"scope.review.json","extra_inputs":["local.json"],"baseline_run":"baseline",
               "asset_records":["asset-change-change1.json"]}
+        from design_fixture import approve_fixture_quality
+        approve_fixture_quality(f.run,plan)
         facts=sc.facts(f.root,plan,spec,f.model())
         assert f.test in facts["test_changes"],facts
         r.write_new(f.run/"scope.facts.json",facts)

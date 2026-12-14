@@ -15,7 +15,7 @@ import reconcile as r
 import assets as a
 import scope_contract as sc
 import verify
-from design_fixture import prepare_design
+from design_fixture import prepare_design, approve_fixture_quality
 
 
 class Stage3Tests(unittest.TestCase):
@@ -31,9 +31,9 @@ class Stage3Tests(unittest.TestCase):
         self.put("specs/amend/spec.md","FR-001 price 90\n")
         self.put("decisions/approval.md","Synthetic approved authority only\n")
         self.put("decisions/review.md","Synthetic review only\n")
-        self.put("src/Quote.java","@PostMapping(\"/quote\")\n")
-        self.put("src/Order.java","@PostMapping(\"/order\")\n")
-        self.put("src/Bol.java","@PostMapping(\"/bol\")\n")
+        self.put("src/Quote.java","class Quote {}\n")
+        self.put("src/Order.java","class Order {}\n")
+        self.put("src/Bol.java","class Bol {}\n")
         self.test="tests/quote.spec.ts"
         self.old="const locator='old';\nexpect(price).toBe(100);\nexpect(currency).toBe('USD');\n"
         self.put(self.test,self.old)
@@ -336,6 +336,7 @@ class Stage3Tests(unittest.TestCase):
         return plan
 
     def bind(self,plan):
+        approve_fixture_quality(self.run,plan)
         evidence=self.run/"scope-evidence.md"
         evidence.write_text("Synthetic scope review only",encoding="utf-8")
         spec={"schema_version":1,"mode":"catalog","catalog_sha256":r.catalog_hash(self.root),

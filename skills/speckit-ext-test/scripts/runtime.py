@@ -56,7 +56,9 @@ def contract(root,run,plan):
             model=k.validate(root,k.read_catalog(root,k.CATALOG))
             selected=k.refs(knowledge["feature_ids"],set(model["features"]))
             kinds={e["kind"] for f in selected for e in model["features"][f]["entrypoints"]}
-            r.require(not kinds-{"module"},"managed service entrypoints require reviewed runtime identity")
+            r.require(not plan.get("browser",{}).get("required") and not kinds-{"module"} and
+                      all(model["features"][f]["entrypoints"] for f in selected),
+                      "managed service or unknown entrypoints require reviewed runtime identity")
         return None
     k.fields(spec,("schema_version","config_sha256","components","review","review_sha256","external_segments"),("data_fixture","build_checks","job_targets",))
     r.require(spec["schema_version"]==1,"unsupported runtime contract")
