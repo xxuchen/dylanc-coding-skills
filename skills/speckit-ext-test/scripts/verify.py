@@ -577,8 +577,10 @@ def gate(root, run, plan, jobs, seal):
     if seal.get("knowledge_binding") is not None:
         result["knowledge_binding"] = seal["knowledge_binding"]
     if seal.get("runtime_binding") is not None:
-        matched="REVIEWED_NATIVE" if seal["runtime_binding"].get("mode")=="native" else "RECORDED_MATCH"
-        result["runtime_identity"] = matched if not failures and not blocked and counts["jobs"]["passed"] == counts["jobs"]["total"] else "UNVERIFIED"
+        if seal["runtime_binding"].get("mode")=="native":
+            result["runtime_identity"] = "REVIEWED_NATIVE" if not failures and not blocked and counts["jobs"]["passed"] == counts["jobs"]["total"] else "UNVERIFIED"
+        else:
+            result["runtime_identity"] = "RECORDED_MATCH" if not any("runtime " in x for x in blocked) and counts["jobs"]["passed"] == counts["jobs"]["total"] else "UNVERIFIED"
     return result
 
 

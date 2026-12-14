@@ -90,7 +90,7 @@ def compact(plan,gate,run):
     def page(rows):
         return {"items":rows[:LIMIT],"total":len(rows),"omitted":max(0,len(rows)-LIMIT)}
     return {"status":gate["status"],"run_id":run.name,"snapshot":gate["snapshot"],
-            "counts":gate["counts"],"test_design":gate["test_design"],"nonpassing_jobs":page(nonpass),
+            "counts":gate["counts"],"test_design":gate["test_design"],"runtime_identity":gate.get("runtime_identity","NOT_BOUND"),"nonpassing_jobs":page(nonpass),
             "nonpassing_browser":page(browser),"failed_metrics":page(metrics),
             "failure_count":len(gate["failures"]),"blocked_count":len(gate["blocked"]),
             "full_gate":"gate.json","local_report":"report.generated.md",

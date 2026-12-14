@@ -1,6 +1,10 @@
-# Project verification knowledge (stage 2 candidate)
+# Project verification knowledge
 
-The catalog remains advisory; its query commands are read-only. Stage 3 provides explicit reviewed publication and freeze binding via [reconciliation](reconciliation.md). Runtime proof is still under development. It never creates approval, tests, a gate or a PASS; no FRESH/VALID claim is produced in this stage. The existing acceptance workflow remains mandatory even when the catalog has no results. Use only after explicit Skill invocation.
+The catalog remains advisory; its query commands are read-only. Stage 3 provides explicit reviewed publication and freeze binding via [reconciliation](reconciliation.md). The catalog itself never creates approval, tests or PASS. For actual evidence-backed state see maintenance trust; candidate records alone are not FRESH/VALID. The existing acceptance workflow remains mandatory even when the catalog has no results. Use only after explicit Skill invocation.
+
+## Progressive initialization (default)
+
+After the tool-first readiness step, select 3–5 actual high-value features using approved business scope, real entrypoints and project risk (fewer if the project is smaller or safety/readiness limits the sample). Prefer an existing common workflow and a relevant negative/edge case. Do not invent features or make a full project catalog a prerequisite to acceptance. Reuse approved sources, native tests and real safe operation probes. For each seed capture stable feature ID/name, exact approved expectation locator, entrypoint/implementation locator, precondition, actual operation/interface/data evidence and related native test IDs. Record unknown or unverified facts explicitly. Use the existing reviewed publication path; no new file schema. Only execute safe sample operations under init authorization and document actual evidence; init reports readiness and sample status, never feature acceptance PASS. When full independent proof is available in a separately authorized maintenance run, use existing maintain record/trust for verified state. If not available, retain UNVERIFIED and continue with ordinary targeted acceptance. During later feature runs incrementally add affected features and revise stale records. Avoid scanning/reading unrelated source on every run; use prior reviewed candidates and paged lookup, expand on actual uncertainty.
 
 ## Discovery and scope
 
