@@ -5,9 +5,9 @@ description: Explicitly invoked project test initialization (init), readiness di
 
 # Spec-driven verification
 
-Version: 0.4.2-dev (post-test handoff preview and read-only Git finish evidence)
+Version: 0.4.2-dev (read-only Git finish evidence)
 
-Run only on an explicit request to use speckit-ext-test. Otherwise stop without executing tests or installing tools. This is a standalone Agent Skill, with no Spec Kit hooks or changes to official commands. The optional manual continuation below runs only within an already explicitly requested acceptance invocation.
+Run only on an explicit request to use speckit-ext-test. Otherwise stop without executing tests or installing tools. This is a standalone Agent Skill, with no Spec Kit hooks or changes to official commands. It does not invoke operation-manual generation; use speckit-ext-manual separately when needed.
 
 ## Dispatch (manual only)
 
@@ -54,15 +54,6 @@ Read [test design review](references/test-design.md). Treat generated Spec Kit t
 ## Optional Git finish evidence reuse (read-only)
 
 New runs additionally capture a HEAD-independent working-content identity at freeze, job execution and gate. The existing strict HEAD/index/source snapshot and all PASS/FAIL/BLOCKED rules remain unchanged. After committing, an independently invoked Git finish skill can call the installed test runner's `reuse-check --root <project-root> --run-id <exact-run-id>` to validate the original PASS, plan, reviewed sources, artifacts and current clean content. It returns REUSE_CANDIDATE, not a fresh PASS. The consumer still verifies exact target, mandatory coverage, current runtime/build inputs and repository policy. Old runs, changed content, hidden index flags, unsupported layouts or missing/tampered evidence require fresh checks. Never regenerate or edit historical evidence to make it reusable. The test skill does not automatically invoke Git finish.
-
-## Optional post-acceptance manual continuation (default off)
-
-After step 8, only for the explicitly requested feature/bug/module/full acceptance mode, after the actual strict gate returns PASS, the report has been generated and test-owned cleanup completed successfully:
-
-1. Read [post-test manual handoff](references/manual-handoff.md). Check the project-local opt-in; do not install any Skill, edit policy, invoke tests again, or execute arbitrary configured commands. For init, doctor, no arguments, FAIL, BLOCKED, interrupted cleanup or missing gate, stop without starting manual generation.
-2. If opted in and the compatible installed speckit-ext-manual is available, use its post_test.py begin with the exact current run ID and exact gate target. No new user confirmation is needed for this previously enabled continuation, subject to project and host safety policy.
-3. Only READY_FOR_MANUAL authorizes continuation. In the same Agent turn, load the installed manual Skill and execute its full test-backed workflow for the approved mapped Specs, then record the reviewed outcome. Do not merely print a suggested next command. Stop on missing capability, ambiguity, unsafe operation or failed review. Do not automatically resume an interrupted claim or invoke Git finish.
-4. Report the original test outcome separately from the manual outcome. Manual failure does not change the recorded test PASS. No automatic commit, merge, deployment or publication.
 
 ## Non-negotiable constraints
 

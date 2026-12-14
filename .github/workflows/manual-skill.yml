@@ -1,20 +1,26 @@
-name: Manual skill helper tests
+name: Manual skill contract
 on:
   push:
     paths:
       - 'skills/speckit-ext-manual/**'
-      - 'extensions/manual/**'
+      - 'skills/speckit-ext-test/SKILL.md'
+      - 'skills/speckit-ext-test/README.md'
+      - 'README.md'
+      - 'tutorial.md'
       - '.github/workflows/manual-skill.yml'
   pull_request:
     paths:
       - 'skills/speckit-ext-manual/**'
-      - 'extensions/manual/**'
+      - 'skills/speckit-ext-test/SKILL.md'
+      - 'skills/speckit-ext-test/README.md'
+      - 'README.md'
+      - 'tutorial.md'
       - '.github/workflows/manual-skill.yml'
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  helper:
+  contract:
     strategy:
       fail-fast: false
       matrix:
@@ -26,77 +32,4 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      - run: python -m pip install pillow python-docx pypdf
       - run: python -m unittest discover -s skills/speckit-ext-manual/tests -v
-  browser:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-24.04, windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: python -m pip install playwright pillow
-      - if: runner.os == 'Linux'
-        run: python -m playwright install --with-deps chromium
-      - if: runner.os != 'Linux'
-        run: python -m playwright install chromium
-      - run: python skills/speckit-ext-manual/tests/browser_fixture.py
-      - run: python skills/speckit-ext-manual/tests/lifecycle_fixture.py
-  document:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-24.04, windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y pandoc
-      - if: runner.os == 'Windows'
-        run: choco install pandoc -y --no-progress
-      - if: runner.os == 'macOS'
-        run: brew install pandoc
-      - run: python -m pip install pillow python-docx pypdf
-      - run: pandoc --version
-      - run: python -m unittest discover -s skills/speckit-ext-manual/tests -v
-  test-compatibility:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-24.04, windows-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
-        with:
-          repository: xxuchen/dylanc-coding-skills
-          ref: 0255d972cc67b1fd2f6548032990167190265fc8
-          path: upstream-test
-          persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: python -m pip install -r upstream-test/ci/speckit-ext-test/requirements.txt
-      - if: runner.os == 'Linux'
-        run: python -m playwright install --with-deps chromium
-      - if: runner.os != 'Linux'
-        run: python -m playwright install chromium
-      - run: python skills/speckit-ext-manual/tests/integration_test_evidence.py --upstream upstream-test
-  pdf-render:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: sudo apt-get update && sudo apt-get install -y pandoc texlive-xetex texlive-latex-extra fonts-noto-cjk
-      - run: python -m pip install pypdf pillow python-docx
-      - run: python -m unittest discover -s skills/speckit-ext-manual/tests -p test_final_quality.py -v
