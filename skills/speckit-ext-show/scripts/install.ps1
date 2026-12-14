@@ -3,7 +3,9 @@ param(
     [ValidateSet('Global', 'Project')]
     [string]$Scope = 'Global',
     [string]$ProjectPath = (Get-Location).Path,
-    [switch]$Force
+    [switch]$Force,
+    [string]$ProfilePath = $PROFILE.CurrentUserAllHosts,
+    [string]$LocalAppData = $env:LOCALAPPDATA
 )
 
 $ErrorActionPreference = 'Stop'
@@ -16,15 +18,14 @@ if (-not $IsWindows) {
 }
 
 $sourceRoot = Split-Path -Parent $PSScriptRoot
-$profilePath = $PROFILE.CurrentUserAllHosts
 $startMarker = '# >>> speckit-ext-show >>>'
 $endMarker = '# <<< speckit-ext-show <<<'
 
 if ($Scope -eq 'Global') {
-    if ([string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) {
+    if ([string]::IsNullOrWhiteSpace($LocalAppData)) {
         throw '无法确定 LOCALAPPDATA，不能执行全局安装。'
     }
-    $targetRoot = Join-Path $env:LOCALAPPDATA 'DylanC\speckit-ext-show'
+    $targetRoot = Join-Path $LocalAppData 'DylanC\speckit-ext-show'
 }
 else {
     if (-not (Test-Path -LiteralPath $ProjectPath -PathType Container)) {
@@ -93,16 +94,17 @@ function global:speckit {
 # <<< speckit-ext-show <<<
 '@
 
-$profileDirectory = Split-Path -Parent $profilePath
+$profileDirectory = Split-Path -Parent $ProfilePath
 New-Item -ItemType Directory -Path $profileDirectory -Force -ErrorAction Stop | Out-Null
 $profileContent = ''
-if (Test-Path -LiteralPath $profilePath -PathType Leaf) {
-    $profileContent = [System.IO.File]::ReadAllText($profilePath, [System.Text.Encoding]::UTF8)
+if (Test-Path -LiteralPath $ProfilePath -PathType Leaf) {
+    $profileContent = [System.IO.File]::ReadAllText($ProfilePath, [System.Text.Encoding]::UTF8)
 }
 
 $managedPattern = [regex]::Escape($startMarker) + '[\s\S]*?' + [regex]::Escape($endMarker)
 if ($profileContent -match [regex]::Escape($startMarker)) {
-    $profileContent = [regex]::Replace($profileContent, $managedPattern, $profileBlock.TrimEnd())
+    $replacement = [System.Text.RegularExpressions.MatchEvaluator]{ param($match) return $profileBlock.TrimEnd() }
+    $profileContent = [regex]::Replace($profileContent, $managedPattern, $replacement)
 }
 else {
     if (-not [string]::IsNullOrWhiteSpace($profileContent)) {
@@ -111,9 +113,9 @@ else {
     $profileContent += $profileBlock
 }
 
-[System.IO.File]::WriteAllText($profilePath, $profileContent + [Environment]::NewLine, [System.Text.UTF8Encoding]::new($false))
+[System.IO.File]::WriteAllText($ProfilePath, $profileContent + [Environment]::NewLine, [System.Text.UTF8Encoding]::new($false))
 
 Write-Host "speckit-ext-show CLI 安装完成（$Scope）。"
 Write-Host "安装目录：$targetRoot"
-Write-Host "PowerShell Profile：$profilePath"
+Write-Host "PowerShell Profile：$ProfilePath"
 Write-Host '请重新打开 PowerShell 7，或执行 . $PROFILE.CurrentUserAllHosts 后使用 speckit show。'

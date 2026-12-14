@@ -3,7 +3,9 @@ param(
     [ValidateSet('Global', 'Project')]
     [string]$Scope = 'Global',
     [string]$ProjectPath = (Get-Location).Path,
-    [switch]$RemoveDispatcher
+    [switch]$RemoveDispatcher,
+    [string]$ProfilePath = $PROFILE.CurrentUserAllHosts,
+    [string]$LocalAppData = $env:LOCALAPPDATA
 )
 
 $ErrorActionPreference = 'Stop'
@@ -16,10 +18,10 @@ if (-not $IsWindows) {
 }
 
 if ($Scope -eq 'Global') {
-    if ([string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) {
+    if ([string]::IsNullOrWhiteSpace($LocalAppData)) {
         throw '无法确定 LOCALAPPDATA。'
     }
-    $targetRoot = Join-Path $env:LOCALAPPDATA 'DylanC\speckit-ext-show'
+    $targetRoot = Join-Path $LocalAppData 'DylanC\speckit-ext-show'
 }
 else {
     if (-not (Test-Path -LiteralPath $ProjectPath -PathType Container)) {
@@ -38,15 +40,14 @@ else {
 }
 
 if ($RemoveDispatcher) {
-    $profilePath = $PROFILE.CurrentUserAllHosts
     $startMarker = '# >>> speckit-ext-show >>>'
     $endMarker = '# <<< speckit-ext-show <<<'
 
-    if (Test-Path -LiteralPath $profilePath -PathType Leaf) {
-        $profileContent = [System.IO.File]::ReadAllText($profilePath, [System.Text.Encoding]::UTF8)
+    if (Test-Path -LiteralPath $ProfilePath -PathType Leaf) {
+        $profileContent = [System.IO.File]::ReadAllText($ProfilePath, [System.Text.Encoding]::UTF8)
         $managedPattern = [regex]::Escape($startMarker) + '[\s\S]*?' + [regex]::Escape($endMarker) + '\s*'
         $updatedContent = [regex]::Replace($profileContent, $managedPattern, '')
-        [System.IO.File]::WriteAllText($profilePath, $updatedContent, [System.Text.UTF8Encoding]::new($false))
+        [System.IO.File]::WriteAllText($ProfilePath, $updatedContent, [System.Text.UTF8Encoding]::new($false))
     }
 
     $currentCommand = Get-Command speckit -ErrorAction SilentlyContinue

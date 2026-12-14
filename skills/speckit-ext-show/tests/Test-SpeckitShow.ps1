@@ -158,6 +158,54 @@ try {
     $plainRoot = Get-SpeckitProjectRoot -StartPath $plainProject
     Assert-True -Condition ($null -eq $plainRoot) -Message '非 Spec Kit Git 项目应识别为无项目根目录'
 
+    $existingSpeckitCommand = Get-Command speckit -ErrorAction SilentlyContinue
+    if ($null -eq $existingSpeckitCommand) {
+        $originalLocalAppData = $env:LOCALAPPDATA
+        $fakeLocalAppData = Join-Path $testRoot 'fake-localappdata'
+        $fakeProfilePath = Join-Path $testRoot 'profile\Microsoft.PowerShell_profile.ps1'
+        $installScript = Join-Path $skillRoot 'scripts\install.ps1'
+        $uninstallScript = Join-Path $skillRoot 'scripts\uninstall.ps1'
+        $env:LOCALAPPDATA = $fakeLocalAppData
+
+        try {
+            & $installScript -Scope Global -LocalAppData $fakeLocalAppData -ProfilePath $fakeProfilePath
+            $globalCliPath = Join-Path $fakeLocalAppData 'DylanC\speckit-ext-show\scripts\speckit-show.ps1'
+            Assert-True -Condition (Test-Path -LiteralPath $globalCliPath -PathType Leaf) -Message '全局安装应复制 CLI 文件'
+            $profileText = [System.IO.File]::ReadAllText($fakeProfilePath)
+            Assert-Equal -Actual ([regex]::Matches($profileText, '# >>> speckit-ext-show >>>').Count) -Expected 1 -Message '全局安装应注册一个 Profile 分发器'
+
+            & $installScript -Scope Global -LocalAppData $fakeLocalAppData -ProfilePath $fakeProfilePath -Force
+            $profileText = [System.IO.File]::ReadAllText($fakeProfilePath)
+            Assert-Equal -Actual ([regex]::Matches($profileText, '# >>> speckit-ext-show >>>').Count) -Expected 1 -Message '全局升级不得重复写入 Profile 分发器'
+
+            & $installScript -Scope Project -ProjectPath $projectRoot -LocalAppData $fakeLocalAppData -ProfilePath $fakeProfilePath
+            $projectCliPath = Join-Path $projectRoot '.specify\tools\speckit-ext-show\scripts\speckit-show.ps1'
+            Assert-True -Condition (Test-Path -LiteralPath $projectCliPath -PathType Leaf) -Message '项目级安装应复制 CLI 文件'
+            . $fakeProfilePath
+
+            $projectDispatchOutput = (& speckit show spec | Out-String)
+            Assert-True -Condition ($projectDispatchOutput.Contains('001-auth')) -Message 'Profile 分发器应优先调用项目级 CLI'
+
+            & $uninstallScript -Scope Project -ProjectPath $projectRoot -LocalAppData $fakeLocalAppData -ProfilePath $fakeProfilePath
+            Assert-True -Condition (-not (Test-Path -LiteralPath $projectCliPath)) -Message '项目级卸载应移除项目 CLI'
+            Assert-True -Condition ((Test-Path -LiteralPath $fakeProfilePath) -and ([System.IO.File]::ReadAllText($fakeProfilePath).Contains('# >>> speckit-ext-show >>>'))) -Message '项目级卸载默认应保留 Profile 分发器'
+
+            $globalDispatchOutput = (& speckit show spec | Out-String)
+            Assert-True -Condition ($globalDispatchOutput.Contains('001-auth')) -Message '项目 CLI 卸载后应回退到全局 CLI'
+
+            & $uninstallScript -Scope Global -LocalAppData $fakeLocalAppData -ProfilePath $fakeProfilePath -RemoveDispatcher
+            Assert-True -Condition (-not (Test-Path -LiteralPath $globalCliPath)) -Message '全局卸载应移除全局 CLI'
+            Assert-True -Condition (-not ([System.IO.File]::ReadAllText($fakeProfilePath).Contains('# >>> speckit-ext-show >>>'))) -Message 'RemoveDispatcher 应移除 Profile 分发器'
+            Assert-True -Condition ($null -eq (Get-Command speckit -ErrorAction SilentlyContinue)) -Message '移除分发器后当前会话不应保留 speckit 函数'
+        }
+        finally {
+            $env:LOCALAPPDATA = $originalLocalAppData
+        }
+    }
+    else {
+        Write-Warning '检测到当前会话已有 speckit 命令，跳过安装器集成测试以避免覆盖用户命令。'
+    }
+
     Write-Host "PASS: $script:assertionCount assertions"
 }
 finally {
