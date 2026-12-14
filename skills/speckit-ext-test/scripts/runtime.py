@@ -33,6 +33,7 @@ def endpoint(value):
 def contract(root,run,plan):
     spec=plan.get("runtime_binding")
     config_path=root/CONFIG
+    r.require(config_path.resolve()==config_path,"redirected runtime config")
     configured=r.read_json(config_path) if config_path.is_file() else {}
     if spec is None:
         r.require(not configured.get("runtime_identity_required"),
@@ -42,7 +43,7 @@ def contract(root,run,plan):
     r.require(spec["schema_version"]==1,"unsupported runtime contract")
     r.require(config_path.resolve()==config_path and r.digest(config_path)==spec["config_sha256"],"runtime config drift")
     env=configured.get("environment",{})
-    r.require(env.get("mode","development") in {"development","isolated-test"} and
+    r.require(isinstance(env,dict) and env.get("mode") in {"development","isolated-test"} and
               str(env.get("name","")).lower() not in {"prod","production","live"},"unsafe environment")
     if env.get("mode")=="isolated-test":
         r.require(env.get("approved") is True and bool(env.get("approval_reference")),"isolated environment approval missing")
@@ -57,16 +58,24 @@ def contract(root,run,plan):
     r.require(evidence!=review_path and evidence.stat().st_size>0 and r.digest(evidence)==review["evidence_sha256"],"runtime evidence missing")
     segments=spec["external_segments"]
     r.require(isinstance(segments,list),"external segments must be explicit")
+    segment_ids=set()
     for s in segments:
-        k.fields(s,("id","required_real","mode"))
-        k.ident(s["id"])
+        k.fields(s,("id","required_real","mode"),("evidence",))
+        sid=k.ident(s["id"])
+        r.require(sid not in segment_ids,"duplicate external segment")
+        segment_ids.add(sid)
         r.require(type(s["required_real"]) is bool and s["mode"] in {"sandbox","simulated","not_applicable"},"unsafe external segment")
         r.require(not s["required_real"] or s["mode"]=="sandbox","required external real segment absent")
+        if s["required_real"]:
+            ev=s.get("evidence")
+            k.fields(ev,("job","artifact"))
+            r.require(any(j["id"]==ev["job"] and ev["artifact"] in j.get("artifacts",[]) for j in plan["jobs"]),
+                      "required sandbox segment needs planned native evidence")
     components=spec["components"]
     r.require(isinstance(components,list) and components,"runtime components missing")
     ids=set(); kinds=set()
     for c in components:
-        k.fields(c,("id","kind","url","expected","inputs"))
+        k.fields(c,("id","kind","url","expected","inputs"),("launch",))
         key=k.ident(c["id"])
         r.require(key not in ids and c["kind"] in KINDS,"duplicate or unknown component")
         ids.add(key);kinds.add(c["kind"])
@@ -81,6 +90,16 @@ def contract(root,run,plan):
             r.require(p.is_file() and r.digest(p)==digest,"runtime build/source input drift")
         r.require(expected["build"]==canonical(c["inputs"]),"build identity not bound to reviewed input files")
         r.require(expected["config"]==spec["config_sha256"],"effective config identity mismatch")
+        if "launch" in c:
+            launch=c["launch"]
+            k.fields(launch,("argv","cwd","executable_sha256","startup_timeout","foreground_single_process"))
+            argv=launch["argv"]
+            r.require(isinstance(argv,list) and argv and all(isinstance(x,str) and x and "\x00" not in x for x in argv),"invalid launch arguments")
+            exe=Path(argv[0])
+            r.require(exe.is_absolute() and exe.is_file() and r.digest(exe)==launch["executable_sha256"],"launch executable identity mismatch")
+            cwd=root if launch["cwd"]=="." else k.direct(root,launch["cwd"])
+            r.require(cwd.is_dir() and launch["foreground_single_process"] is True,"only reviewed foreground single-process launch supported")
+            r.require(type(launch["startup_timeout"]) is int and 1<=launch["startup_timeout"]<=120,"invalid startup timeout")
     if plan.get("browser",{}).get("required"):
         r.require({"frontend","backend"}<=kinds,"Web identity requires frontend and backend")
         base=plan["browser"].get("base_url")
@@ -89,14 +108,23 @@ def contract(root,run,plan):
         r.require(any(c["kind"]=="frontend" and urllib.parse.urlsplit(c["url"]).netloc==u.netloc for c in components),"browser target identity mismatch")
     if env.get("database_identity"):
         r.require("database" in kinds,"configured database identity missing")
-    return {"contract_sha256":canonical(spec),"review_evidence_sha256":r.digest(evidence),"components":components}
+    return {"contract_sha256":canonical(spec),"review_evidence_sha256":r.digest(evidence),"components":components,"external_segments":segments}
 
-def observe(bound):
+def observe(bound,run=None,only=None):
     if bound is None:
         return None
     opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
     observations={}
+    owners={}
+    if any("launch" in c for c in bound["components"]):
+        r.require(run is not None,"owned services require a live session")
+        record=r.read_json(r.local_file(run,"runtime.session.json"))
+        r.require(record["contract_sha256"]==bound["contract_sha256"] and not (run/"runtime.cleanup.json").exists(),
+                  "runtime session identity mismatch or closed")
+        owners=record["owners"]
     for c in bound["components"]:
+        if only is not None and c["id"] not in only:
+            continue
         nonce=uuid.uuid4().hex
         url=c["url"]+"?challenge="+nonce
         with opener.open(urllib.request.Request(url,headers={"Accept":"application/json","Cache-Control":"no-cache"}),timeout=5) as response:
@@ -104,10 +132,14 @@ def observe(bound):
             raw=response.read(16385)
             r.require(len(raw)<=16384,"identity response oversized")
         data=json.loads(raw)
-        k.fields(data,("challenge","build","config","target","instance"))
+        k.fields(data,("challenge","build","config","target","instance"),("pid",))
         r.require(data["challenge"]==nonce,"stale or fabricated static identity response")
-        r.require({a:b for a,b in data.items() if a!="challenge"}==c["expected"],"actual runtime identity mismatch")
+        r.require({a:b for a,b in data.items() if a not in {"challenge","pid"}}==c["expected"],"actual runtime identity mismatch")
+        if "launch" in c:
+            r.require(type(data.get("pid")) is int and data["pid"]==owners.get(c["id"]),"response does not identify owned direct process")
         observations[c["id"]]={"identity_sha256":canonical(c["expected"]),"challenge_sha256":r.sha(nonce.encode())}
+        if "launch" in c:
+            observations[c["id"]]["pid"]=data["pid"]
     return {"status":"IDENTITY_MATCH","contract_sha256":bound["contract_sha256"],"components":observations}
 
 def validate_observations(bound,before,after):
@@ -124,11 +156,51 @@ def validate_observations(bound,before,after):
                       isinstance(challenge,str) and k.HASH.fullmatch(challenge) and challenge not in seen,
                       "runtime observation mismatch or reused challenge")
             seen.add(challenge)
+            if "launch" in c:
+                r.require(type(record.get("pid")) is int and record["pid"]>0 and before["components"][c["id"]].get("pid")==record["pid"],"owned process identity changed")
+
+
+def validate_completion(run,bound,jobs,hashes):
+    owned={c["id"] for c in bound["components"] if "launch" in c}
+    if owned:
+        session_path=r.local_file(run,"runtime.session.json")
+        cleanup_path=r.local_file(run,"runtime.cleanup.json")
+        r.require(not (run/"runtime.pending.json").exists(),"unresolved runtime session")
+        session=r.read_json(session_path)
+        cleanup=r.read_json(cleanup_path)
+        r.require(session["contract_sha256"]==bound["contract_sha256"] and
+                  cleanup["session_sha256"]==r.digest(session_path) and
+                  cleanup["status"]=="DIRECT_CHILDREN_STOPPED" and
+                  set(session["owners"])==owned and set(cleanup["components"])==owned,
+                  "runtime cleanup record mismatch")
+        for cid in owned:
+            row=cleanup["components"][cid]
+            r.require(row["pid"]==session["owners"][cid] and row["exited"] is True and
+                      row["endpoint_closed"] is True,"owned component cleanup unconfirmed")
+            name="runtime-"+cid+".log"
+            log=r.local_file(run,name)
+            r.require(r.digest(log)==row["log_sha256"],"runtime log changed")
+            hashes[name]=row["log_sha256"]
+        for key in jobs:
+            record=r.read_json(r.local_file(run,key+".result.json"))
+            for side in ("runtime_before","runtime_after"):
+                r.require(all(record[side]["components"][cid]["pid"]==session["owners"][cid] for cid in owned),
+                          "job evidence not from owned session")
+        hashes[session_path.name]=r.digest(session_path)
+        hashes[cleanup_path.name]=r.digest(cleanup_path)
+    for seg in bound["external_segments"]:
+        if seg["required_real"]:
+            ev=seg["evidence"]
+            record=r.read_json(r.local_file(run,ev["job"]+".result.json"))
+            path=r.local_file(run,ev["artifact"])
+            r.require(record["exit_code"]==0 and path.stat().st_size>0 and
+                      record["artifacts"][ev["artifact"]]==r.digest(path),"required sandbox artifact unavailable")
+            hashes[path.name]=r.digest(path)
 
 
 def check(root,run,plan):
     bound=contract(root,run,plan)
-    return bound,observe(bound)
+    return bound,observe(bound,run)
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)

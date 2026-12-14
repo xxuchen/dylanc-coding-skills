@@ -279,7 +279,7 @@ def execute(root, run, job, seal):
     start = stamp()
     reuse_before = content_snapshot(root) if seal.get("reuse_content") else None
     check_knowledge(root, run, seal)
-    live_before = runtime.observe(check_runtime_contract(root, run, seal))
+    live_before = runtime.observe(check_runtime_contract(root, run, seal),run)
     code, problem = None, None
     with log.open("xb") as output:
         try:
@@ -307,7 +307,7 @@ def execute(root, run, job, seal):
     if seal.get("runtime_binding") is not None:
         value["runtime_before"] = live_before
         try:
-            value["runtime_after"] = runtime.observe(check_runtime_contract(root, run, seal))
+            value["runtime_after"] = runtime.observe(check_runtime_contract(root, run, seal),run)
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             value["runtime_after"] = None
             value["runtime_error"] = "identity unavailable or changed"
@@ -368,6 +368,11 @@ def gate(root, run, plan, jobs, seal):
         except (OSError, ValueError, KeyError, TypeError, ET.ParseError) as e:
             statuses[key] = "BLOCKED"
             blocked.append(key + ": " + str(e))
+    if seal.get("runtime_binding") is not None:
+        try:
+            runtime.validate_completion(run,seal["runtime_binding"],jobs,input_hashes)
+        except (OSError,ValueError,KeyError,TypeError,AttributeError):
+            blocked.append("runtime cleanup or required sandbox evidence missing or inconsistent")
     counts = {}
     for group in ("requirements", "scenarios", "regressions"):
         mapping = plan[group]
@@ -436,7 +441,7 @@ def gate(root, run, plan, jobs, seal):
     if seal.get("knowledge_binding") is not None:
         result["knowledge_binding"] = seal["knowledge_binding"]
     if seal.get("runtime_binding") is not None:
-        result["runtime_identity"] = "RECORDED_MATCH" if seal.get("runtime_binding") is not None and not any("runtime identity" in x for x in blocked) and counts["jobs"]["passed"] == counts["jobs"]["total"] else "UNVERIFIED"
+        result["runtime_identity"] = "RECORDED_MATCH" if seal.get("runtime_binding") is not None and not any("runtime " in x for x in blocked) and counts["jobs"]["passed"] == counts["jobs"]["total"] else "UNVERIFIED"
     return result
 
 
@@ -457,6 +462,7 @@ def reuse_check(root, run, plan, jobs):
         raise ValueError("content or plan changed; run fresh verification")
     check_design(root, run, seal)
     check_knowledge(root, run, seal)
+    check_runtime_contract(root, run, seal)
     recalculated = gate(root, run, plan, jobs, seal)
     if recalculated["status"] != "PASS" or recalculated.get("reuse_content") != identity:
         raise ValueError("original evidence no longer passes")
@@ -465,6 +471,7 @@ def reuse_check(root, run, plan, jobs):
         raise ValueError("original gate or evidence differs from re-evaluation")
     check_design(root, run, seal)
     check_knowledge(root, run, seal)
+    check_runtime_contract(root, run, seal)
     if (content_snapshot(root) != current or git(root, "rev-parse", "HEAD").strip() != head
             or digest(run / "plan.json") != seal["plan_sha256"]
             or git(root, "-c", "core.fsmonitor=false", "status", "--porcelain=v1", "--untracked-files=all").strip()):
@@ -499,7 +506,7 @@ def main():
         design_hashes, source_hashes, design_summary = plan_review.validate(root, run, plan, safe, digest)
         bound = assets.binding(root, run, plan)
         runtime_bound = runtime.contract(root, run, plan)
-        runtime.observe(runtime_bound)
+        runtime.observe(runtime_bound,run)
         seal = {"snapshot": snapshot(root),
                                     "reuse_content": content_snapshot(root),
                                     "plan_sha256": digest(run / "plan.json"), "frozen_at": stamp(),
