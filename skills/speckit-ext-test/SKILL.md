@@ -7,7 +7,7 @@ description: Explicitly invoked project test initialization (init), readiness di
 
 Version: 0.4.2-dev
 
-Run only on an explicit request to use speckit-ext-test. Otherwise stop without executing tests or installing tools. This is a standalone Agent Skill, with no Spec Kit hooks or changes to official commands. The optional manual continuation below runs only within an already explicitly requested acceptance invocation.
+Run only on an explicit request to use speckit-ext-test. Otherwise stop without executing tests or installing tools. This is a standalone Agent Skill, with no Spec Kit hooks or changes to official commands. It does not invoke operation-manual generation; use speckit-ext-manual separately when needed.
 
 ## Dispatch (manual only)
 
