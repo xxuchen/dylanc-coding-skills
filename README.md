@@ -9,13 +9,19 @@ Reusable engineering skills for AI coding agents, including Git workflows, SDD, 
 | Skill | Purpose / 用途 | Status |
 | --- | --- | --- |
 | [speckit-ext-git-finish](skills/speckit-ext-git-finish/SKILL.md) | Verified local commit, merge and branch cleanup / 开发收尾：提交、合并、回归验证、删除临时分支 | v0.1.1 — renamed, runtime validation pending |
-| [speckit-ext-test](skills/speckit-ext-test/SKILL.md) | Spec-driven manual acceptance, real runtime tests and evidence gates / 手动触发规格驱动测试与验收 | v0.4.1-dev — opt-in post-test manual handoff; client validation pending |
+| [speckit-ext-test](skills/speckit-ext-test/SKILL.md) | Spec-driven manual acceptance, real runtime tests and evidence gates / 手动触发规格驱动测试与验收 | v0.4.2-dev — standalone explicit acceptance |
 
-| [speckit-ext-manual](skills/speckit-ext-manual/SKILL.md) | Customer operation manuals / 客户操作手册生成与增量更新 | v0.1.0-dev — acceptance incomplete |
+| [speckit-ext-manual](skills/speckit-ext-manual/SKILL.md) | Current-feature customer operation manuals / 基于当前已实现功能生成客户操作手册 | v0.2.0-dev — simplified workflow; project acceptance pending |
 
 ## Customer manuals / 客户操作手册
 
-Initialize and run speckit-ext-manual after successful feature verification and before Git finish. See [usage](skills/speckit-ext-manual/README.md), [requirements baseline](skills/speckit-ext-manual/references/requirements.md), and [optional Spec Kit adapter](extensions/manual/README.md). Existing test and Git finish skills remain independent.
+Invoke speckit-ext-manual explicitly whenever an operation manual is needed. It inventories the current implementation, documents only usable customer-facing functions, and creates or updates Markdown manuals under `docs/manuals/`. It does not depend on a test PASS, Spec Kit Hook or Git finish.
+
+~~~powershell
+npx skills add xxuchen/dylanc-coding-skills --skill speckit-ext-manual -g -a codex antigravity
+~~~
+
+See [usage](skills/speckit-ext-manual/README.md), [focused requirements](skills/speckit-ext-manual/references/requirements.md) and [workflow](skills/speckit-ext-manual/references/workflow.md).
 
 ## Spec-driven verification / 规格驱动测试
 
