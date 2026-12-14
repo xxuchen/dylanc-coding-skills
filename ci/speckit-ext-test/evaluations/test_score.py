@@ -116,4 +116,66 @@ class Tests(unittest.TestCase):
         with self.assertRaises(ValueError): score(d)
 
 
+
+    def clustered(self):
+        d = example()
+        first = d["pairs"][0]
+        first.update(cluster_id="project-A")
+        first["new"] = record("FAIL", [], ["R1"], 20, True)
+        second = copy.deepcopy(first)
+        second.update(case_id="defect-b", cluster_id="project-B")
+        second["new"] = record("FAIL", ["D1"], ["R1"], 20, True)
+        d["pairs"].append(second)
+        d["pairs"][1]["cluster_id"] = "project-A"
+        return d
+
+    def uncertainty(self, d):
+        return score(d)["strata"][0]["paired_cluster_uncertainty"]
+
+    def test_cluster_intervals_reproducible_and_not_release(self):
+        d = self.clustered()
+        r = self.uncertainty(d)
+        self.assertEqual(r, self.uncertainty(d))
+        self.assertEqual(r["status"], "EXPLORATORY_ONLY")
+        self.assertEqual(r["cluster_count"], 2)
+        self.assertEqual(r["old_miss_rate_95"], [1.0, 1.0])
+        self.assertEqual(r["new_miss_rate_95"], [0.0, 1.0])
+        self.assertEqual(r["miss_rate_difference_95"], [-1.0, 0.0])
+        self.assertFalse(score(d)["release_authorized"])
+
+    def test_replicates_share_cluster(self):
+        d = self.clustered()
+        row = copy.deepcopy(d["pairs"][0])
+        row["replicate"] = 2
+        row["cluster_id"] = "wrong-project"
+        d["pairs"].append(row)
+        with self.assertRaises(ValueError):
+            score(d)
+        row["cluster_id"] = "project-A"
+        self.assertEqual(self.uncertainty(d)["cluster_count"], 2)
+
+    def test_no_cluster_or_single_cluster_unavailable(self):
+        self.assertEqual(self.uncertainty(example())["status"], "UNAVAILABLE")
+        d = self.clustered()
+        d["pairs"][-1]["cluster_id"] = "project-A"
+        r = self.uncertainty(d)
+        self.assertEqual(r["cluster_count"], 1)
+        self.assertIsNone(r["miss_rate_ratio_95"])
+
+    def test_zero_misses_not_fake_zero_width_interval(self):
+        d = self.clustered()
+        d["pairs"][0]["new"]["detected"] = ["D1"]
+        r = self.uncertainty(d)
+        self.assertEqual(r["status"], "UNAVAILABLE")
+        self.assertIsNone(r["new_miss_rate_95"])
+
+    def test_zero_baseline_resamples_not_discarded(self):
+        d = self.clustered()
+        d["pairs"][-1]["old"] = record("FAIL", ["D1"], ["R1"], 100, True)
+        r = self.uncertainty(d)
+        self.assertEqual(r["status"], "EXPLORATORY_ONLY")
+        self.assertLess(r["valid_ratio_draws"], r["draws"])
+        self.assertIsNone(r["miss_rate_ratio_95"])
+
+
 if __name__ == "__main__": unittest.main()
