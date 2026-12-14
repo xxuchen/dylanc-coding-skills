@@ -30,6 +30,14 @@ config=sha((root/".specify/verification/config.json").read_bytes())
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path=urlsplit(self.path)
+        if path.path=="/":
+            raw=b"""<!doctype html><html><head><link rel="icon" href="data:,"></head><body><button id="quote">Quote</button><output id="amount"></output><script>document.querySelector('#quote').onclick=async()=>{const r=await fetch('/quote');document.querySelector('#amount').textContent=(await r.json()).amount;};</script></body></html>"""
+            self.send_response(200)
+            self.send_header("Content-Type","text/html")
+            self.send_header("Content-Length",str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+            return
         if path.path=="/identity":
             value=connection.execute("select target from identity").fetchone()[0]
             payload={"challenge":parse_qs(path.query).get("challenge",[""])[0],
