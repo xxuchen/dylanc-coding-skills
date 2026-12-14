@@ -5,7 +5,7 @@ description: Explicitly invoked project test initialization (init), readiness di
 
 # Spec-driven verification
 
-Version: 0.4.2-dev
+Version: 0.4.2-dev (read-only Git finish evidence)
 
 Run only on an explicit request to use speckit-ext-test. Otherwise stop without executing tests or installing tools. This is a standalone Agent Skill, with no Spec Kit hooks or changes to official commands. It does not invoke operation-manual generation; use speckit-ext-manual separately when needed.
 
@@ -50,6 +50,10 @@ Read [test design review](references/test-design.md). Treat generated Spec Kit t
 6. Before executing final tests, freeze scope, test assets and run plan. Create a unique run under `.specify/verification/runs/<run-id>/`; use the sample project config and plan in assets as starting points. Never commit raw evidence or secrets. Run each planned job with scripts/verify.py; use fresh native JUnit XML for executable requirement/scene mappings. Do not accept invented results, empty suites, skipped mandatory cases or screenshots alone as pass.
 7. Have an independent reviewer inspect specification coverage, actual assertions, impact scope, environment and native evidence. Record review and design evidence. Validate the programmatic gate with scripts/verify.py gate. Preserve the original failure evidence if rerunning; a changed plan or code requires a fresh run.
 8. Generate the human-readable report from actual results and gate JSON. Explain exact failures, missing evidence and remaining risks. Do not mark verified, commit, merge, deploy or close an issue automatically. Stop only services started by this run and remove only test data created by it.
+
+## Optional Git finish evidence reuse (read-only)
+
+New runs additionally capture a HEAD-independent working-content identity at freeze, job execution and gate. The existing strict HEAD/index/source snapshot and all PASS/FAIL/BLOCKED rules remain unchanged. After committing, an independently invoked Git finish skill can call the installed test runner's `reuse-check --root <project-root> --run-id <exact-run-id>` to validate the original PASS, plan, reviewed sources, artifacts and current clean content. It returns REUSE_CANDIDATE, not a fresh PASS. The consumer still verifies exact target, mandatory coverage, current runtime/build inputs and repository policy. Old runs, changed content, hidden index flags, unsupported layouts or missing/tampered evidence require fresh checks. Never regenerate or edit historical evidence to make it reusable. The test skill does not automatically invoke Git finish.
 
 ## Non-negotiable constraints
 

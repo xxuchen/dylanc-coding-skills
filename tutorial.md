@@ -1,6 +1,6 @@
 # DylanC Coding Skills 安装与使用教程
 
-版本：speckit-ext-test v0.4.2-dev / speckit-ext-git-finish v0.1.2 / speckit-ext-manual v0.2.0-dev  
+版本：speckit-ext-test v0.4.2-dev / speckit-ext-git-finish v0.1.3 / speckit-ext-manual v0.2.0-dev  
 更新日期：2026-12-14  
 仓库：https://github.com/xxuchen/dylanc-coding-skills
 
@@ -235,7 +235,7 @@ $speckit-ext-git-finish 将当前开发分支合并回 develop
 
 ### 5.2 执行流程
 
-1. 检查 Git 状态，确认源分支、父分支、变更范围。
+1. 检查 Git 状态、特殊索引标记及完整分支提交历史，确认源分支、父分支、变更范围。
 2. 核对 Spec 和验收条件，提交本次尚未提交的成果。
 3. 合并前对已提交的开发分支执行必需构建及测试一次；已有可证明同树、同有效输入且覆盖所需门禁的通过证据时可复用。
 4. 本地合并至确认的目标分支（默认保留合并提交）。
@@ -243,7 +243,7 @@ $speckit-ext-git-finish 将当前开发分支合并回 develop
 6. 确认提交可达、验证通过、工作区干净且安全后删除本地临时分支。
 7. 输出前后 Commit SHA、Tree SHA、实际执行/复用的测试证据、分支及工作区状态。
 
-注意：Tree SHA 仅代表 Git 跟踪内容。环境、依赖、分支/Commit 相关构建参数变化或项目明确要求重新验证时，仍需执行对应检查。已有 speckit-ext-test PASS 只有在实际证据能对应当前树和必需验收范围时才可复用；FAIL/BLOCKED 不可作为通过依据。
+注意：Tree SHA 仅代表 Git 跟踪内容。环境、依赖、分支/Commit 相关构建参数变化或项目明确要求重新验证时，仍需执行对应检查。已有 speckit-ext-test PASS 只有在实际证据能对应当前树和必需验收范围时才可复用；FAIL/BLOCKED 不可作为通过依据。v0.1.3 配合测试 Skill v0.4.2-dev：自动尝试只读 reuse-check（独立于 HEAD 的内容指纹、原始门禁及证据完整性核验），成功仅代表候选复用；仍需确认构建/测试覆盖、环境、依赖与项目规则。旧证据或核验失败时重新执行必要检查。两项 Skill 均需升级；无需调整 Spec Kit 配置。
 
 ### 5.3 实战示例：完成订单导出开发
 
@@ -340,7 +340,7 @@ npx skills remove speckit-ext-test
 
 ## 8. 验证状态与官方参考
 
-测试 Skill 当前版本为 v0.4.2-dev，具体测试方案门禁、浏览器门禁、工具清单及开发环境复用机制，以仓库最新 CI 和实际客户端验证结果为准。历史验证覆盖：Windows/Linux × Python 3.10/3.12 自测，以及 Windows/Linux 的真实 Chromium + HTTP + SQLite 示例工程和故障注入验证。真实 Coding Agent 的独立协作、复杂企业级项目、依赖自动初始化及各客户端完整安装仍需试点。Git 收尾 Skill 的实际客户端及复杂分支场景也需进一步验证。当前均为工程试点版本。
+测试 Skill v0.2.0 的 GitHub Actions 六个任务均通过；v0.4.0 的新增测试方案门禁、浏览器门禁、工具清单及开发环境复用机制需以最新 CI 和实际客户端验证结果为准。历史验证覆盖：Windows/Linux × Python 3.10/3.12 自测，以及 Windows/Linux 的真实 Chromium + HTTP + SQLite 示例工程和故障注入验证。真实 Coding Agent 的独立协作、复杂企业级项目、依赖自动初始化及各客户端完整安装仍需试点。Git 收尾 Skill 的实际客户端及复杂分支场景也需进一步验证。当前均为工程试点版本。
 
 - [仓库源码](https://github.com/xxuchen/dylanc-coding-skills)
 - [云端验证记录](https://github.com/xxuchen/dylanc-coding-skills/actions/runs/48620063158)
@@ -353,7 +353,7 @@ npx skills remove speckit-ext-test
 
 ## 9. speckit-ext-manual（精简开发预览）
 
-合并到主分支后安装：
+从主分支安装精简开发预览版：
 
 ~~~powershell
 npx skills add xxuchen/dylanc-coding-skills --skill speckit-ext-manual -g -a codex antigravity

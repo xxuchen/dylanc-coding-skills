@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import stat
 import sys
 import xml.etree.ElementTree as ET
 import browser_gate
@@ -81,6 +82,66 @@ def snapshot(root):
             raise ValueError("unsupported tracked directory/submodule: " + name)
         h.update(b"\0")
     return {"head": head.decode(), "fingerprint": h.hexdigest()}
+
+
+def content_snapshot(root):
+    """Optional cross-commit evidence identity; never replaces strict snapshot().
+    Hash the actual working files, including paths and effective modes.
+    Unsupported index/worktree states make reuse unavailable, not a test failure.
+    """
+    try:
+        flags = git(root, "ls-files", "-v", "-z").split(b"\0")
+        if any(row and not row.startswith(b"H ") for row in flags):
+            return None
+        sparse = subprocess.run(["git", "-C", str(root), "config", "--bool",
+                                 "core.sparseCheckout"], capture_output=True, check=False)
+        if sparse.returncode not in (0, 1) or sparse.stdout.strip() == b"true":
+            return None
+        modes = {}
+        for row in git(root, "ls-files", "--stage", "-z").split(b"\0"):
+            if not row:
+                continue
+            meta, name = row.split(b"\t", 1)
+            mode, _, stage = meta.split()
+            if stage != b"0" or mode not in (b"100644", b"100755", b"120000"):
+                return None
+            if name == RUNS.encode() or name.startswith(RUNS.encode() + b"/"):
+                return None  # Never exclude tracked evidence from reuse identity.
+            modes[name] = mode
+        filemode = subprocess.run(["git", "-C", str(root), "config", "--bool",
+                                   "core.filemode"], capture_output=True, check=False)
+        if filemode.returncode not in (0, 1):
+            return None
+        honor_exec = filemode.stdout.strip() != b"false" and os.name != "nt"
+        raw = git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+        h = hashlib.sha256()
+        h.update(b"speckit-content-v1\0")
+        for name in sorted(set(raw.split(b"\0")) - {b""}):
+            if name == RUNS.encode() or name.startswith(RUNS.encode() + b"/"):
+                continue
+            p = root / os.fsdecode(name)
+            # Refuse symlink ancestors, submodules, missing tracked files and
+            # special files rather than guessing their content or semantics.
+            if any(parent.is_symlink() for parent in p.parents if parent != root and parent.is_relative_to(root)):
+                return None
+            if p.is_symlink():
+                mode, value = b"120000", os.fsencode(os.readlink(p))
+            elif p.is_file():
+                mode = (b"100755" if p.stat().st_mode & stat.S_IXUSR else b"100644") if honor_exec else modes.get(name, b"100644")
+                value = digest(p).encode()
+            else:
+                return None
+            if mode not in (b"100644", b"100755", b"120000"):
+                return None
+            if name in modes and modes[name] != mode:
+                return None
+            # Length-prefix variable bytes (including arbitrary symlink targets).
+            for part in (name, mode, value):
+                h.update(len(part).to_bytes(8, "big"))
+                h.update(part)
+        return {"schema": "speckit-content-v1", "sha256": h.hexdigest()}
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
 
 
 def plan_jobs(plan, run, root):
@@ -172,13 +233,18 @@ def frozen(root, run):
     seal = read(run / "freeze.json")
     if digest(run / "plan.json") != seal["plan_sha256"] or snapshot(root) != seal["snapshot"]:
         raise ValueError("plan or source changed; create a fresh run")
+    check_design(root, run, seal)
+    return seal
+
+
+def check_design(root, run, seal):
     for filename in plan_review.FILES:
         if digest(safe(run, filename)) != seal.get("design_sha256", {}).get(filename):
             raise ValueError("reviewed test design changed; create a fresh run: " + filename)
     for path, sha in seal.get("design_source_sha256", {}).items():
         if digest(safe(root, path)) != sha:
             raise ValueError("reviewed source changed; create a fresh run: " + path)
-    return seal
+
 
 
 def execute(root, run, job, seal):
@@ -193,6 +259,7 @@ def execute(root, run, job, seal):
         raise ValueError("stale report; use a new run")
     cwd = safe(root, job.get("cwd", "."))
     start = stamp()
+    reuse_before = content_snapshot(root) if seal.get("reuse_content") else None
     code, problem = None, None
     with log.open("xb") as output:
         try:
@@ -209,18 +276,22 @@ def execute(root, run, job, seal):
     write(record, {"job": key, "plan_sha256": seal["plan_sha256"],
                    "snapshot": seal["snapshot"], "started": start, "finished": stamp(),
                    "exit_code": code, "execution_error": problem,
-                   "artifacts": artifacts, "source_unchanged": snapshot(root) == seal["snapshot"]})
+                   "artifacts": artifacts, "source_unchanged": snapshot(root) == seal["snapshot"],
+                   "reuse_unchanged": bool(reuse_before and reuse_before == seal.get("reuse_content")
+                                           and content_snapshot(root) == reuse_before)})
     return 0 if code == 0 and not problem else 1
 
 
 def gate(root, run, plan, jobs, seal):
     failures, blocked, cases, statuses, input_hashes = [], [], {}, {}, {}
     passed_raw_artifacts = {}
+    reuse_ok = bool(seal.get("reuse_content"))
     for key, job in jobs.items():
         try:
             record = run / (key + ".result.json")
             r = read(record)
             input_hashes[record.name] = digest(record)
+            reuse_ok = reuse_ok and r.get("reuse_unchanged") is True
             if (r["job"] != key or r["plan_sha256"] != seal["plan_sha256"] or
                     r["snapshot"] != seal["snapshot"] or r["source_unchanged"] is not True):
                 raise ValueError("record identity or snapshot mismatch")
@@ -313,6 +384,7 @@ def gate(root, run, plan, jobs, seal):
         blocked.append("review: " + str(e))
     return {"status": "FAIL" if failures else "BLOCKED" if blocked else "PASS",
             "target": plan["target"], "snapshot": seal["snapshot"],
+            "reuse_content": seal.get("reuse_content") if reuse_ok and not failures and not blocked and content_snapshot(root) == seal.get("reuse_content") else None,
             "plan_sha256": seal["plan_sha256"], "counts": counts,
             "job_statuses": statuses, "metrics": actual_metrics, "browser_cases": browser_rows,
             "test_design": seal["test_design"], "design_sha256": seal["design_sha256"],
@@ -321,9 +393,46 @@ def gate(root, run, plan, jobs, seal):
             "evaluated_at": stamp()}
 
 
+def reuse_check(root, run, plan, jobs):
+    """Read-only re-evaluation of original evidence; never mint a new PASS."""
+    if git(root, "-c", "core.fsmonitor=false", "status", "--porcelain=v1",
+           "--untracked-files=all").strip():
+        raise ValueError("reuse requires a clean committed worktree")
+    original = read(run / "gate.json")
+    seal = read(run / "freeze.json")
+    identity = seal.get("reuse_content")
+    if original.get("status") != "PASS" or not identity or original.get("reuse_content") != identity:
+        raise ValueError("no eligible original PASS/content identity; run fresh verification")
+    current = content_snapshot(root)
+    head = git(root, "rev-parse", "HEAD").strip()
+    tree = git(root, "rev-parse", "HEAD^{tree}").strip()
+    if current != identity or digest(run / "plan.json") != seal["plan_sha256"]:
+        raise ValueError("content or plan changed; run fresh verification")
+    check_design(root, run, seal)
+    recalculated = gate(root, run, plan, jobs, seal)
+    if recalculated["status"] != "PASS" or recalculated.get("reuse_content") != identity:
+        raise ValueError("original evidence no longer passes")
+    if ({k: v for k, v in original.items() if k != "evaluated_at"} !=
+            {k: v for k, v in recalculated.items() if k != "evaluated_at"}):
+        raise ValueError("original gate or evidence differs from re-evaluation")
+    check_design(root, run, seal)
+    if (content_snapshot(root) != current or git(root, "rev-parse", "HEAD").strip() != head
+            or digest(run / "plan.json") != seal["plan_sha256"]
+            or git(root, "-c", "core.fsmonitor=false", "status", "--porcelain=v1", "--untracked-files=all").strip()):
+        raise ValueError("source changed during evidence review")
+    return {"status": "REUSE_CANDIDATE", "target": original["target"], "run_id": run.name,
+            "original_snapshot": original["snapshot"], "content": current,
+            "current_commit": head.decode(), "current_tree": tree.decode(),
+            "gate_sha256": digest(run / "gate.json"), "counts": original["counts"],
+            "jobs": [{"id": key, "argv": job["argv"], "cwd": job.get("cwd", "."),
+                      "status": original["job_statuses"][key]} for key, job in jobs.items()],
+            "environment": plan["environment"],
+            "note": "Original evidence only; confirm current required scope, relevant environment and policy before reuse. No tests executed."}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("freeze", "run", "gate"))
+    parser.add_argument("action", choices=("freeze", "run", "gate", "reuse-check"))
     parser.add_argument("--root", default=".")
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--job")
@@ -332,11 +441,15 @@ def main():
     run = safe(root, RUNS + "/" + ident(args.run_id))
     plan = read(run / "plan.json")
     jobs = plan_jobs(plan, run, root)
+    if args.action == "reuse-check":
+        print(json.dumps(reuse_check(root, run, plan, jobs), ensure_ascii=False, indent=2))
+        return 0
     if args.action == "freeze":
         if any((run / name).exists() for name in ("freeze.json", "gate.json")) or any(run.glob("*.result.json")):
             raise ValueError("run already frozen")
         design_hashes, source_hashes, design_summary = plan_review.validate(root, run, plan, safe, digest)
         write(run / "freeze.json", {"snapshot": snapshot(root),
+                                    "reuse_content": content_snapshot(root),
                                     "plan_sha256": digest(run / "plan.json"), "frozen_at": stamp(),
                                     "design_sha256": design_hashes, "design_source_sha256": source_hashes,
                                     "test_design": design_summary})

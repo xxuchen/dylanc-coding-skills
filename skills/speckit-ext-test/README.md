@@ -2,7 +2,7 @@
 
 Spec-driven automated acceptance / 规格驱动自动化验收
 
-Version 0.4.2-dev — autonomous test design review and browser-first acceptance; manual generation is a separate explicitly invoked Skill.
+Version 0.4.2-dev — autonomous test design review and browser-first acceptance; mandatory real browser acceptance, tool-first reporting and shared development environment; real client/project validation pending.
 
 ## Install and invoke
 
@@ -60,3 +60,7 @@ This synthetic fixture suite tests evidence checks, not actual application corre
 [Spec Kit](https://github.com/github/spec-kit) · [Bug workflow](https://github.github.com/spec-kit/guides/bugfix.html) · [Codex Skills](https://developers.openai.com/codex/skills) · [Agent Skills](https://agentskills.io/specification) · [Playwright](https://playwright.dev/docs/intro)
 
 MIT, see LICENSE.
+
+## Git finish evidence reuse
+
+New strict PASS runs include an optional HEAD-independent content identity. The installed runner supports `python <installed-test-skill>/scripts/verify.py reuse-check --root <project-root> --run-id <exact-run-id>`. It is read-only and returns REUSE_CANDIDATE only if the committed clean working content and original reviewed evidence match. This does not relax strict run identity, certify external inputs, or run tests again. Missing, legacy or ineligible evidence requires fresh applicable verification. Upgrade both test and Git finish skills to use the bridge.

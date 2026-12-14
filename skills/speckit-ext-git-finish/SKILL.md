@@ -5,7 +5,7 @@ description: Finish a verified development branch by reviewing and committing sc
 
 # Finishing a Development Branch
 
-Version: 0.1.2
+Version: 0.1.3
 
 Adapted from [Superpowers](https://github.com/obra/superpowers/tree/main/skills/finishing-a-development-branch) by Jesse Vincent (MIT). Upstream SKILL.md blob: fa8aecaf8813f1b19d19996f7957d1b0121f2d9c. See LICENSE in this directory.
 
@@ -25,11 +25,13 @@ Run these read-only checks:
     git rev-parse --absolute-git-dir
     git rev-parse --path-format=absolute --git-common-dir
     git branch --show-current
-    git status --porcelain=v1 --untracked-files=all
+    git -c core.fsmonitor=false status --porcelain=v1 --untracked-files=all
+    git ls-files -v -z
+    git ls-files --stage -z
     git worktree list --porcelain
     git log -5 --oneline
 
-Capture absolute paths, current branch and HEAD SHA. Inspect git status for merge, rebase, cherry-pick, revert, bisect or other unfinished operations. Stop for detached HEAD, unresolved conflicts, or an ongoing operation. If not on a confirmed temporary feature branch, stop; never delete a long-lived or protected branch.
+Capture absolute paths, current branch and HEAD SHA. Use NUL-delimited index output (parse as records, not whitespace-separated paths). Stop on any lowercase ls-files -v tag (assume-unchanged), S/s (skip-worktree), unmerged index stages, sparse checkout, or unsupported index state. Check `git config --bool core.sparseCheckout` (unset is normal). For submodules verify actual recursive worktree state and inputs; if unable, stop. Never silently clear index flags or expand sparse checkout. Repeat index and fsmonitor-disabled status checks on source and target before verification, merge and cleanup, and after hooks. Ordinary status alone is insufficient. Inspect git status for merge, rebase, cherry-pick, revert, bisect or other unfinished operations. Stop for detached HEAD, unresolved conflicts, or an ongoing operation. If not on a confirmed temporary feature branch, stop; never delete a long-lived or protected branch.
 
 Determine the actual branch from which the feature was created. Accept the explicit target supplied by the user, reliable recorded branch-creation metadata, or unambiguous evidence from the current development session. Optionally read a locally recorded parent with:
 
@@ -46,6 +48,15 @@ Check branch-creation evidence, intended scope, and whether feature deletion wou
 ## 2. Establish scope and acceptance gates
 
 Read relevant repository instructions, requirements, acceptance criteria, and the current diff. For Spec Kit, locate the actual feature or bug artifacts from project context; check required tasks and acceptance criteria. Preserve them. Do not treat a checkbox or implementation status as proof of verification. If required work is incomplete, stop.
+
+Audit the complete committed branch scope even if the working tree is clean or Spec Kit already committed. Pin confirmed base/source SHAs and inspect:
+
+    git log --format=oneline <base>..<feature>
+    git diff --name-status <base>...<feature> --
+    git diff --no-ext-diff <base>...<feature> --
+    git log --format=fuller --name-status <base>..<feature>
+
+Review actual patches of introduced commits (including each parent of merge commits using git show -m --no-ext-diff <commit>), not just their summaries or the net diff. Include reverted or deleted files in history review, since merging preserves history. Stop for unrelated, unapproved or sensitive history; do not rewrite it or print secrets. If already merged on re-entry, inspect the recorded original feature range/base instead of assuming an empty range is approved; stop if provenance is insufficient. Repeat the committed-scope review after new commits/hooks and whenever base/source refs change before merge; if the target advances, reassess scope and acceptance gates.
 
 Inspect both unstaged and staged changes and all relevant untracked files:
 
@@ -90,7 +101,15 @@ For each applicable acceptance gate from step 2, record the commit SHA, tree SHA
 
 Default: execute required checks once on the committed feature tree before merge. Reuse a prior successful check only when actual evidence establishes that it tested the same tracked tree and equivalent relevant inputs and covers the current mandatory gate. A different commit SHA alone does not invalidate tree-based evidence. A pre-commit result is eligible only if reliable evidence proves the tested source snapshot exactly matches the committed tree, including the effects of staging and commit hooks. If that identity cannot be established, run the check on the committed tree.
 
-A prior speckit-ext-test PASS may be used as evidence for the Git finish gate only if the underlying run, source snapshot/fingerprint, actual successful jobs, required coverage and relevant environment can be verified against the current tree and acceptance criteria. Do not infer equivalence from the feature name, timestamp, a PASS label, or an unverified report; do not modify that skill's own quality gates or label reused evidence as a new test run. Missing or stale evidence means run the required checks. A known unresolved failure or blocked mandatory gate must be resolved before merge. Honor repository rules that explicitly require a fresh run.
+### 3.2 Optional bridge to speckit-ext-test
+
+If compatible speckit-ext-test (v0.4.2-dev or later supporting reuse-check) is already installed, identify its trusted installed verify.py and the exact original acceptance run ID and target from the current task. Inspect newer matching results; never cherry-pick a stale PASS over an unresolved FAIL/BLOCKED. After the scoped commit and clean/index checks, invoke its read-only command:
+
+    python "<installed-test-skill>/scripts/verify.py" reuse-check --root "<project-root>" --run-id "<exact-run-id>"
+
+Use the actual Python 3.10+ launcher and paths in the current shell. No auto-install, no changes to the test skill's strict gate, no new gate.json and no execution of commands from the evidence. A zero exit with REUSE_CANDIDATE establishes content and evidence eligibility only. Confirm the returned current commit/tree still match HEAD, exact target, plan/actual job coverage and command scope satisfy each current gate, and relevant toolchain, ignored inputs, dependencies, runtime/service state, branch-dependent inputs and freshness/policy are equivalent. Record original run ID, gate digest, content fingerprint, current commit/tree and per-gate rationale. Reuse only proven covered gates; run any missing build/test (a test PASS need not include a production build). If the script is unavailable, legacy, errors, returns nonzero, or identity/scope/environment is uncertain, execute the necessary fresh checks. A known unresolved failure or blocked mandatory gate must be resolved before merge; do not reinterpret it as a pass. Never edit historical evidence or label reused evidence as a new test run.
+
+For any other pre-existing validation evidence use the strict equivalence conditions above; when they cannot be proven, run the checks. Honor required fresh runs.
 
 Ensure HEAD and the worktree remain unchanged and clean after the checks. Git tree identity only covers tracked content, not ignored files, generated artifacts, dependency caches, external services, actual submodule working states, or environment inputs. Verify these where relevant; do not reuse results when they differ or cannot be established as equivalent. If a test produces uncommitted artifacts, stop and report them. A failed mandatory test leaves the source branch intact; do not merge.
 
@@ -152,7 +171,7 @@ Check exit status. Never use -D to work around a refusal. Verify the branch no l
 
 ## 6. Report
 
-Use concise language matching the user. Report source and target branches, feature and resulting base commit/tree SHAs, tree equality, pre/post-merge checks with EXECUTED or REUSED evidence and reasons (including skipped duplicate builds), branch deletion and worktree status, and whether anything was pushed (normally no). Distinguish completed, blocked, failed and deferred actions. Never report a successful test, merge or cleanup without evidence.
+Use concise language matching the user. Report source and target branches, feature and resulting base commit/tree SHAs, tree equality, committed-scope and index review, branch deletion and worktree status, and whether anything was pushed (normally no). For each pre/post-merge gate, show check/command, disposition EXECUTED / REUSED / N/A / BLOCKED / FAILED, actual outcome, evidence/run ID and why it ran or was reused (including missing evidence or changed inputs); distinguish an original PASS from a fresh execution. Do not classify an uncovered check as reused. Distinguish completed, blocked, failed and deferred actions. Never report a successful test, merge or cleanup without evidence.
 
 ## Recovery and repeat invocation
 

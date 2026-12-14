@@ -68,6 +68,79 @@ class GateTests(unittest.TestCase):
         self.run_job()
         self.gate("PASS", 0)
 
+
+    def commit_sources(self):
+        subprocess.run(["git", "-C", str(self.root), "add", "--", ".gitignore", "spec.md"], check=True)
+        subprocess.run(["git", "-C", str(self.root), "commit", "-qm", "fixture sources"], check=True)
+
+    def reuse_fixture(self, commit=True):
+        (self.root / ".gitignore").write_text(".specify/verification/runs/\n", encoding="utf-8")
+        self.freeze()
+        self.run_job()
+        self.gate("PASS", 0)
+        if commit:
+            self.commit_sources()
+
+    def test_reuse_after_commit_same_content(self):
+        self.reuse_fixture()
+        original = (self.run_dir / "gate.json").read_bytes()
+        p = self.call("reuse-check")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        result = json.loads(p.stdout)
+        self.assertEqual(result["status"], "REUSE_CANDIDATE")
+        self.assertNotEqual(result["current_commit"], result["original_snapshot"]["head"])
+        self.assertEqual((self.run_dir / "gate.json").read_bytes(), original)
+        self.assertEqual(self.call("gate").returncode, 2)  # original strict run is still immutable/stale
+
+    def test_reuse_after_empty_commit(self):
+        self.reuse_fixture()
+        subprocess.run(["git", "-C", str(self.root), "commit", "--allow-empty", "-qm", "same tree"], check=True)
+        self.assertEqual(self.call("reuse-check").returncode, 0)
+
+    def test_reuse_rejects_changed_content(self):
+        self.reuse_fixture()
+        (self.root / "spec.md").write_text("different requirement")
+        subprocess.run(["git", "-C", str(self.root), "commit", "-qam", "change"], check=True)
+        self.assertEqual(self.call("reuse-check").returncode, 2)
+
+    def test_reuse_rejects_dirty_worktree(self):
+        self.reuse_fixture()
+        (self.root / "untracked.txt").write_text("extra")
+        self.assertEqual(self.call("reuse-check").returncode, 2)
+
+    def test_reuse_rejects_tampered_artifact(self):
+        self.reuse_fixture()
+        self.report.write_text(self.xml + "\n")
+        self.assertEqual(self.call("reuse-check").returncode, 2)
+
+    def test_reuse_rejects_tampered_gate(self):
+        self.reuse_fixture()
+        data = json.loads((self.run_dir / "gate.json").read_text())
+        data["counts"]["jobs"]["passed"] = 99
+        self.put("gate.json", data)
+        self.assertEqual(self.call("reuse-check").returncode, 2)
+
+    def test_reuse_rejects_legacy_evidence(self):
+        self.reuse_fixture()
+        data = json.loads((self.run_dir / "freeze.json").read_text())
+        data.pop("reuse_content")
+        self.put("freeze.json", data)
+        self.assertEqual(self.call("reuse-check").returncode, 2)
+
+    def test_reuse_rejects_hidden_index_flags(self):
+        self.reuse_fixture()
+        for flag, undo in (("--assume-unchanged", "--no-assume-unchanged"), ("--skip-worktree", "--no-skip-worktree")):
+            subprocess.run(["git", "-C", str(self.root), "update-index", flag, "spec.md"], check=True)
+            self.assertEqual(self.call("reuse-check").returncode, 2)
+            subprocess.run(["git", "-C", str(self.root), "update-index", undo, "spec.md"], check=True)
+
+    def test_reuse_rejects_failed_gate(self):
+        (self.root / ".gitignore").write_text(".specify/verification/runs/\n", encoding="utf-8")
+        self.freeze()
+        self.gate("BLOCKED", 2)
+        self.commit_sources()
+        self.assertEqual(self.call("reuse-check").returncode, 2)
+
     def test_browser_required_for_web_project(self):
         (self.root / "App.vue").write_text("<template>fixture</template>")
         self.put("plan.json", self.plan)
