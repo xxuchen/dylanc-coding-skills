@@ -55,6 +55,7 @@ def validate(data):
     rows = data.get("pairs")
     require(isinstance(rows, list) and rows, "nonempty pairs required")
     seen = set()
+    sequence_steps = set()
     for i, row in enumerate(rows):
         label = f"pair {i+1}"
         require(all(string(row.get(k)) for k in ("case_id", "host", "model", "environment", "snapshot", "task_ref", "oracle_ref")), f"{label}: missing frozen context")
@@ -62,6 +63,12 @@ def validate(data):
         key = (row["host"], row["model"], row["environment"], row["case_id"], row["replicate"])
         require(key not in seen, f"{label}: duplicate pair")
         seen.add(key)
+        if "sequence" in row or "step" in row:
+            require(string(row.get("sequence")) and type(row.get("step")) is int and row["step"] >= 1,
+                    f"{label}: sequence and positive step required together")
+            step_key = (*key[:3], row["replicate"], row["sequence"], row["step"])
+            require(step_key not in sequence_steps, f"{label}: duplicate lifecycle step")
+            sequence_steps.add(step_key)
         require(row.get("phase") in PHASES, f"{label}: invalid phase")
         defects = ids(row.get("truth_defects"), label+" truth")
         obligations = ids(row.get("required_obligations"), label+" obligations")
@@ -88,7 +95,62 @@ def validate(data):
             if r["tokens"] is not None:
                 require(string(r.get("usage_ref")), f"{label}/{arm}: actual usage evidence required")
             require(integer(r.get("wall_ms")) and integer(r.get("interventions")), f"{label}/{arm}: wall_ms/interventions required")
+            resources = r.get("resources")
+            if resources is not None:
+                require(isinstance(resources, dict) and set(resources) == {"cpu_ms", "peak_rss_bytes", "asset_bytes", "evidence_ref"},
+                        f"{label}/{arm}: invalid resource observation")
+                require(all(resources[x] is None or integer(resources[x]) for x in ("cpu_ms", "peak_rss_bytes", "asset_bytes")),
+                        f"{label}/{arm}: resource measurements must be nonnegative integers or null")
+                require(string(resources["evidence_ref"]), f"{label}/{arm}: resource evidence reference required")
     return rows
+
+
+def resource_costs(rows, arm):
+    # CPU is additive across observed tasks; peak RSS and retained asset size
+    # are not. Missing readings must not silently become zero.
+    result = {}
+    for name, method in (("cpu_ms", sum), ("peak_rss_bytes", max), ("asset_bytes", max)):
+        values = [(r[arm].get("resources") or {}).get(name) for r in rows]
+        known = [x for x in values if x is not None]
+        result[name] = {"measured_rows": len(known), "rows": len(rows),
+                        "aggregate": method(known) if rows and len(known) == len(rows) else None}
+    return result
+
+
+def lifecycle_sequences(rows):
+    """Descriptive cumulative costs in explicitly ordered observed sequences."""
+    groups = {}
+    for row in rows:
+        if "sequence" in row:
+            key = (row["host"], row["model"], row["environment"], row["replicate"], row["sequence"])
+            groups.setdefault(key, []).append(row)
+    results = []
+    for key, group in sorted(groups.items()):
+        group.sort(key=lambda r: r["step"])
+        steps = [r["step"] for r in group]
+        complete = (steps == list(range(1, len(group)+1)) and group[0]["phase"] == "init"
+                    and all(r[a]["tokens"] is not None and r[a]["status"] != "NOT_RUN"
+                            for r in group for a in ("old", "new")))
+        data = {"host": key[0], "model": key[1], "environment": key[2],
+                "replicate": key[3], "sequence": key[4], "observed_steps": steps,
+                "measurement_complete_for_observed_prefix": complete,
+                "cumulative": [], "observed_sustained_break_even_step": None,
+                "observed_token_savings": None}
+        if complete:
+            o = n = 0
+            for row in group:
+                o += row["old"]["tokens"]
+                n += row["new"]["tokens"]
+                data["cumulative"].append({"step": row["step"], "phase": row["phase"],
+                                           "old_tokens": o, "new_tokens": n, "token_savings": o-n})
+            data["observed_token_savings"] = o-n
+            # Last negative prefix determines the first observed sustained
+            # nonnegative point. This is not a prediction of future savings.
+            last_negative = max((i for i,x in enumerate(data["cumulative"]) if x["token_savings"] < 0), default=-1)
+            if last_negative+1 < len(group):
+                data["observed_sustained_break_even_step"] = steps[last_negative+1]
+        results.append(data)
+    return results
 
 
 def costs(rows, arm):
@@ -99,7 +161,8 @@ def costs(rows, arm):
             "median": statistics.median(known) if known else None,
             "p95_nearest_rank": sorted(known)[math.ceil(len(known)*.95)-1] if known else None,
             "wall_ms": sum(r[arm]["wall_ms"] for r in rows),
-            "interventions": sum(r[arm]["interventions"] for r in rows)}
+            "interventions": sum(r[arm]["interventions"] for r in rows),
+            "resources": resource_costs(rows, arm)}
 
 
 def quality(rows, arm):
@@ -147,7 +210,7 @@ def summarize(rows):
               "required_coverage_100_percent": None if n["coverage"] is None else n["coverage"] == 1,
               "required_evidence_100_percent": None if n["evidence_compliance"] is None else n["evidence_compliance"] == 1}
     return {"quality": q, "cost_by_phase": by_phase, "incremental_cost": inc,
-            "lifecycle_cost": lifecycle, "incremental_token_ratio": tr,
+            "lifecycle_cost": lifecycle, "lifecycle_sequences": lifecycle_sequences(rows), "incremental_token_ratio": tr,
             "lifecycle_token_ratio": cost_ratio(lifecycle), "miss_rate_ratio": mr,
             "point_estimate_checks_only": checks,
             "all_point_checks_met": all(v is True for v in checks.values())}

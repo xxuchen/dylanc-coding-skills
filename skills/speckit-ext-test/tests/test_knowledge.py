@@ -169,6 +169,66 @@ class KnowledgeTests(unittest.TestCase):
         self.assertEqual(m["asset_states"]["TC1"],"STALE")
         self.assertEqual(m["feature_states"]["F1"],"STALE")
 
+    def test_runtime_dependency_lead_extends_impact_and_stales(self):
+        # Actual two HTTP operations in a disposable local app. Use its
+        # existing operation log, not a custom trace platform. The review
+        # source here is synthetic fixture evidence, not a genuine approval.
+        from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+        import threading
+        import urllib.request
+        import reconcile as r
+        observed=[]
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                observed.append(self.path)
+                if self.path=="/quote":
+                    with urllib.request.urlopen("http://127.0.0.1:"+str(self.server.server_port)+"/currency",timeout=5) as reply:
+                        raw=reply.read()
+                elif self.path=="/currency":
+                    raw=b"USD"
+                else:
+                    self.send_error(404);return
+                self.send_response(200);self.end_headers();self.wfile.write(raw)
+            def log_message(self,*args): pass
+        server=ThreadingHTTPServer(("127.0.0.1",0),Handler)
+        threading.Thread(target=server.serve_forever,daemon=True).start()
+        try:
+            with urllib.request.urlopen("http://127.0.0.1:"+str(server.server_port)+"/quote",timeout=5) as reply:
+                self.assertEqual(reply.read(),b"USD")
+        finally:
+            server.shutdown();server.server_close()
+        self.assertEqual(observed,["/quote","/currency"])
+        self.put("evidence/operation.md"," -> ".join(observed)+"\n")
+        self.put("app/Currency.java","class Currency {}\n")
+        self.sources.extend([self.src("O","observation","evidence/operation.md",1),
+                             self.src("I2","implementation","app/Currency.java",1)])
+        f2=self.feature("F2","Currency",[],[])
+        f2.update(source_refs=["I2"],entrypoints=[{"kind":"module","source_ref":"I2"}])
+        self.data["features"].append(f2)
+        self.assertNotIn("F2",r.impacted(self.model(),["app/Quote.java"],[])["regression_candidates"])
+        self.data["edges"].append({"id":"E","from":"F1","to":"F2","kind":"runtime-call",
+                                   "source_refs":["O","V","I2"],"evidence_level":5,"unknowns":[]})
+        model=self.model()
+        self.assertEqual(model["edge_states"]["E"],"UNVERIFIED")
+        self.assertIn("F2",r.impacted(model,["app/Quote.java"],[])["regression_candidates"])
+        self.put("evidence/operation.md","changed evidence\n")
+        self.assertEqual(self.model()["edge_states"]["E"],"STALE")
+
+    def test_runtime_dependency_lead_needs_actual_source_categories(self):
+        self.data["features"].append(self.feature("F2","Other",[],[]))
+        edge={"id":"E","from":"F1","to":"F2","kind":"call","source_refs":["I","V"],
+              "evidence_level":5,"unknowns":[]}
+        self.data["edges"].append(edge)
+        with self.assertRaisesRegex(ValueError,"observed operation"):
+            self.model()
+        self.put("evidence/operation.md","synthetic operation locator\n")
+        self.sources.append(self.src("O","observation","evidence/operation.md",1))
+        edge.update(source_refs=["O","V"],evidence_level=4)
+        with self.assertRaisesRegex(ValueError,"native test locator"):
+            self.model()
+        edge["source_refs"].append("T")
+        self.assertEqual(self.model()["edge_states"]["E"],"UNVERIFIED")
+
     def test_no_false_runtime_or_fresh(self):
         s=k.summary(self.model())
         self.assertEqual(s["verified_features"],0)

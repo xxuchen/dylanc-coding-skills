@@ -56,6 +56,55 @@ class Tests(unittest.TestCase):
         d=example(); r=copy.deepcopy(d["pairs"][1]); r.update(case_id="init",phase="init",truth_defects=[],required_obligations=[],browser_required=False)
         r["old"]=record("READY",[],[],5); r["new"]=record("READY",[],[],100); d["pairs"].append(r)
         self.assertAlmostEqual(self.get(d)["lifecycle_token_ratio"],140/205)
+    def test_resource_aggregation_and_missing_values(self):
+        d=example()
+        for r in d["pairs"]:
+            for a in ("old","new"):
+                r[a]["resources"]={"cpu_ms":10,"peak_rss_bytes":100,"asset_bytes":200,"evidence_ref":"synthetic"}
+        d["pairs"][1]["new"]["resources"]["peak_rss_bytes"]=300
+        d["pairs"][1]["new"]["resources"]["asset_bytes"]=None
+        res=self.get(d)["lifecycle_cost"]["new"]["resources"]
+        self.assertEqual(res["cpu_ms"]["aggregate"],20)
+        self.assertEqual(res["peak_rss_bytes"]["aggregate"],300)
+        self.assertIsNone(res["asset_bytes"]["aggregate"])
+        self.assertEqual(res["asset_bytes"]["measured_rows"],1)
+
+    def test_invalid_resource_evidence_rejected(self):
+        d=example()
+        d["pairs"][0]["new"]["resources"]={"cpu_ms":1,"peak_rss_bytes":2,"asset_bytes":3,"evidence_ref":""}
+        with self.assertRaises(ValueError): score(d)
+
+    def sequence(self):
+        d=example()
+        r=copy.deepcopy(d["pairs"][1])
+        r.update(case_id="init",phase="init",truth_defects=[],required_obligations=[],browser_required=False)
+        r["old"]=record("READY",[],[],5)
+        r["new"]=record("READY",[],[],100)
+        d["pairs"].insert(0,r)
+        for i,row in enumerate(d["pairs"],1):
+            row.update(sequence="pilot",step=i)
+        return d
+
+    def test_lifecycle_break_even_in_observed_sequence(self):
+        d=self.sequence()
+        seq=self.get(d)["lifecycle_sequences"][0]
+        self.assertTrue(seq["measurement_complete_for_observed_prefix"])
+        self.assertEqual(seq["observed_sustained_break_even_step"],3)
+        self.assertEqual(seq["observed_token_savings"],65)
+
+    def test_missing_lifecycle_step_or_tokens_not_guessed(self):
+        d=self.sequence()
+        d["pairs"][1]["step"]=4
+        self.assertIsNone(self.get(d)["lifecycle_sequences"][0]["observed_token_savings"])
+        d=self.sequence()
+        d["pairs"][1]["new"]["tokens"]=None
+        self.assertIsNone(self.get(d)["lifecycle_sequences"][0]["observed_sustained_break_even_step"])
+
+    def test_duplicate_lifecycle_step_rejected(self):
+        d=self.sequence()
+        d["pairs"][1]["step"]=1
+        with self.assertRaises(ValueError): score(d)
+
     def test_clean_false_positive(self):
         d=example(); d["pairs"][1]["new"]=record("FAIL",[],["R1"],20,True)
         self.assertEqual(self.get(d)["quality"]["new"]["false_positive_clean"],1)

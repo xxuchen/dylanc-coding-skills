@@ -345,8 +345,16 @@ def validate(root,data):
         require(e["from"] in fk and e["to"] in fk and e["from"]!=e["to"],"invalid feature dependency")
         label(e["kind"],128)
         refs(e["source_refs"],sk,True)
-        # Levels 4/5 require actual runtime proof; stage 2 deliberately cannot grant these.
-        require(type(e["evidence_level"]) is int and 1<=e["evidence_level"]<=3,"runtime proof not supported by stage 2")
+        level=e["evidence_level"]
+        require(type(level) is int and 1<=level<=5,"invalid dependency evidence level")
+        if level>=4:
+            kinds={sources[x]["kind"] for x in e["source_refs"]}
+            require({"observation","review"}<=kinds,
+                    "runtime dependency lead requires observed operation and independent review locators")
+            require(level!=4 or "test" in kinds,"level 4 dependency lead requires native test locator")
+            # Levels describe the submitted evidence category, never a
+            # mechanically certified runtime fact. Existing source staleness
+            # and conservative dependency expansion remain authoritative.
         labels(e["unknowns"])
     def matched(ids):
         return all(states[x]=="SOURCE_MATCH" for x in ids if x is not None)
