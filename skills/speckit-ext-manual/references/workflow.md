@@ -1,35 +1,137 @@
-# Manual lifecycle and evidence contract
+# 操作手册生成工作流程
 
-## Setup and discovery (FR-001–017)
+本流程只解决一件事：依据当前项目真实存在、用户可使用的功能，生成准确的客户操作手册。
 
-Tool inventory is the first user-facing output: Git and Python >=3.10 required for the helper; Playwright with browser required for web walkthroughs; project runtime and safe non-production service access required for live verification; Pandoc for DOCX/HTML export; PDF engine (e.g. XeLaTeX with CJK fonts) for PDF; optional existing project testing tools and MkDocs. Use version commands and real availability checks, not PATH alone. Check project instructions, package/build files, existing start scripts and .specify/verification/config.json (read only; do not copy secrets). Report project and tool readiness separately. Identify existing Markdown/Word/PDF/HTML manuals without silently converting them. For non-Markdown imports check conversion fidelity, tables, headings and images; preserve originals and review losses.
+## 1. 确定生成范围
 
-Resolve exact spec(s), related artifacts and Git base, or inventory legacy features from code and real app. Include renamed/deleted files and untracked relevant files. Read spec.md, plan.md, tasks.md, user acceptance, routes, role rules and tests; build impact.json with chapter ID, changed business behavior, before/after, affected roles/routes/specs, evidence and action. Never assume a backend-only diff is user-invisible: check errors, permissions, data and results. If no user impact, report SKIPPED with evidence; if uncertain, report BLOCKED. Do not remove a chapter without explicit proof and review.
+- 无参数：检查项目现有手册。没有手册时按系统范围生成；已有手册时识别并更新受影响内容。
+- \`all\`：完整盘点系统。
+- \`module=<name>\`：限定业务模块。
+- \`feature=<name>\`：限定单个用户功能。
+- \`spec=<id>\`：以指定 Spec 作为范围提示，仍需检查实际实现。
 
-## Source and chapters (FR-018–050, 088–102)
+优先阅读项目级 AGENTS.md、README、现有手册和项目目录结构。大型项目按模块分批盘点，避免无差别读取全部代码。
 
-Use docs/manuals by default; config.json and registry.json are the canonical metadata. JSON is used for dependency-free scripts. Source is Markdown with one stable chapter ID per role/language variant and images under assets/. Each registry entry includes id, module, title, role, lang, specs, routes, source, version, release, code_ref and sha256. Use a unique stable ID rather than the current display name; link related IDs explicitly. Separate variants where permissions or locale differ. Use consistent terminology, include purpose, preconditions, menu path, numbered steps, field/button meanings, restrictions, results, errors/FAQ and cautions. Cross-module workflow may be a separate chapter referencing related IDs. Create an ordered index for selected role/language; include no implementation secrets. Preserve unaffected files byte-for-byte. For human edits or unexpected hash changes, propose a diff and require explicit review; preserve unmodified human sections during managed updates, move/relabel metadata without changing ID, record deletion and reason. Never silently discard manual edits. Rebuild is a reviewed set of explicit changes, not directory deletion. Use maintenance.py compare/restore for reviewed Git versions without resetting unrelated work, and migrate for stable-ID metadata moves. Protect explicit human blocks verbatim; inspect [maintenance](maintenance.md) for marker and recovery rules.
+## 2. 识别当前功能现状
 
-## Real walkthrough (FR-051–068)
+对选定范围检查：
 
-Use installed project Playwright or equivalent actual browser automation. Prefer project startup scripts and shared development config; verify effective endpoints, avoid production, confirm services healthy. Use designated dev role credentials from environment (never print or persist secrets). Use unique demonstration records, protect existing data, verify resulting state and clean up only records created by the run. For each role/language, use real menu interaction and locator assertions; capture after state settles (no arbitrary sleeps as proof). Record screenshot IDs and per-step trace/evidence, viewport and locale. Capture full page or region, dialog, form, list, details, result. Mask sensitive locators before screenshot; scan screenshots visually before committing. Keep clean original and annotate a separate copy with accurate arrows/numbered highlights if needed. No fabricated screenshots. Use bound v0.4.0 browser case screenshot candidates only after matching code snapshot, workflow, state, role, locale and privacy review; preserve original hashes and never publish trace archives. Test cleanup may have stopped services or removed data, so restart only reviewed development services and recreate safe demo data as required. Remove obsolete assets only when no registry chapter references them, and review before deletion. Allow manually supplied images with provenance, freshness and review.
+- 前端菜单、路由、页面、表单、列表、详情和操作按钮。
+- 页面调用的后端接口、应用服务、领域逻辑和校验规则。
+- 角色、菜单权限、路由权限及后端授权。
+- 相关 Spec、验收标准和已有测试。
 
-## Verification (FR-069–087)
+使用以下状态：
 
-For every affected chapter map requirements to live step assertions. Replay success and applicable exception/permission paths; compare exact visible labels, input rules, menu, state and outcomes against Spec and implementation. Verify screenshot freshness, legibility, annotations and text alignment visually; inspect all customer-visible data for secrets, PII, internal addresses. Check coverage against independent feature inventory and expected role/locale variants. Verify links, anchors, images, numbering, headings and language. Automatically repair clear formatting or broken local references only with evidence; never invent business behavior. Record results PASS/FAIL/PARTIAL/BLOCKED with reasons, paths, snapshot and review. A chapter may be marked PASS only after the default strict operation mapping and actual runtime evidence/review described in delivery-and-review.md; human approval when configured must be explicit. Preserve prior evidence, keep raw traces outside customer export. Structural script is only one check; an Agent must audit evidence content, not fabricate an evidence JSON.
+| 状态 | 判断依据 | 客户手册处理 |
+|---|---|---|
+| IMPLEMENTED | 当前代码已实现用户操作及对应业务行为 | 可以编写 |
+| PARTIAL | 只有部分操作可用，且边界可以明确识别 | 只描述可用部分 |
+| PLANNED | 只有需求、Spec 或任务描述，当前实现中没有对应能力 | 不写成可用功能 |
+| REMOVED | 当前实现已删除或明确下线 | 从手册移除；有歧义时先保留并待确认 |
 
-## Delivery (FR-103–120)
+每个功能记录模块、功能名称、入口、关键代码文件、关联 Spec、角色权限和验证状态。至少能指出支持结论的项目文件或页面位置。
 
-Use source selection by ID/module/role/lang; resolve cross-references and build combined document from ordered selected chapters, numbering/TOC/revision and release info. Keep internal metadata and evidence separate. Support Markdown + assets, HTML and Word via Pandoc, PDF via configured trusted engine; use customer DOCX reference templates and reviewed header/footer/cover/logo/style settings. Verify rendered output for clipped images, CJK fonts, page numbering, watermarks, TOC links, and no sensitive data. For website, use the built-in static site export or reviewed site generator. Validate rendered anchors and actual external link evidence. Apply reviewed per-format template profiles and inspect visual fidelity. Package only approved customer artifacts and referenced sanitized assets. Report unavailable formats individually. Provide change notes from reviewed impact, not raw code diffs. Do not publish externally or send to customers automatically.
+### 证据优先级
 
-## Integration (FR-121–145)
+1. 当前版本的实际运行页面和操作结果。
+2. 当前分支的前端实现、后端实现和权限配置。
+3. 已有测试用例及真实测试结果。
+4. Spec、plan、tasks 等需求成果物。
 
-Manual skill invocation is independent. Opt-in extension command speckit.manual.deliver may be registered as after_implement hook. Keep automatic mode off until explicitly enabled. Require the user to invoke speckit-ext-test explicitly before test-backed delivery. Consume its existing v0.4.0 PASS, bind the exact run/target before manual writes, and recheck the bound receipt during chapter verification and export (see test-integration.md). Never invoke the test Skill implicitly, including from the hook. If test FAIL/BLOCKED/missing/stale, stop; report an explicit test command. Standalone manual requests can use their own real walkthrough evidence subject to project policy. If user-facing impact exists, generate/update then check/export. If gate fails, do not call Git finish. Coordinate configured hook order: current Spec Kit command templates use YAML order, so inspect .specify/extensions.yml and disable conflicting automatic commits/finish or schedule them after this delivery workflow. Do not modify official commands. A CI runner can execute structural checks; semantic UI checks require a real application and actual Agent/browser evidence. Config may exclude specified specs and roles. Use project switches and per-Spec exclusions; don't quietly override them.
+发生冲突时先确认运行版本与当前代码是否一致。Spec 中存在、代码中缺失的功能归为 PLANNED 或待核实。不得因为任务已完成、测试通过或文档已有描述，就推断用户功能一定存在。
 
-## Configuration and run control (FR-146–160)
+## 3. 生成内部功能盘点
 
-Use project config, optional global defaults (project wins), environment variables for credentials and explicit runtime setup. Record per-run impact, evidence, diff, failures and output outside customer assets. For a substantial multi-stage delivery, start workflow_run.py with a reviewed target, correlate core command logs through SPECKIT_MANUAL_RUN_ID, and record stage artifacts; see [workflow checkpoints](workflow-resume.md). Use maintenance.py batch for reviewed independent chapter changes and internal checkpoints; resume only when the plan, code, configuration and completed chapter states are unchanged. Retry browser steps with new evidence and explicit safety review; do not automatically replay side effects. Apply project scope rules in discovery and generation as well as check/export. Idempotent changes use stable IDs and hashes; stage proposed modifications, validate paths and expected hashes, retain original on failure. Preserve completed chapters if later chapter fails; disclose partial status. No production connections, unrelated file changes or automatic destructive operations.
+写入 \`docs/manuals/_internal/功能现状盘点.md\`，至少包含：
 
-## Installation (FR-161–170)
+| 模块 | 功能 | 状态 | 用户入口 | 证据位置 | 验证状态 | 手册处理 |
+|---|---|---|---|---|---|---|
 
-Standard Agent Skills layout, independent install/uninstall. Use actual client skill selector, not an assumed slash alias. Codex uses $speckit-ext-manual; Antigravity and Grok Build use slash where registered. Windows, Linux and macOS require Python and relevant optional tools. Local and cloud/remote installations are separate. Test all actual clients and installer discovery before calling compatibility verified.
+验证状态：
+
+- **运行验证**：在当前获准的非生产环境实际操作成功。
+- **代码验证**：已从当前代码确认入口、行为和规则，未实际运行。
+- **待核实**：证据缺失、环境版本不明或实现存在冲突。
+
+把未实现、部分实现边界不清、权限无法确认和 Spec/代码不一致的问题记录在盘点报告中。内部盘点不放入客户交付文件。
+
+## 4. 编写客户操作手册
+
+默认目录：
+
+~~~text
+docs/manuals/
+├── README.md
+├── modules/
+│   └── <模块名称>.md
+├── assets/
+└── _internal/
+    └── 功能现状盘点.md
+~~~
+
+手册首页说明系统用途、适用对象、使用前提和模块目录。每个模块按用户实际操作组织内容，不按代码类、接口或数据库表组织。
+
+推荐章节：
+
+1. 功能说明
+2. 适用角色和前置条件
+3. 菜单入口
+4. 操作步骤
+5. 字段说明
+6. 操作结果
+7. 业务规则与注意事项
+8. 常见问题
+
+按功能选择适用章节，不强制每个功能填满所有栏目。字段只解释用户看得见、需要填写或理解的内容。操作步骤使用明确动作和可观察结果，例如“进入订单管理，点击新增，填写必填字段，点击保存；页面显示订单编号”。
+
+不要写入数据库字段、API 路径、内部类名、开发环境配置、测试账号、内部地址或其他研发信息。
+
+## 5. 真实页面验证与截图
+
+Web 项目优先复用现有 Playwright 或项目浏览器自动化。只有在已运行、获准的非生产环境中执行。
+
+- 核对实际菜单、页面标题、字段、按钮和操作结果。
+- 每张截图来自真实运行页面，保存至 \`docs/manuals/assets/\`。
+- 截图应能直接辅助对应操作步骤，避免无意义的装饰图。
+- 保存前检查并遮挡个人信息、客户信息、凭据和内部数据。
+- 不得用模拟页面、AI 绘图或手工拼图冒充系统截图。
+
+没有可用运行环境时继续做代码级盘点，但将相关内容标记为“代码验证，未运行验证”。无法从代码确认的步骤不写成确定事实。
+
+## 6. 更新已有手册
+
+先阅读现有手册，再与当前功能盘点对照：
+
+- 新增功能：增加对应模块或功能说明。
+- 已有功能变化：只修改受影响的步骤、字段、规则和截图。
+- 无变化功能：保留原文。
+- 已下线功能：确认后移除；无法确认时保留并列入待确认事项。
+- 人工补充的业务说明：保留其含义和内容；发现冲突时提出差异，不自行删除。
+
+不要求章节注册表、固定 ID、哈希证据、历史版本恢复或多阶段断点日志。
+
+## 7. 质量检查
+
+完成后逐项检查：
+
+- 手册中的每个功能都能在当前实现中找到依据。
+- 菜单路径、角色权限、字段、按钮和操作结果准确。
+- 步骤顺序完整，用户能够照着执行。
+- 未实现功能没有被描述成已上线能力。
+- 截图与当前页面一致，清晰且已脱敏。
+- Markdown 目录、相对链接和图片路径有效。
+- 客户文档不包含内部地址、凭据、个人信息或研发细节。
+
+## 8. 输出结果
+
+最终汇报：
+
+- 新建或更新的手册文件。
+- 覆盖的模块和已实现功能。
+- 运行验证、代码验证和待核实的范围。
+- 未实现、部分实现和已下线功能的处理情况。
+- 截图情况及 DOCX/PDF 转换结果。
+- 仍需用户确认的事项。
+
+不自动提交 Git、不部署网站、不向客户发送文件，也不自动调用测试 Skill。
