@@ -98,27 +98,38 @@ try {
 - 在 QuoteService.java 增加空值校验，避免空结果触发提交异常。
 '@
 
+    Write-TestFile -Path (Join-Path $projectRoot '.specify\bugs\fixed-aaa\fix.md') -Content @'
+# 修复记录
+
+## 问题描述
+Tracking 查询未返回承运商的最新状态。
+
+## 修复内容
+- 在 TrackingService.java 增加状态回退处理。
+'@
+
     $nestedPath = Join-Path $projectRoot 'src\services\orders'
     New-Item -ItemType Directory -Path $nestedPath -Force | Out-Null
     $detectedRoot = Get-SpeckitProjectRoot -StartPath $nestedPath
     Assert-Equal -Actual $detectedRoot -Expected $projectRoot -Message '应从项目子目录识别项目根目录'
 
     $inventory = Get-SpeckitInventory -ProjectRoot $projectRoot -Mode 'all'
-    Assert-Equal -Actual $inventory.Records.Count -Expected 3 -Message '全部查询应包含 2 个需求和 1 个已修复 Bug'
+    Assert-Equal -Actual $inventory.Records.Count -Expected 4 -Message '全部查询应包含 2 个需求和 1 个已修复 Bug'
     Assert-Equal -Actual $inventory.Records[0].Type -Expected '需求' -Message '需求应排在 Bug 前面'
     Assert-Equal -Actual $inventory.Records[0].Id -Expected '001-auth' -Message '需求应按 ID 排序'
     Assert-Equal -Actual $inventory.Records[1].Id -Expected '002-order-export' -Message '第二个需求 ID 应正确'
     Assert-Equal -Actual $inventory.Records[1].Description -Expected '订单导出 & 文件下载' -Message '需求描述应优先使用 spec.md 一级标题'
     Assert-Equal -Actual $inventory.Records[2].Type -Expected 'Bug' -Message 'Bug 应排在需求之后'
-    Assert-Equal -Actual $inventory.Records[2].Id -Expected 'fixed-quote-null' -Message 'Bug ID 应使用实际目录名'
-    Assert-Equal -Actual $inventory.Records[2].Description -Expected '报价服务返回空结果时页面提交失败。' -Message 'Bug 描述应优先使用 fix.md 中的问题描述'
+    Assert-Equal -Actual $inventory.Records[2].Id -Expected 'fixed-aaa' -Message 'Bug 应按 ID 排序'
+    Assert-Equal -Actual $inventory.Records[3].Id -Expected 'fixed-quote-null' -Message 'Bug ID 应使用实际目录名'
+    Assert-Equal -Actual $inventory.Records[3].Description -Expected '报价服务返回空结果时页面提交失败。' -Message 'Bug 描述应优先使用 fix.md 中的问题描述'
     Assert-True -Condition ($inventory.Warnings.Count -ge 3) -Message '缺失 spec、空 spec、分析-only/计划-only Bug 应给出提示'
 
     $specInventory = Get-SpeckitInventory -ProjectRoot $projectRoot -Mode 'spec'
     Assert-Equal -Actual $specInventory.Records.Count -Expected 2 -Message 'spec 模式只返回有效需求'
 
     $bugInventory = Get-SpeckitInventory -ProjectRoot $projectRoot -Mode 'bug'
-    Assert-Equal -Actual $bugInventory.Records.Count -Expected 1 -Message 'bug 模式只返回存在实际修复记录的 Bug'
+    Assert-Equal -Actual $bugInventory.Records.Count -Expected 2 -Message 'bug 模式只返回存在实际修复记录的 Bug'
 
     Set-Location $nestedPath
     $cliAll = (& $cliPath show | Out-String)
@@ -128,7 +139,7 @@ try {
     Assert-True -Condition ($cliSpec.Contains('001-auth') -and -not $cliSpec.Contains('fixed-quote-null')) -Message 'CLI show spec 应只输出需求'
 
     $cliBug = (& $cliPath show bug | Out-String)
-    Assert-True -Condition ($cliBug.Contains('fixed-quote-null') -and -not $cliBug.Contains('analysis-only')) -Message 'CLI show bug 应排除未修复 Bug'
+    Assert-True -Condition ($cliBug.Contains('fixed-aaa') -and $cliBug.Contains('fixed-quote-null') -and -not $cliBug.Contains('analysis-only')) -Message 'CLI show bug 应排除未修复 Bug'
 
     $htmlOutput = (& $cliPath show html --no-open | Out-String)
     $htmlPath = Join-Path $projectRoot '.specify\reports\speckit-ext-show\index.html'
@@ -136,7 +147,7 @@ try {
     $html = [System.IO.File]::ReadAllText($htmlPath, [System.Text.Encoding]::UTF8)
     Assert-True -Condition ($html.Contains('<meta charset="utf-8">')) -Message 'HTML 应声明 UTF-8'
     Assert-True -Condition ($html.Contains('<th>类型</th><th>ID</th><th>描述</th>')) -Message 'HTML 应使用三个规定字段'
-    Assert-True -Condition ($html.Contains('fixed-quote-null') -and $html.Contains('002-order-export')) -Message 'HTML 应包含完整需求和 Bug 清单'
+    Assert-True -Condition ($html.Contains('fixed-aaa') -and $html.Contains('fixed-quote-null') -and $html.Contains('002-order-export')) -Message 'HTML 应包含完整需求和 Bug 清单'
     Assert-True -Condition ($html.Contains('订单导出 &amp; 文件下载')) -Message 'HTML 应对动态内容进行转义'
     Assert-True -Condition ($html -notmatch '(?i)(src|href)\s*=\s*["'']https?://') -Message 'HTML 不应依赖外部网络资源'
     Assert-True -Condition ($htmlOutput.Contains('HTML 报告已生成')) -Message 'HTML 命令应返回报告路径'
