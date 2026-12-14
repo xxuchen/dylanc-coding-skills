@@ -1,6 +1,6 @@
 # Project verification knowledge (stage 2 candidate)
 
-The catalog is advisory, read-only and optional while incremental reconciliation, runtime proof and input sealing are under development. It never creates approval, tests, a gate or a PASS; no FRESH/VALID claim is produced in this stage. The existing acceptance workflow remains mandatory even when the catalog has no results. Use only after explicit Skill invocation.
+The catalog remains advisory; its query commands are read-only. Stage 3 provides explicit reviewed publication and freeze binding via [reconciliation](reconciliation.md). Runtime proof is still under development. It never creates approval, tests, a gate or a PASS; no FRESH/VALID claim is produced in this stage. The existing acceptance workflow remains mandatory even when the catalog has no results. Use only after explicit Skill invocation.
 
 ## Discovery and scope
 
@@ -13,7 +13,7 @@ Choose actual project layouts using repeated --spec-root flags (defaults specs, 
 
 ## Catalog
 
-The shared design format is .specify/verification/knowledge/catalog.json (version 1, see assets/knowledge-catalog.example.json). An explicitly prepared candidate outside verification internals can be checked with --candidate path/to/file.json. Keep only reviewed metadata and stable IDs; no raw Spec copies, credentials, actual logs, traces, runtime PASS or inferred approval. Separate project knowledge from local run records. User/project policy decides whether to commit the catalog. During this candidate phase do not automatically create or update it; Agent can propose a reviewed file in an authorized project test/verification path before freeze, or use the read-only commands without one. No background maintenance.
+The shared design format is .specify/verification/knowledge/catalog.json (version 1, see assets/knowledge-catalog.example.json). An explicitly prepared candidate outside verification internals can be checked with --candidate path/to/file.json. Keep only reviewed metadata and stable IDs; no raw Spec copies, credentials, actual logs, traces, runtime PASS or inferred approval. Separate project knowledge from local run records. User/project policy decides whether to commit the catalog. Use reviewed publication before freeze as described in reconciliation.md; never overwrite manually or implicitly. Agent can propose metadata and review in an authorized run directory; read-only discovery remains available without a catalog. No background maintenance.
 
 Each source has id, kind, project-relative path, start_line/end_line and sha256/locator_sha256. Use:
 
@@ -36,4 +36,4 @@ Features store id, name, aliases, lifecycle ACTIVE/RETIRED/LEGACY_UNSPECIFIED, p
 
 Query exact IDs, feature name/aliases, rule_key, source path or test native_key; one explicit relation hop, paginated results and omitted counts. Expand a single record via record (including operations, prerequisites and source IDs; arrays page with --offset), then resolve exact source locators and inspect source text as needed. Approval and review locators must not overlap; a current rule cannot replace a future pending rule. Audit flags unmapped entry/spec/test candidates, stale sources and missing authority/test associations; it is heuristic, not evidence of complete coverage. No result is a reason to exclude regression. Catalog unavailable or invalid -> continue original full analysis and record limitation; known approval conflict or missing necessary authority -> BLOCKED for affected strict acceptance. Use safe diagnostics separately.
 
-All commands read project files and Git only; no business writes, changes to official Spec Kit files or automatic approval. The original runner/gates remain unchanged. Stage 3 must implement snapshot-bound reconciliation, safe catalog publication, test synchronization, uncertainty propagation and freeze binding before cached knowledge can be trusted as a controlled input. Stage 4 must add actual operation and asset runtime verification. Actual Coding Agent loading and Token improvement remain to be measured.
+All commands read project files and Git only; no business writes, changes to official Spec Kit files or automatic approval. The original strict gates remain in force. Stage 3 adds snapshot-bound inputs and controlled candidate synchronization; actual knowledge accuracy and runtime proof still require independent review and execution. Stage 4 must add actual operation and asset runtime verification. Actual Coding Agent loading and Token improvement remain to be measured.

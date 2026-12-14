@@ -13,6 +13,7 @@ import sys
 import xml.etree.ElementTree as ET
 import browser_gate
 import plan_review
+import assets
 
 RUNS = ".specify/verification/runs"
 CHECKS = ("independent_design", "independent_review", "scope_complete",
@@ -234,7 +235,15 @@ def frozen(root, run):
     if digest(run / "plan.json") != seal["plan_sha256"] or snapshot(root) != seal["snapshot"]:
         raise ValueError("plan or source changed; create a fresh run")
     check_design(root, run, seal)
+    check_knowledge(root, run, seal)
     return seal
+
+
+def check_knowledge(root, run, seal):
+    actual = assets.binding(root, run, read(run / "plan.json"))
+    if actual != seal.get("knowledge_binding"):
+        raise ValueError("knowledge or runtime input changed; create a fresh run")
+    return actual
 
 
 def check_design(root, run, seal):
@@ -260,6 +269,7 @@ def execute(root, run, job, seal):
     cwd = safe(root, job.get("cwd", "."))
     start = stamp()
     reuse_before = content_snapshot(root) if seal.get("reuse_content") else None
+    check_knowledge(root, run, seal)
     code, problem = None, None
     with log.open("xb") as output:
         try:
@@ -273,13 +283,21 @@ def execute(root, run, job, seal):
     for path in ([report] if report else []) + raw_reports:
         if path.is_file():
             artifacts[path.name] = digest(path)
-    write(record, {"job": key, "plan_sha256": seal["plan_sha256"],
+    knowledge_unchanged = True
+    try:
+        check_knowledge(root, run, seal)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError):
+        knowledge_unchanged = False
+    value = {"job": key, "plan_sha256": seal["plan_sha256"],
                    "snapshot": seal["snapshot"], "started": start, "finished": stamp(),
                    "exit_code": code, "execution_error": problem,
                    "artifacts": artifacts, "source_unchanged": snapshot(root) == seal["snapshot"],
                    "reuse_unchanged": bool(reuse_before and reuse_before == seal.get("reuse_content")
-                                           and content_snapshot(root) == reuse_before)})
-    return 0 if code == 0 and not problem else 1
+                                           and content_snapshot(root) == reuse_before)}
+    if seal.get("knowledge_binding") is not None:
+        value["knowledge_unchanged"] = knowledge_unchanged
+    write(record, value)
+    return 0 if code == 0 and not problem and knowledge_unchanged else 1
 
 
 def gate(root, run, plan, jobs, seal):
@@ -295,6 +313,8 @@ def gate(root, run, plan, jobs, seal):
             if (r["job"] != key or r["plan_sha256"] != seal["plan_sha256"] or
                     r["snapshot"] != seal["snapshot"] or r["source_unchanged"] is not True):
                 raise ValueError("record identity or snapshot mismatch")
+            if seal.get("knowledge_binding") is not None and r.get("knowledge_unchanged") is not True:
+                raise ValueError("knowledge input changed during job")
             expected = {key + ".log"}
             if job.get("junit"):
                 expected.add(job["junit"])
@@ -382,7 +402,7 @@ def gate(root, run, plan, jobs, seal):
                 failures.append(field + ": " + str(v))
     except (OSError, ValueError, KeyError, TypeError) as e:
         blocked.append("review: " + str(e))
-    return {"status": "FAIL" if failures else "BLOCKED" if blocked else "PASS",
+    result = {"status": "FAIL" if failures else "BLOCKED" if blocked else "PASS",
             "target": plan["target"], "snapshot": seal["snapshot"],
             "reuse_content": seal.get("reuse_content") if reuse_ok and not failures and not blocked and content_snapshot(root) == seal.get("reuse_content") else None,
             "plan_sha256": seal["plan_sha256"], "counts": counts,
@@ -391,6 +411,9 @@ def gate(root, run, plan, jobs, seal):
             "design_source_sha256": seal["design_source_sha256"],
             "failures": failures, "blocked": blocked, "input_hashes": input_hashes,
             "evaluated_at": stamp()}
+    if seal.get("knowledge_binding") is not None:
+        result["knowledge_binding"] = seal["knowledge_binding"]
+    return result
 
 
 def reuse_check(root, run, plan, jobs):
@@ -409,6 +432,7 @@ def reuse_check(root, run, plan, jobs):
     if current != identity or digest(run / "plan.json") != seal["plan_sha256"]:
         raise ValueError("content or plan changed; run fresh verification")
     check_design(root, run, seal)
+    check_knowledge(root, run, seal)
     recalculated = gate(root, run, plan, jobs, seal)
     if recalculated["status"] != "PASS" or recalculated.get("reuse_content") != identity:
         raise ValueError("original evidence no longer passes")
@@ -416,6 +440,7 @@ def reuse_check(root, run, plan, jobs):
             {k: v for k, v in recalculated.items() if k != "evaluated_at"}):
         raise ValueError("original gate or evidence differs from re-evaluation")
     check_design(root, run, seal)
+    check_knowledge(root, run, seal)
     if (content_snapshot(root) != current or git(root, "rev-parse", "HEAD").strip() != head
             or digest(run / "plan.json") != seal["plan_sha256"]
             or git(root, "-c", "core.fsmonitor=false", "status", "--porcelain=v1", "--untracked-files=all").strip()):
@@ -448,11 +473,17 @@ def main():
         if any((run / name).exists() for name in ("freeze.json", "gate.json")) or any(run.glob("*.result.json")):
             raise ValueError("run already frozen")
         design_hashes, source_hashes, design_summary = plan_review.validate(root, run, plan, safe, digest)
-        write(run / "freeze.json", {"snapshot": snapshot(root),
+        bound = assets.binding(root, run, plan)
+        seal = {"snapshot": snapshot(root),
                                     "reuse_content": content_snapshot(root),
                                     "plan_sha256": digest(run / "plan.json"), "frozen_at": stamp(),
                                     "design_sha256": design_hashes, "design_source_sha256": source_hashes,
-                                    "test_design": design_summary})
+                                    "test_design": design_summary}
+        if bound is not None:
+            seal["knowledge_binding"] = bound
+        if assets.binding(root, run, plan) != bound or snapshot(root) != seal["snapshot"]:
+            raise ValueError("inputs changed during freeze")
+        write(run / "freeze.json", seal)
         return 0
     seal = frozen(root, run)
     if args.action == "run":
