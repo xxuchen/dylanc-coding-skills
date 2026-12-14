@@ -12,18 +12,18 @@
 
 | 调用 | 用途 |
 |---|---|
-| \`$speckit-ext-manual\` | 自动识别项目；没有手册则生成，有手册则检查并更新 |
-| \`$speckit-ext-manual all\` | 盘点整个系统并生成/更新全部模块手册 |
-| \`$speckit-ext-manual module=订单管理\` | 生成/更新指定模块 |
-| \`$speckit-ext-manual feature=订单导出\` | 生成/更新指定功能 |
-| \`$speckit-ext-manual spec=023-order-export\` | 以 Spec 限定范围，并核实实际实现 |
-| \`$speckit-ext-manual module=订单管理 lang=en\` | 指定手册语言 |
+| `$speckit-ext-manual` | 自动识别项目；没有手册则生成，有手册则检查并更新 |
+| `$speckit-ext-manual all` | 盘点整个系统并生成/更新全部模块手册 |
+| `$speckit-ext-manual module=订单管理` | 生成/更新指定模块 |
+| `$speckit-ext-manual feature=订单导出` | 生成/更新指定功能 |
+| `$speckit-ext-manual spec=023-order-export` | 以 Spec 限定范围，并核实实际实现 |
+| `$speckit-ext-manual module=订单管理 lang=en` | 指定手册语言 |
 
 默认语言为中文，默认格式为 Markdown。
 
 ## 输出目录
 
-默认写入项目的 \`docs/manuals/\`：
+默认写入项目的 `docs/manuals/`：
 
 ~~~text
 docs/manuals/
