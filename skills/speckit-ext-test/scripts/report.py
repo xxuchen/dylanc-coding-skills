@@ -5,10 +5,12 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import sqlite3
 import sys
 import xml.etree.ElementTree as ET
 
 import verify
+import reconcile as r
 from design_docs import cell, table, run_directory
 
 LIMIT = 40
@@ -169,9 +171,89 @@ def capture_gate(root, run):
     return value,code
 
 
+def prepare_execution(root,run):
+    """Prepare existing, independently reviewed inputs. No launch or approval."""
+    import design_docs
+    import scope_contract
+    r.require(not any((run/x).exists() for x in ("freeze.json","gate.json","execute-command.json")) and
+              not any(run.glob("*.result.json")),"prepare requires a fresh run")
+    path=r.local_file(run,"plan.json")
+    if not path.exists():
+        design_docs.assemble(root,run)
+    plan=r.read_json(path)
+    spec=plan.get("knowledge_binding")
+    # Only fill the missing digest of an actual reviewed file, never accept
+    # replacement of a previously bound review without a new reviewed plan.
+    if spec is not None and not spec.get("review_sha256"):
+        scope_contract.bind_plan(root,run)
+        plan=r.read_json(path)
+    jobs=verify.plan_jobs(plan,run,root)
+    verify.assets.binding(root,run,plan)
+    import maintain
+    maintain.plan_contract(root,run,plan)
+    verify.diagnostic.contract(root,run,plan)
+    verify.runtime.contract(root,run,plan)
+    documents=[r.local_file(run,x) for x in verify.plan_review.FILES if x!="test-matrix.json"]
+    if not any(x.exists() for x in documents):
+        design_docs.materialize(root,run,plan,r.read_json(r.local_file(run,"test-matrix.json"),10*1024*1024))
+    _,_,summary=verify.plan_review.validate(root,run,plan,verify.safe,verify.digest)
+    return {"status":"READY_FOR_USER_PLAN_REVIEW","runtime_status":"NOT_RUN",
+            "run_id":run.name,"plan_sha256":r.digest(path),"jobs":len(jobs),
+            "test_design":summary,"business_plan":"test-plan.md",
+            "note":"Show actual business plan and resolve outstanding risks before explicit execution. No startup, freeze, approval or acceptance generated."}
+
+
+def execute_plan(root,run):
+    """Thin explicit orchestration over the same reviewed runner and runtime session."""
+    import runtime_session
+    plan=r.read_json(r.local_file(run,"plan.json"))
+    jobs=verify.plan_jobs(plan,run,root)
+    r.require(not any((run/x).exists() for x in ("freeze.json","gate.json","execute-command.json",
+              "runtime.pending.json","runtime.session.json","runtime.cleanup.json")) and
+              not any(run.glob("*.result.json")),"execution already attempted; create new run")
+    # Prevalidate the existing design and binding. Do not assemble, modify,
+    # approve or install anything in execution mode.
+    verify.plan_review.validate(root,run,plan,verify.safe,verify.digest)
+    verify.assets.binding(root,run,plan)
+    import maintain
+    maintain.plan_contract(root,run,plan)
+    verify.diagnostic.contract(root,run,plan)
+    bound=verify.runtime.contract(root,run,plan)
+    plan_sha=r.digest(run/"plan.json")
+    r.require(r.read_json(run/"plan.json")==plan,"plan changed during preflight")
+    r.write_new(r.local_file(run,"execute-command.json"),{"schema_version":1,"plan_sha256":plan_sha})
+    if bound is not None and any("launch" in c for c in bound["components"]):
+        value=runtime_session.session(root,run)
+        value["execution_mode"]="managed_foreground"
+        # The session invokes original freeze and per-job execution.
+        return value,2 if value["status"]=="BLOCKED" else 0
+    command=[sys.executable,str(Path(verify.__file__).resolve()),"--root",str(root),"--run-id",run.name]
+    def invoke(action,job=None):
+        name="execute-"+action+("-"+job if job else "")+".log"
+        r.require(r.digest(run/"plan.json")==plan_sha,"plan changed after preflight")
+        with r.local_file(run,name).open("xb") as out:
+            args=[*command,action]+(["--job",job] if job else [])
+            return subprocess.run(args,stdin=subprocess.DEVNULL,stdout=out,stderr=subprocess.STDOUT,check=False).returncode
+    if invoke("freeze")!=0:
+        return {"status":"BLOCKED","runtime_status":"NOT_RUN","command_log":"execute-freeze.log",
+                "note":"Inspect original freeze log; no automatic retry."},2
+    codes={}
+    for key in jobs:
+        code=invoke("run",key)
+        codes[key]=code
+        if code not in (0,1):
+            return {"status":"BLOCKED","job_exit_codes":codes,"not_attempted":sorted(set(jobs)-set(codes)),
+                    "command_log":"execute-run-"+key+".log","note":"Original execution blocked; preserve evidence."},2
+    # Even exit 0 is not acceptance. A native exit 1 is recorded and the
+    # remaining mandatory jobs still run. Final independent review is separate.
+    return {"status":"EXECUTED_REVIEW_REQUIRED","execution_mode":"native",
+            "job_exit_codes":codes,"not_attempted":[],
+            "note":"Inspect actual evidence, perform final independent review, then invoke original gate. No PASS issued."},0
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action",choices=("gate","summary","render","log-index"))
+    parser.add_argument("action",choices=("prepare","execute","gate","summary","render","log-index"))
     parser.add_argument("--root",default=".")
     parser.add_argument("--run-id",required=True)
     parser.add_argument("--job")
@@ -179,6 +261,13 @@ def main():
     try:
         root=Path(args.root).resolve()
         run=run_directory(root,args.run_id)
+        if args.action=="prepare":
+            print(json.dumps(prepare_execution(root,run),ensure_ascii=False))
+            return 0
+        if args.action=="execute":
+            value,code=execute_plan(root,run)
+            print(json.dumps(value,ensure_ascii=False))
+            return code
         if args.action=="gate":
             value,code=capture_gate(root,run)
             print(json.dumps(value,ensure_ascii=False))
@@ -212,7 +301,7 @@ def main():
             value["local_report_exists"]=(run/"report.generated.md").is_file()
         print(json.dumps(value,ensure_ascii=False))
         return {"PASS":0,"FAIL":1,"BLOCKED":2}[gate["status"]]
-    except (OSError,ValueError,KeyError,TypeError,AttributeError,ET.ParseError,subprocess.SubprocessError) as exc:
+    except (OSError,ValueError,KeyError,TypeError,AttributeError,ET.ParseError,subprocess.SubprocessError,sqlite3.Error) as exc:
         # Avoid echoing arbitrary file contents/URLs from errors on this compact path.
         print(json.dumps({"status":"BLOCKED","error_type":type(exc).__name__,
                           "note":"Report unavailable: verify current freeze, gate and evidence; inspect locally. No acceptance decision generated."}),file=sys.stderr)

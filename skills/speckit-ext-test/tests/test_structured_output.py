@@ -123,6 +123,53 @@ class OutputTests(unittest.TestCase):
         self.assertEqual(self.call("verify.py","freeze").returncode,0)
         self.assertEqual(self.call("design_docs.py","materialize").returncode,2)
 
+    def test_prepare_materializes_reviewed_design_only(self):
+        result=self.call("report.py","prepare")
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertEqual(json.loads(result.stdout)["status"],"READY_FOR_USER_PLAN_REVIEW")
+        self.assertTrue((self.run/"test-plan.md").exists())
+        self.assertFalse((self.run/"freeze.json").exists())
+        self.assertFalse(self.xml.exists())
+        original=(self.run/"test-plan.md").read_bytes()
+        self.assertEqual(self.call("report.py","prepare").returncode,0)
+        self.assertEqual((self.run/"test-plan.md").read_bytes(),original)
+
+    def test_prepare_does_not_approve_pending_review(self):
+        self.data["review"]["decision"]="PENDING"
+        self.put("test-matrix.json",self.data)
+        self.assertEqual(self.call("report.py","prepare").returncode,2)
+        self.assertFalse((self.run/"test-plan.md").exists())
+        self.assertFalse((self.run/"freeze.json").exists())
+
+    def test_execute_native_plan_stops_before_final_gate(self):
+        self.materialize()
+        result=self.call("report.py","execute")
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertEqual(json.loads(result.stdout)["status"],"EXECUTED_REVIEW_REQUIRED")
+        self.assertTrue((self.run/"api.result.json").exists())
+        self.assertFalse((self.run/"gate.json").exists())
+        self.assertEqual(self.call("report.py","execute").returncode,2)
+        self.assertEqual(self.call("report.py","gate").returncode,0)
+
+    def test_execute_retains_failure_and_runs_other_mandatory_job(self):
+        self.plan["jobs"][0]["argv"][-1]+="; raise SystemExit(1)"
+        self.plan["jobs"].append({"id":"second","cwd":".","timeout":30,
+                                 "argv":[sys.executable,"-c","print('second job')"]})
+        self.put("plan.json",self.plan)
+        self.materialize()
+        result=self.call("report.py","execute")
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertEqual(json.loads(result.stdout)["job_exit_codes"],{"api":1,"second":0})
+        self.assertFalse((self.run/"gate.json").exists())
+        self.assertEqual(self.call("report.py","gate").returncode,1)
+
+    def test_execute_rejects_unreviewed_design_before_start(self):
+        self.data["review"]["independent_review"]=False
+        self.put("test-matrix.json",self.data)
+        self.assertEqual(self.call("report.py","execute").returncode,2)
+        self.assertFalse(self.xml.exists())
+        self.assertFalse((self.run/"freeze.json").exists())
+
     def test_compact_gate_invokes_original_and_preserves_result(self):
         self.materialize()
         self.assertEqual(self.call("verify.py","freeze").returncode,0)

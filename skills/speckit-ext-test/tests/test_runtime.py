@@ -90,6 +90,18 @@ class RuntimeTests(unittest.TestCase):
         if not (self.run/"test-matrix.json").exists():
             prepare_design(self.root,self.run,self.plan,"spec.md")
 
+    def test_thin_execute_routes_managed_session_and_leaves_final_gate(self):
+        import report
+        value,code=report.execute_plan(self.root,self.run)
+        self.assertEqual(code,0,value)
+        self.assertEqual(value["status"],"EXECUTED_REVIEW_REQUIRED")
+        self.assertEqual(value["execution_mode"],"managed_foreground")
+        self.assertFalse((self.run/"gate.json").exists())
+        self.assertTrue((self.run/"runtime.cleanup.json").is_file())
+        with self.assertRaises(ValueError):
+            report.execute_plan(self.root,self.run)
+        self.assertEqual(self.f.call("gate").returncode,0)
+
     def test_real_owned_process_job_gate_cleanup(self):
         value=session.session(self.root,self.run)
         self.assertEqual(value["status"],"EXECUTED_REVIEW_REQUIRED",value)
