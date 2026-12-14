@@ -10,7 +10,6 @@ Reusable engineering skills for AI coding agents, including Git workflows, SDD, 
 | --- | --- | --- |
 | [speckit-ext-git-finish](skills/speckit-ext-git-finish/SKILL.md) | Verified local commit, merge and branch cleanup / 开发收尾：提交、合并、回归验证、删除临时分支 | v0.1.2 — tree-aware verification reuse, client validation pending |
 | [speckit-ext-test](skills/speckit-ext-test/SKILL.md) | Spec-driven manual acceptance, real runtime tests and evidence gates / 手动触发规格驱动测试与验收 | v0.4.2-dev — standalone explicit acceptance |
-
 | [speckit-ext-manual](skills/speckit-ext-manual/SKILL.md) | Current-feature customer operation manuals / 基于当前已实现功能生成客户操作手册 | v0.2.0-dev — simplified workflow; project acceptance pending |
 
 ## Customer manuals / 客户操作手册
