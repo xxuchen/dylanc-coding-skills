@@ -164,6 +164,15 @@ class MaintenanceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             m.plan_contract(self.root,self.run,self.plan)
 
+    def test_known_defect_requires_mapped_regression(self):
+        self.data["sources"].append(self.src("H","history","approval.md"))
+        self.data["known_defects"]=[{"id":"DEF1","feature_ids":["F1"],"asset_ids":["TC"],"source_refs":["H"],"review_ref":"V"}]
+        self.configure()
+        facts=r.read_json(self.run/"scope.facts.json")
+        self.assertEqual(facts["required_defects"],{"DEF1":["TC"]})
+        with self.assertRaises(ValueError):
+            verify.assets.binding(self.root,self.run,self.plan)
+
     def test_operation_artifact_must_be_planned(self):
         self.configure()
         self.plan["maintenance"]["checks"][next(iter(self.plan["maintenance"]["checks"]))]["artifact"]="unplanned.json"

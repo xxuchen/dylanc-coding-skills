@@ -211,7 +211,7 @@ def acyclic(graph):
 
 
 def validate(root,data):
-    fields(data,("schema_version","sources","requirements","features","edges","assets"))
+    fields(data,("schema_version","sources","requirements","features","edges","assets"),("known_defects",))
     require(type(data["schema_version"]) is int and data["schema_version"]==1,"unsupported catalog version")
     sources,reqs,features,edges,assets=(index(data[k]) for k in ("sources","requirements","features","edges","assets"))
     sk,rk,fk,ak=set(sources),set(reqs),set(features),set(assets)
@@ -348,7 +348,24 @@ def validate(root,data):
                 any(rs[x]=="STALE" for x in f["requirements"]) or
                 any(ast[x]=="STALE" for x in f["asset_ids"] if assets[x].get("lifecycle","ACTIVE")=="ACTIVE")) else "UNVERIFIED"
     es={k:"STALE" if not matched(e["source_refs"]) else "UNVERIFIED" for k,e in edges.items()}
+    defects=index(data.get("known_defects",[]))
+    ds={}
+    for key,d in defects.items():
+        fields(d,("id","feature_ids","asset_ids","source_refs","review_ref"))
+        fs_ids=refs(d["feature_ids"],fk,True)
+        as_ids=refs(d["asset_ids"],ak,True)
+        src_ids=refs(d["source_refs"],sk,True)
+        require(any(sources[x]["kind"] in {"history","spec","contract"} for x in src_ids),
+                "known defect requires historical authority locator")
+        checked_source(d["review_ref"],sources,{"review"})
+        active={i for i in fs_ids if features[i]["lifecycle"]!="RETIRED"}
+        require(active and all(assets[a].get("lifecycle","ACTIVE")=="ACTIVE" and
+                set(assets[a]["feature_ids"])&active for a in as_ids),"known defect lacks active regression asset")
+        require(active<=set().union(*(set(assets[a]["feature_ids"]) for a in as_ids)),
+                "known defect feature not covered by regression asset")
+        ds[key]="STALE" if not matched(d["source_refs"]+[d["review_ref"]]) or any(ast[a]=="STALE" for a in as_ids) else "REVIEW_REQUIRED"
     return {"sources":sources,"requirements":reqs,"features":features,"edges":edges,"assets":assets,
+            "known_defects":defects,"defect_states":ds,
             "source_states":states,"requirement_states":rs,"feature_states":fs,"asset_states":ast,"edge_states":es}
 
 

@@ -56,6 +56,7 @@ def inventory(root,run,target,roots):
     value={"schema_version":1,"workspace":r.identity(root),"head":r.head(root),
            "catalog_sha256":r.catalog_hash(root),"target":target,"feature_ids":sorted(selected),
            "checks":records,"feature_states":{x:model["feature_states"][x] for x in selected},
+           "known_defects":{i:d for i,d in model["known_defects"].items() if set(d["feature_ids"])&selected},
            "audit":first,"git_unknown":delta["unknown"],"coverage":"UNKNOWN",
            "runtime_status":"NOT_RUN","status":"REVIEW_REQUIRED"}
     path=r.local_file(run,"maintenance.inventory.json")

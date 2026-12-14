@@ -358,8 +358,17 @@ def preserve_history(prior,new):
     for key,old in old_features.items():
         require(old["lifecycle"]!="RETIRED" or new_features[key]["lifecycle"]=="RETIRED",
                 "retired feature cannot be silently reactivated")
+    old_defects=k.index(prior.get("known_defects",[]))
+    new_defects=k.index(new.get("known_defects",[]))
+    require(set(old_defects)<=set(new_defects),"historical defect mapping cannot silently disappear")
     old_sources=k.index(prior["sources"])
     new_sources=k.index(new["sources"])
+    for key,old in old_defects.items():
+        updated=new_defects[key]
+        original={(old_sources[i]["kind"],old_sources[i]["locator_sha256"]) for i in old["source_refs"]}
+        current={(new_sources[i]["kind"],new_sources[i]["locator_sha256"]) for i in updated["source_refs"]}
+        require(original==current,"historical defect authority cannot silently change")
+        require(set(old["feature_ids"])<=set(updated["feature_ids"]),"historical defect scope cannot silently shrink")
     old_reqs=k.index(prior["requirements"])
     new_reqs=k.index(new["requirements"])
     def authority(req,sources):

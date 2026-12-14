@@ -82,6 +82,7 @@ def facts(root,plan,spec,model):
     required_features=set()
     required_reqs=set()
     required_assets=set()
+    required_defects={}
     effective={}
     if model is not None:
         # Include selected feature sources as seeds so unchanged but related features
@@ -102,6 +103,24 @@ def facts(root,plan,spec,model):
             else:
                 r.require(eff["status"]!="BLOCKED","unresolved relevant authority")
                 effective[scope]=eff["effective_candidates"]
+        # Defect regression may connect multiple features. Expand conservatively
+        # before binding any requirement or asset.
+        while True:
+            previous=set(required_features)
+            for did,d in model.get("known_defects",{}).items():
+                if set(d["feature_ids"])&required_features:
+                    r.require(model["defect_states"][did]!="STALE","historical defect mapping stale")
+                    required_defects[did]=sorted(d["asset_ids"])
+                    required_features.update(f for f in d["feature_ids"] if model["features"][f]["lifecycle"]!="RETIRED")
+                    for aid in d["asset_ids"]:
+                        required_features.update(f for f in model["assets"][aid]["feature_ids"] if model["features"][f]["lifecycle"]!="RETIRED")
+            if required_features==previous:
+                break
+        for scope in sorted({model["requirements"][q]["scope"] for f in required_features
+                             for q in model["features"][f]["requirements"]}-set(effective)):
+            eff=k.effective(model,scope,spec["view"])
+            r.require(eff["status"]!="BLOCKED","historical defect authority unresolved")
+            effective[scope]=eff["effective_candidates"]
         allowed={q for v in effective.values() for q in v}
         for f in required_features:
             feature=model["features"][f]
@@ -139,7 +158,7 @@ def facts(root,plan,spec,model):
             "baseline_sha256":prior_hash,"plan_sha256":canonical({x:y for x,y in plan.items() if x!="knowledge_binding"}),
             "changed_paths":sorted(paths),"git_changes":delta["changes"],"unknowns":unknown,
             "required_features":sorted(required_features),"required_requirements":sorted(required_reqs),
-            "required_assets":sorted(required_assets),"effective":effective,"test_changes":tests}
+            "required_assets":sorted(required_assets),"effective":effective,"test_changes":tests,"required_defects":required_defects}
 
 
 def validate(root,run,plan,spec,review,model):
@@ -178,6 +197,10 @@ def validate(root,run,plan,spec,review,model):
             r.require(pair in plan["requirements"].get(q,[]),"native asset absent from obligation execution: "+aid)
         for f in set(asset["feature_ids"])&required_f:
             r.require(pair in plan["regressions"].get("feature:"+f,[]),"native asset absent from feature regression: "+aid)
+    for did,aids in actual["required_defects"].items():
+        refs=plan["regressions"].get("defect:"+did,[])
+        r.require(all({"job":native[aid]["job"],"case":native[aid]["case"]} in refs for aid in aids),
+                  "historical defect regression missing: "+did)
     evidence_hashes={}
     rows=review["test_change_reviews"]
     r.require(isinstance(rows,list),"test change reviews must be array")
