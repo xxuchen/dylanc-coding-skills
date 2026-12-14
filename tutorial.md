@@ -339,7 +339,7 @@ npx skills remove speckit-ext-test
 
 ## 8. 验证状态与官方参考
 
-测试 Skill v0.2.0 的 GitHub Actions 六个任务均通过；v0.4.0 的新增测试方案门禁、浏览器门禁、工具清单及开发环境复用机制需以最新 CI 和实际客户端验证结果为准。历史验证覆盖：Windows/Linux × Python 3.10/3.12 自测，以及 Windows/Linux 的真实 Chromium + HTTP + SQLite 示例工程和故障注入验证。真实 Coding Agent 的独立协作、复杂企业级项目、依赖自动初始化及各客户端完整安装仍需试点。Git 收尾 Skill 的实际客户端及复杂分支场景也需进一步验证。当前均为工程试点版本。
+测试 Skill 当前版本为 v0.4.2-dev，具体测试方案门禁、浏览器门禁、工具清单及开发环境复用机制，以仓库最新 CI 和实际客户端验证结果为准。历史验证覆盖：Windows/Linux × Python 3.10/3.12 自测，以及 Windows/Linux 的真实 Chromium + HTTP + SQLite 示例工程和故障注入验证。真实 Coding Agent 的独立协作、复杂企业级项目、依赖自动初始化及各客户端完整安装仍需试点。Git 收尾 Skill 的实际客户端及复杂分支场景也需进一步验证。当前均为工程试点版本。
 
 - [仓库源码](https://github.com/xxuchen/dylanc-coding-skills)
 - [云端验证记录](https://github.com/xxuchen/dylanc-coding-skills/actions/runs/48620063158)
@@ -350,23 +350,26 @@ npx skills remove speckit-ext-test
 - [Grok Build Terminal UI Skills](https://github.com/xai-org/grok-build/blob/main/crates/codegen/xai-grok-pager/docs/user-guide/08-skills.md)
 - [Spec Kit](https://github.com/github/spec-kit)
 
-## 9. speckit-ext-manual（开发预览）
+## 9. speckit-ext-manual（精简开发预览）
 
-待验收及合并后，从主分支安装：
+合并到主分支后安装：
 
 ~~~powershell
 npx skills add xxuchen/dylanc-coding-skills --skill speckit-ext-manual -g -a codex antigravity
 ~~~
 
-功能开发完成后，在 Agent 对话框执行：
+只保留一个主要入口，无需初始化：
 
 ~~~text
-$speckit-ext-test spec=023-order-export
-$speckit-ext-manual init
+$speckit-ext-manual
+$speckit-ext-manual all
+$speckit-ext-manual module=订单管理
+$speckit-ext-manual feature=订单导出
 $speckit-ext-manual spec=023-order-export
-$speckit-ext-git-finish 将当前分支合并回 develop
 ~~~
 
-仅当实际测试 PASS、手册校验及交付审核满足项目要求后进入 Git 收尾。init 只需在每个项目首次执行或配置变化时执行。反重力/Grok Build 按实际客户端命令注册方式使用斜杠或明确自然语言调用。
+默认扫描当前项目：没有操作手册时生成系统手册；已有手册时对照当前实际功能增量更新。Spec 只用于限定范围和辅助理解业务，客户手册只描述当前已实现且可使用的功能。默认输出 Markdown 到 docs/manuals，并生成内部功能现状盘点。
 
-可选命令：generate、update、rebuild、check、export、import、status、diff、help。手册维护源默认 docs/manuals，内部证据 .specify/manual，客户交付 docs/manuals/dist。安装及使用详见 [Skill README](skills/speckit-ext-manual/README.md)，自动触发见 [Spec Kit Extension](extensions/manual/README.md)。170 项需求完整验收前不得作为正式版本发布。
+不需要先执行 speckit-ext-test，也不需要 init、test binding、Spec Kit Extension 或 Hook。测试 Skill 不会自动调用手册 Skill；需要手册时由用户单独明确调用。需要 Word/PDF 时可通过 format=docx 或 format=pdf 指定，转换依赖缺失时保留 Markdown 并报告。
+
+精简版需求为 20 项，验收状态见 [功能需求](skills/speckit-ext-manual/references/requirements.md) 和 [验收矩阵](skills/speckit-ext-manual/references/acceptance-matrix.md)。真实业务项目和 Agent 客户端验收完成前，保持开发预览状态。
