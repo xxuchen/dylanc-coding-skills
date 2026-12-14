@@ -61,6 +61,14 @@ class ManualSkillContractTests(unittest.TestCase):
         self.assertFalse((REPO_ROOT / "extensions/manual").exists())
         self.assertFalse((REPO_ROOT / "skills/speckit-ext-test/references/manual-handoff.md").exists())
 
+    def test_installation_tutorial_uses_the_focused_manual_workflow(self):
+        tutorial = (REPO_ROOT / "tutorial.md").read_text(encoding="utf-8")
+        section = tutorial.split("## 9. speckit-ext-manual", 1)[1]
+        self.assertIn("$speckit-ext-manual all", section)
+        self.assertIn("20 项", section)
+        self.assertNotIn("$speckit-ext-manual init", section)
+        self.assertNotIn("extensions/manual/README.md", section)
+
     def test_test_skill_does_not_auto_invoke_manual_generation(self):
         test_skill = (REPO_ROOT / "skills/speckit-ext-test/SKILL.md").read_text(encoding="utf-8")
         test_readme = (REPO_ROOT / "skills/speckit-ext-test/README.md").read_text(encoding="utf-8")
