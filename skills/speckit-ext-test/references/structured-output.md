@@ -20,6 +20,12 @@ mappings projects coverage into the three plan maps; merge into the actual revie
 
 ## Compact result and local evidence
 
+After final independent review, run the original gate through the compact wrapper, or use the legacy gate command directly:
+
+    python <skill>/scripts/report.py gate --root . --run-id <id>
+
+The wrapper executes the installed, unchanged verify.py gate once, saves full stdout/stderr to gate-command.log, verifies the recorded gate and returns its exit code and bounded summary. It refuses an existing gate or attempted wrapper log; if the original gate cannot produce a record, it reports BLOCKED and leaves the log for diagnosis. No independent acceptance logic or overwrite. If the legacy gate already ran, use summary/render below instead.
+
 After original gate execution:
 
     python <skill>/scripts/report.py render --root . --run-id <id>

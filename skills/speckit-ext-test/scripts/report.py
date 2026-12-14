@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Read-only gate verification, bounded summary, local report; never create a PASS."""
+"""Invoke the original gate or project existing evidence; never decide acceptance independently."""
 import argparse
 import json
 from pathlib import Path
 import re
+import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
 import verify
-from design_docs import cell, table
+from design_docs import cell, table, run_directory
 
 LIMIT = 40
 MARK = re.compile(rb"(?i)\b(error|exception|fail(?:ed|ure)?|timeout|fatal|traceback|panic|warn(?:ing)?)\b")
@@ -66,6 +67,9 @@ def case_results(run,plan,jobs,gate):
             if verify.digest(record) != gate["input_hashes"].get(record.name):
                 continue
             r = verify.read(record)
+            if (r.get("job") != key or r.get("plan_sha256") != gate["plan_sha256"]
+                    or r.get("snapshot") != gate["snapshot"] or r.get("source_unchanged") is not True):
+                continue
             p = verify.safe(run,job["junit"])
             if verify.digest(p) != r["artifacts"].get(p.name):
                 continue
@@ -141,16 +145,44 @@ def job_row(run,key,job,gate):
         return (key,gate["job_statuses"].get(key,"BLOCKED"),"UNKNOWN","UNKNOWN","UNKNOWN",key+".log（如存在）","UNKNOWN")
 
 
+def capture_gate(root, run):
+    """Invoke unchanged verify.py gate; full stdout/stderr stays in a local log."""
+    gate_path = run / "gate.json"
+    log_path = run / "gate-command.log"
+    if gate_path.exists() or gate_path.is_symlink() or log_path.exists() or log_path.is_symlink():
+        raise ValueError("gate already recorded or attempted; preserve original evidence")
+    with log_path.open("xb") as stream:
+        process = subprocess.run([sys.executable, str(Path(verify.__file__).resolve()), "gate",
+                                  "--root", str(root), "--run-id", run.name],
+                                 stdin=subprocess.DEVNULL, stdout=stream,
+                                 stderr=subprocess.STDOUT, check=False)
+    if not gate_path.is_file():
+        return {"status":"BLOCKED","run_id":run.name,"gate_exit_code":process.returncode,
+                "command_log":log_path.name,"note":"Original gate did not produce a record. Inspect local log."}, 2
+    plan,jobs,seal,gate = verified_gate(root,run)
+    code = {"PASS":0,"FAIL":1,"BLOCKED":2}[gate["status"]]
+    if process.returncode != code:
+        raise ValueError("original gate exit code and result differ")
+    value=compact(plan,gate,run)
+    value.update(command_log=log_path.name,gate_exit_code=code,
+                 local_report_exists=(run/"report.generated.md").is_file())
+    return value,code
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action",choices=("summary","render","log-index"))
+    parser.add_argument("action",choices=("gate","summary","render","log-index"))
     parser.add_argument("--root",default=".")
     parser.add_argument("--run-id",required=True)
     parser.add_argument("--job")
     args=parser.parse_args()
     try:
         root=Path(args.root).resolve()
-        run=verify.safe(root,verify.RUNS+"/"+verify.ident(args.run_id))
+        run=run_directory(root,args.run_id)
+        if args.action=="gate":
+            value,code=capture_gate(root,run)
+            print(json.dumps(value,ensure_ascii=False))
+            return code
         if args.action=="log-index":
             key=verify.ident(args.job)
             plan=verify.read(run/"plan.json")
@@ -162,6 +194,7 @@ def main():
             print(json.dumps(value,ensure_ascii=False))
             return 0
         plan,jobs,seal,gate=verified_gate(root,run)
+        gate_hash=verify.digest(run/"gate.json")
         value=compact(plan,gate,run)
         if args.action=="render":
             matrix=verify.read(run/"test-matrix.json")
@@ -170,6 +203,8 @@ def main():
             if not same_gate(gate,verify.gate(root,run,plan,jobs,seal)):
                 raise ValueError("evidence changed during report preparation")
             verify.frozen(root,run)
+            if gate_hash!=verify.digest(run/"gate.json") or verify.read(run/"gate.json")!=gate:
+                raise ValueError("recorded gate changed during report preparation")
             with (run/"report.generated.md").open("x",encoding="utf-8") as f:
                 f.write(document)
         else:
@@ -177,7 +212,7 @@ def main():
             value["local_report_exists"]=(run/"report.generated.md").is_file()
         print(json.dumps(value,ensure_ascii=False))
         return {"PASS":0,"FAIL":1,"BLOCKED":2}[gate["status"]]
-    except (OSError,ValueError,KeyError,TypeError,AttributeError,ET.ParseError) as exc:
+    except (OSError,ValueError,KeyError,TypeError,AttributeError,ET.ParseError,subprocess.SubprocessError) as exc:
         # Avoid echoing arbitrary file contents/URLs from errors on this compact path.
         print(json.dumps({"status":"BLOCKED","error_type":type(exc).__name__,
                           "note":"Report unavailable: verify current freeze, gate and evidence; inspect locally. No acceptance decision generated."}),file=sys.stderr)

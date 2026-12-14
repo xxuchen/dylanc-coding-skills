@@ -123,6 +123,34 @@ class OutputTests(unittest.TestCase):
         self.assertEqual(self.call("verify.py","freeze").returncode,0)
         self.assertEqual(self.call("design_docs.py","materialize").returncode,2)
 
+    def test_compact_gate_invokes_original_and_preserves_result(self):
+        self.materialize()
+        self.assertEqual(self.call("verify.py","freeze").returncode,0)
+        self.assertEqual(self.call("verify.py","run","--job","api").returncode,0)
+        p=self.call("report.py","gate")
+        self.assertEqual(p.returncode,0,p.stderr)
+        d=json.loads(p.stdout)
+        self.assertEqual(d["status"],"PASS")
+        self.assertEqual(d["gate_exit_code"],0)
+        raw=(self.run/"gate.json").read_bytes()
+        self.assertEqual(json.loads((self.run/"gate-command.log").read_text(encoding="utf-8"))["status"],"PASS")
+        self.assertEqual(self.call("report.py","gate").returncode,2)
+        self.assertEqual((self.run/"gate.json").read_bytes(),raw)
+
+    def test_compact_gate_blocked_exit(self):
+        self.materialize()
+        self.assertEqual(self.call("verify.py","freeze").returncode,0)
+        p=self.call("report.py","gate")
+        self.assertEqual(p.returncode,2,p.stderr)
+        self.assertEqual(json.loads(p.stdout)["status"],"BLOCKED")
+
+    def test_compact_gate_missing_frozen_record(self):
+        p=self.call("report.py","gate")
+        self.assertEqual(p.returncode,2,p.stderr)
+        self.assertEqual(json.loads(p.stdout)["status"],"BLOCKED")
+        self.assertFalse((self.run/"gate.json").exists())
+        self.assertTrue((self.run/"gate-command.log").is_file())
+
     def test_gate_projection_and_no_overwrite(self):
         p=self.finish()
         self.assertEqual(p.returncode,0,p.stderr)

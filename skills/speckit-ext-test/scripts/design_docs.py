@@ -9,6 +9,14 @@ import plan_review
 import verify
 
 
+def run_directory(root, run_id):
+    # New helpers refuse symlink/junction redirection of the run directory.
+    expected = root / verify.RUNS / verify.ident(run_id)
+    if expected.resolve() != expected or not expected.is_dir():
+        raise ValueError("expected existing direct run directory")
+    return expected
+
+
 def required_text(obj, key):
     value = obj.get(key)
     if not plan_review.text(value):
@@ -151,7 +159,7 @@ def main():
     args = parser.parse_args()
     try:
         root = Path(args.root).resolve()
-        run = verify.safe(root, verify.RUNS + "/" + verify.ident(args.run_id))
+        run = run_directory(root, args.run_id)
         data = verify.read(run / "test-matrix.json")
         if args.action == "mappings":
             print(json.dumps(derive_mappings(data), ensure_ascii=False, indent=2))
