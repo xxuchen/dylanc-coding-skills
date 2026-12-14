@@ -1,7 +1,7 @@
 # DylanC Coding Skills 安装与使用教程
 
-版本：speckit-ext-test v0.4.2-dev / speckit-ext-git-finish v0.1.3 / speckit-ext-manual v0.2.0-dev  
-更新日期：2026-12-14  
+版本：speckit-ext-test v0.5.0-dev（开发候选，未正式发布） / speckit-ext-git-finish v0.1.3 / speckit-ext-manual v0.2.0-dev  
+更新日期：2026-12-15  
 仓库：https://github.com/xxuchen/dylanc-coding-skills
 
 ## 1. 功能介绍与环境准备
@@ -30,6 +30,8 @@ npx skills add xxuchen/dylanc-coding-skills --list
 ```
 
 ## 2. 四种安装方式
+
+本分支的 v0.5.0-dev 仍是候选版本。下文普通 npx 命令跟随正式默认分支；试用候选及新旧评测须按[固定版本安装、升级与回滚指南](docs/speckit-ext-test/v0.5.0/25_候选版本安装升级与开发交付.md)隔离安装，避免覆盖正式 Skill。
 
 以下命令安装至 Codex 和 Antigravity，Grok Build Agents Window 可发现共享目录。Grok Build Terminal UI 建议按第 3 节单独确认安装位置。安装时审查提示及目标路径。
 
@@ -136,6 +138,8 @@ $speckit-ext-test doctor
 
 doctor 检查依赖、版本、配置及已运行服务。READY 表示已配置的必要检查通过；BLOCKED 表示存在缺项或未验证条件。doctor 不安装依赖、不修改项目、不自动启动服务。功能验收会先预检，再按批准配置启动服务和执行实际探测。
 
+初始化完成后渐进建档3～5个核心功能（小项目可更少），后续需求按实际变更复用知识和原生测试。候选版支持显式 maintain，现有原生命令优先，不强制专用监控或新数据库。未知事实和旧证据不直接产生当前 PASS。
+
 ### 4.2 功能验收命令
 
 | 场景 | Codex 调用示例 |
@@ -147,6 +151,9 @@ doctor 检查依赖、版本、配置及已运行服务。READY 表示已配置�
 | 历史功能 | $speckit-ext-test 用户登录功能 |
 | 模块回归 | $speckit-ext-test 订单管理模块 |
 | 全量回归 | $speckit-ext-test 全量回归 |
+| 知识维护 | $speckit-ext-test maintain |
+| 指定功能维护 | $speckit-ext-test maintain F001 |
+| 全量知识维护 | $speckit-ext-test maintain all |
 
 Spec ID、Bug slug 以实际项目为准。规格冲突、缺失验收标准或环境不安全时，Skill 应阻断验收。测试阶段允许补充测试资产，禁止擅自修改业务代码及已确认的规格。
 
@@ -303,6 +310,8 @@ $speckit-ext-git-finish 将当前分支合并回 develop
 ## 7. 升级、卸载与日常速查
 
 ### 7.1 升级
+
+正式默认分支正常更新使用下列命令；候选 v0.5.0-dev 暂不通过默认分支升级。项目旧 v2 配置和测试成果保留，旧运行证据不得改写或冒充新版 PASS。候选安装/备份/回滚使用第2节链接的独立指南。
 
 ```powershell
 # 更新本仓库已安装的全局 Skill

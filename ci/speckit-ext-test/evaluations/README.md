@@ -31,3 +31,9 @@ The script checks IDs, file digests and arithmetic; a missing call or incomplete
 ## Status
 
 Phase 0 remains PARTIAL/BLOCKED until real old-version Agent measurements, representative frozen projects, independent hidden samples and audited usage are available. No Skill prompt or runtime quality gate has been changed by this preparatory commit.
+
+## Stage-5 measurement and lifecycle reporting
+
+The existing scorer accepts optional paired row `sequence` (stable ID) and `step` (positive integer, starting with init at step 1), grouped by host/model/environment/replicate. Only a contiguous observed prefix with actual complete tokens and executed rows produces cumulative savings and an observed sustained break-even step; missing inputs remain null. This is descriptive, not a future forecast or evidence of full lifecycle completion. Keep complete actual manifests and review.
+
+Each arm may also supply `resources` with `cpu_ms`, `peak_rss_bytes`, `asset_bytes` (nonnegative integer or null per field) and `evidence_ref`. Use comparable independent host/project measurements: total CPU time for the whole workload, peak aggregate working-set/RSS under the same measurement convention, and retained verification-asset bytes within the same declared scope. Capture actual raw measurements; do not infer from token counts. Score reports sums for CPU and maxima for peak RSS/asset bytes only if all rows for that metric are known, plus measured/total row counts. Raw CPU/RSS conventions, timing limits and approval remain external. For ablation, freeze one altered mechanism per candidate, run both matched arms with the same oracle and gates, and score the separate paired files; record exact patch/commit and causal interpretation. No generic production feature switches, fake measurements or automatic release decisions.

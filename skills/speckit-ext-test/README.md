@@ -2,11 +2,11 @@
 
 Spec-driven automated acceptance / 规格驱动自动化验收
 
-Version 0.4.2-dev — autonomous test design review and browser-first acceptance; mandatory real browser acceptance, tool-first reporting and shared development environment; real client/project validation pending.
+Version 0.5.0-dev — development candidate: reusable project knowledge and native test designs, incremental verification, original browser-first and independent quality gates. Actual three-host and real-project evaluation remain pending. This branch is not a formal release.
 
 ## Install and invoke
 
-Copy this whole directory into the agent's skill directory (see [repository installation](../../README.md)), or from PowerShell/Bash with Node.js/npm:
+For the development candidate, use the reviewed pinned checkout and copy this whole directory into an isolated agent skill directory; see [candidate installation, upgrade and rollback](../../docs/speckit-ext-test/v0.5.0/25_候选版本安装升级与开发交付.md). The following ordinary installer command follows the repository default branch and must not be used to select an unreleased candidate:
 
     npx skills add xxuchen/dylanc-coding-skills --skill speckit-ext-test -g -a codex antigravity
 
@@ -27,6 +27,8 @@ In the project, explicitly invoke:
     $speckit-ext-test 订单导出功能
 
 `init` inventories manifests, reuses installed tools, adds only required compatible test dependencies with the native project package manager, reuses the existing non-production development configuration/services and performs actual availability checks. `doctor` is read-only and reports READY/BLOCKED with actionable missing components. It never installs dependencies. It may run reviewed read-only live probes against already running services; acceptance starts approved services before live readiness checks. Acceptance never silently installs tools. See [setup workflow](references/setup.md) for supported stacks, safety, migration and diagnostic commands.
+
+After readiness, init progressively records 3–5 real core features (fewer if appropriate) with explicit unknowns; no full catalog prerequisite. Later feature runs reuse applicable knowledge and tests. Explicit `maintain`, `maintain all` or `maintain <feature-id>` validates and maintains reviewed knowledge; see [maintenance](references/maintenance.md). FRESH/VALID do not replace a fresh acceptance run. Managed service acceptance prefers existing native project commands and reviewed actual evidence; specialized instrumentation is optional unless required by approved project policy. See [runtime controls](references/runtime-controls.md).
 
 Both init and doctor report the complete tool checklist first (requirement level, actual installation status, version/evidence, and action), then project status. Init publishes a preliminary checklist before changing dependencies or configuration, and refreshes it in the final response. See [reporting contract](references/tool-report.md) and [tool catalog](assets/tool-catalog.json). Local tool readiness is separate from real application readiness.
 
@@ -49,7 +51,7 @@ Before final execution, inventory and review candidate tests, keep/improve/repla
 
     python -m unittest discover -s skills/speckit-ext-test/tests -v
 
-This synthetic fixture suite tests evidence checks, not actual application correctness or agent behavior. Real installation, Windows/Linux compatibility and independent agent orchestration need pilot validation. The runner is not a sandbox or trusted attestation system. See references/quality-gates.md for limits.
+The suite tests evidence and program mechanisms, including local real-operation fixtures. It does not establish actual consumer-project correctness or real Agent behavior. Real installation, Windows/Linux compatibility and independent agent orchestration need pilot validation. The runner is not a sandbox or trusted attestation system. See references/quality-gates.md for limits.
 
 ## Cloud validation / 云端验证
 
@@ -64,3 +66,7 @@ MIT, see LICENSE.
 ## Git finish evidence reuse
 
 New strict PASS runs include an optional HEAD-independent content identity. The installed runner supports `python <installed-test-skill>/scripts/verify.py reuse-check --root <project-root> --run-id <exact-run-id>`. It is read-only and returns REUSE_CANDIDATE only if the committed clean working content and original reviewed evidence match. This does not relax strict run identity, certify external inputs, or run tests again. Missing, legacy or ineligible evidence requires fresh applicable verification. Upgrade both test and Git finish skills to use the bridge.
+
+## Development and evaluation boundary
+
+See [development delivery and installation](../../docs/speckit-ext-test/v0.5.0/25_候选版本安装升级与开发交付.md) and [phase-5 protocol](../../docs/speckit-ext-test/v0.5.0/24_阶段5评测启动与验收清单.md). Original 116 requirements remain unchanged; the 80% Token reduction and 95% missed-defect reduction are unmeasured until independent real paired evaluations. No automatic release, migration of frozen evidence or hidden-truth disclosure.

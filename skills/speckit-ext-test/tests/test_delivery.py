@@ -1,0 +1,45 @@
+"""Standalone copy smoke: no actual Coding Agent installation claim."""
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+
+class DeliveryTests(unittest.TestCase):
+    def test_copy_to_path_with_spaces_resolves_bundled_scripts_and_assets(self):
+        source=Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory(prefix="skill delivery ") as tmp:
+            base=Path(tmp).resolve()
+            skill=base/"isolated skill folder"/"speckit-ext-test"
+            shutil.copytree(source,skill,ignore=shutil.ignore_patterns("__pycache__","*.pyc"))
+            project=base/"consumer project"
+            project.mkdir()
+            subprocess.run(["git","-C",str(project),"init","-q"],check=True)
+            (project/"spec.md").write_text("# Example\nFR-001: Example\n",encoding="utf-8")
+            for name in ("SKILL.md","README.md","LICENSE","agents/openai.yaml","assets/tool-catalog.json",
+                         "assets/project-config.example.json","references/project-knowledge.md",
+                         "references/runtime-controls.md"):
+                self.assertTrue((skill/name).is_file(),name)
+            for script in ("verify.py","report.py","maintain.py","design_docs.py","knowledge.py"):
+                cmd=[sys.executable,str(skill/"scripts"/script),"--help"]
+                out=subprocess.run(cmd,cwd=project,capture_output=True,timeout=30)
+                self.assertEqual(out.returncode,0,(script,out.stderr))
+            cmd=[sys.executable,str(skill/"scripts/setup.py"),"inventory","--root",str(project)]
+            out=subprocess.run(cmd,cwd=project,capture_output=True,timeout=30)
+            self.assertEqual(out.returncode,0,out.stderr)
+            self.assertIn("tool_catalog",json.loads(out.stdout))
+            cmd=[sys.executable,str(skill/"scripts/setup.py"),"init","--root",str(project)]
+            out=subprocess.run(cmd,cwd=project,capture_output=True,timeout=30)
+            self.assertEqual(out.returncode,0,out.stderr)
+            config=project/".specify/verification/config.json"
+            original=config.read_bytes()
+            out=subprocess.run(cmd,cwd=project,capture_output=True,timeout=30)
+            self.assertEqual(out.returncode,0,out.stderr)
+            self.assertEqual(config.read_bytes(),original)
+
+
+if __name__=="__main__":
+    unittest.main()
