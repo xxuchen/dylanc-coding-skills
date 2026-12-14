@@ -1,7 +1,7 @@
 # DylanC Coding Skills 安装与使用教程
 
-版本：speckit-ext-test v0.4.0 / speckit-ext-git-finish v0.1.2  
-更新日期：2026-12-11  
+版本：speckit-ext-test v0.4.2-dev / speckit-ext-git-finish v0.1.2 / speckit-ext-manual v0.2.0-dev  
+更新日期：2026-12-14  
 仓库：https://github.com/xxuchen/dylanc-coding-skills
 
 ## 1. 功能介绍与环境准备
@@ -10,8 +10,9 @@
 | --- | --- |
 | speckit-ext-test | 基于已确认 Spec 的真实功能测试、回归测试和质量验收 |
 | speckit-ext-git-finish | 本地 Git 提交、合并前后验证、合并及临时分支清理 |
+| speckit-ext-manual | 根据当前已实现功能生成或更新客户操作手册 |
 
-两个 Skill 独立维护、按需安装，不修改 Spec Kit 官方命令，不需要安装仓库根目录的 CI 工程。推荐先测试验收，再进行 Git 收尾。
+三个 Skill 独立维护、按需安装，不修改 Spec Kit 官方命令。测试与 Git 收尾用于开发验收；操作手册按需单独调用，不依赖测试 PASS，也不会自动触发。
 
 安装命令在 PowerShell 7 或 Bash 中执行；Skill 调用命令在 Coding Agent 对话框中输入。安装器为 Vercel Skills CLI，要求 Node.js 22.20 或更高版本；测试 Skill 的证据脚本要求 Git 和 Python 3.10+。应用本身还需相应运行环境及测试组件。
 
