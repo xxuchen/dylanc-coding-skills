@@ -8,7 +8,7 @@ Reusable engineering skills for AI coding agents, including Git workflows, SDD, 
 
 | Skill | Purpose / 用途 | Status |
 | --- | --- | --- |
-| [speckit-ext-git-finish](skills/speckit-ext-git-finish/SKILL.md) | Dual-mode local commit, merge and branch cleanup / 开发收尾：默认快速合并，可选验证合并 | v0.1.4 — fast default, verify opt-in; client validation pending |
+| [speckit-ext-git-finish](skills/speckit-ext-git-finish/SKILL.md) | Dual-mode local commit, merge and branch cleanup / 开发收尾：默认快速合并，可选验证合并 | v0.1.5 — ignored-file overwrite guard; client validation pending |
 | [speckit-ext-test](skills/speckit-ext-test/SKILL.md) | Spec-driven manual acceptance, real runtime tests and evidence gates / 手动触发规格驱动测试与验收 | v0.4.2-dev — read-only Git finish evidence bridge; client validation pending |
 | [speckit-ext-manual](skills/speckit-ext-manual/SKILL.md) | Current-feature customer operation manuals / 基于当前已实现功能生成客户操作手册 | v0.2.0-dev — simplified workflow; project acceptance pending |
 
@@ -129,7 +129,7 @@ This records actual origin, not a merge destination override; Spec Kit does not 
 | Post-merge validation | Git safety checks only | Tree/input-aware required regression |
 | Safe local branch cleanup | After Git success | After verification and Git success |
 
-FAST explicitly reports business/code verification NOT EXECUTED. All tracked modifications are included even if a file is now ignored; untracked ignored files are not added. Other requirements' changes are included. Mandatory repository policies and ordinary Git hooks still apply; do not bypass them. Stop on conflicts, unsafe worktrees, hidden index flags, ambiguous parent or failed commands. No automatic Pull, Push, remote deletion, forced cleanup or history rewriting.
+FAST explicitly reports business/code verification NOT EXECUTED. All tracked modifications are included even if a file is now ignored; untracked ignored files are not added. Other requirements' changes are included. Mandatory repository policies and ordinary Git hooks still apply; do not bypass them. Stop on conflicts, unsafe worktrees, hidden index flags, ambiguous parent or failed commands. No automatic Pull, Push, remote deletion, forced cleanup or history rewriting. Since v0.1.5 both modes inspect local untracked/ignored paths before switch and merge, including file/directory collisions and prospective merge paths in divergent histories. Native --no-overwrite-ignore is a second safeguard. Stop on possible overwrite or uncertain preview; unrelated ignored files do not block normal operations. Worktree removal is deferred when local untracked/ignored paths remain. The guard is Git-only and does not run business verification.
 
 VERIFY preserves the original strict scope, acceptance and evidence-reuse rules, including the optional read-only test bridge (speckit-ext-test v0.4.2-dev or later). REUSE_CANDIDATE is only evidence eligibility; coverage, environment and policy must also match. Changed trees/inputs require applicable fresh checks. Failed post-merge verification may leave a local merge; preserve the feature ref and report recovery details.
 

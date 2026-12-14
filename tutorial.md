@@ -1,6 +1,6 @@
 # DylanC Coding Skills 安装与使用教程
 
-版本：speckit-ext-test v0.4.2-dev / speckit-ext-git-finish v0.1.4 / speckit-ext-manual v0.2.0-dev  
+版本：speckit-ext-test v0.4.2-dev / speckit-ext-git-finish v0.1.5 / speckit-ext-manual v0.2.0-dev  
 更新日期：2026-12-14  
 仓库：https://github.com/xxuchen/dylanc-coding-skills
 
@@ -270,7 +270,7 @@ $speckit-ext-git-finish verify
 | 删除远程分支、强制覆盖或重写历史 | 禁止 |
 | 自动解决合并冲突、跳过 Git Hook | 禁止 |
 
-遇到冲突、父分支不明确、隐藏索引标记、危险工作区、强制项目规则不满足或 Git 命令失败时停止，保留源分支。verify 发现无关变更或必测项失败时同样停止；合并后验证失败可能已产生本地合并提交，保留源分支并报告恢复信息。仅在确认归属和授权后清理符合条件的 Worktree。
+遇到冲突、父分支不明确、隐藏索引标记、危险工作区、强制项目规则不满足或 Git 命令失败时停止，保留源分支。verify 发现无关变更或必测项失败时同样停止；合并后验证失败可能已产生本地合并提交，保留源分支并报告恢复信息。仅在确认归属和授权后清理符合条件的 Worktree。v0.1.5 两种模式均在切换和合并前检查未跟踪/忽略文件与目标路径是否冲突（含文件/目录互换、分歧合并产生的新路径），并使用 --no-overwrite-ignore；存在覆盖风险或无法安全判断时停止，保留原文件与源分支。不影响无冲突的普通忽略文件；Worktree 存在本地未跟踪/忽略文件时延后清理。该检查只保护 Git 工作区，不触发构建或业务测试。
 
 ## 6. 与 Spec Kit 配合使用
 

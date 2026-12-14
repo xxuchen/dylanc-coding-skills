@@ -5,7 +5,7 @@ description: Explicitly finish the current temporary development branch. No argu
 
 # Finishing a Development Branch
 
-Version: 0.1.4
+Version: 0.1.5
 
 Adapted from [Superpowers](https://github.com/obra/superpowers/tree/main/skills/finishing-a-development-branch) by Jesse Vincent (MIT). Upstream SKILL.md blob: fa8aecaf8813f1b19d19996f7957d1b0121f2d9c. See LICENSE in this directory.
 
@@ -147,10 +147,34 @@ Ensure HEAD and the worktree remain unchanged and clean after the checks. Git tr
 
 Recheck source and target refs and worktree status before mutation. Record the base SHA immediately before merge. Ensure no concurrent changes invalidated the inspected state.
 
+### Shared file-overwrite guard (both modes; Git safety only)
+
+Immediately before each actual branch switch and merge, in the worktree where that command will run, protect local untracked files including ignored files. A clean ordinary status is insufficient. Use Git's native no-overwrite-ignore option AND the following path-only preflight; some non-fast-forward merges can overwrite ignored files despite that option. Do not perform business, source-code or test verification in FAST.
+
+1. Pin current HEAD and the intended incoming commit SHA. From the actual worktree root run:
+
+       git ls-files --others --directory -z
+
+   Deliberately omit all exclude options, including --exclude-standard, so ignored paths are included. Preserve NUL-delimited paths; collapsed untracked directories (trailing slash) represent their entire contents, including nested repositories. If no local untracked paths exist, no collision comparison or merge preview is needed. Otherwise list incoming tracked paths:
+
+       git ls-tree -r --name-only -z <incoming-sha>
+
+2. For a switch, the incoming tree is the destination branch. For a merge, the incoming tree is the source commit; if that source is already reachable from current HEAD, no merge is needed. If HEAD is an ancestor of source, the source tree is the prospective merge result. For divergent histories with local untracked paths, also obtain the prospective merged tree (directory renames can create destinations absent from both input trees). Only use the standard two-head merge semantics with matching options and no custom merge drivers or uncertain configuration; otherwise stop if a safe result cannot be established. Run:
+
+       git merge-tree --write-tree --no-messages <current-head-sha> <incoming-sha>
+
+   This previews a Git merge and can write Git objects but does not switch branches, update refs or modify the worktree/index. It is not a build/test or Tree SHA verification comparison. Require exit 0 and exactly one valid resulting tree object ID; on conflict, unsupported Git, failure or uncertain output, stop before merging and preserve the source branch. Add the prospective tree's tracked paths using git ls-tree -r --name-only -z <prospective-tree-sha>. Never run an arbitrary external merge driver as part of this preflight; if custom drivers or nonstandard merge options could affect the result, stop rather than guessing.
+
+3. Compare local untracked paths against the incoming paths and, for divergent merges, prospective result paths. Compare path components, not substrings: block identical paths and either-direction ancestor/descendant collisions (file vs directory, symlink vs directory). Remove a collapsed-directory trailing separator for comparison, without losing its subtree meaning. Use conservative filesystem-equivalence checks including case-insensitive names, Unicode normalization and Windows trailing-dot/space aliases; if filesystem aliasing, path decoding or the inventory cannot be safely interpreted, stop. Do not read file contents. Avoid quadratic scans of large path sets where possible. Unrelated ignored directories/files do not block normal operations.
+
+4. On any collision, report only the affected relative paths, stop before the conflicting switch/merge and retain the source branch and local files. Do not delete, overwrite, move, stash, force-add or alter ignored files automatically. A source commit created earlier may remain; report actual state. Immediately recheck pinned refs, worktree state and local inventory before mutation; if changed, repeat the guard. Use --no-overwrite-ignore on the actual switch and merge as a second protection layer. If unsupported, stop rather than silently falling back.
+
+For linked worktrees, run the guard in the actual destination worktree before merging, even if no switch is needed. The guard is shared by FAST and VERIFY and must not invoke the VERIFY sections. It is a conservative preflight, not a guarantee against concurrent external filesystem changes or side effects of arbitrary repository hooks.
+
 - Normal repository: switch to the confirmed base in the current clean worktree.
 - Linked worktree: use an existing suitable, clean base worktree if present; otherwise switch to base in the source worktree only if doing so is compatible with its management policy. Externally managed worktrees are never removed by this skill. Stop if a safe workspace cannot be established.
 
-    git switch <base>
+    git switch --no-overwrite-ignore <base>
     git status --porcelain=v1 --untracked-files=all
     git branch --show-current
 
@@ -158,7 +182,7 @@ Verify the checked-out branch matches the confirmed base. Verify the source ref 
 
 Otherwise merge without rewriting feature history; use a merge commit to retain the feature boundary unless repository policy requires another non-rewriting method:
 
-    git merge --no-ff --no-edit <feature>
+    git merge --no-ff --no-edit --no-overwrite-ignore <feature>
 
 If merge fails or conflicts, stop. Report current branch, conflicting paths, and pre-merge base SHA; leave the feature ref intact. Do not auto-resolve, abort, reset, or discard changes. If the user chooses to abandon the in-progress merge, git merge --abort may be appropriate after inspecting the state.
 
@@ -193,7 +217,7 @@ Record the merged commit SHA, merged tree SHA, comparison result and each gate's
 
 In VERIFY, proceed only after all applicable verification gates pass. In FAST, proceed only after the Git merge/safety checks pass; no business/code verification prerequisite. In both modes confirm that the source ref still equals the recorded source SHA, the base still equals the recorded resulting base SHA, the source SHA is reachable from the confirmed base, and deletion will not remove a branch checked out elsewhere or break a known dependent workflow.
 
-For a normal repository there is no worktree cleanup. For a linked worktree, remove it only if its ownership by this workflow is established independently of its directory name, it is clean, it is not the current working directory, and the user authorized that cleanup. Recheck its status immediately before removal. Never force removal or prune unrelated worktrees. Preserve external or uncertain worktrees. If the source remains checked out in one, defer branch deletion and report why.
+For a normal repository there is no worktree cleanup. For a linked worktree, remove it only if its ownership by this workflow is established independently of its directory name, it is clean, it is not the current working directory, and the user authorized that cleanup. Recheck its status immediately before removal. Also run git ls-files --others --directory -z in that worktree without ignore exclusions; defer worktree removal if any untracked or ignored local paths remain or inventory is uncertain. Never force removal or prune unrelated worktrees. Preserve external or uncertain worktrees. If the source remains checked out in one, defer branch deletion and report why.
 
 From the confirmed clean base worktree:
 
@@ -203,7 +227,7 @@ Check exit status. Never use -D to work around a refusal. Verify the branch no l
 
 ## 6. Report
 
-Use concise language matching the user. Always report selected mode, source/parent branches, source/resulting base commit SHAs, commit/merge/deletion outcomes, worktree status and whether anything was pushed (normally no). In FAST, explicitly report business/code verification NOT EXECUTED (by mode), including no build, tests or evidence check; do not claim PASS or verified functionality, and mention any checks actually run by Git hooks. In VERIFY, additionally report commit/tree SHAs, tree equality, committed-scope and index review. In VERIFY, for each pre/post-merge gate, show check/command, disposition EXECUTED / REUSED / N/A / BLOCKED / FAILED, actual outcome, evidence/run ID and why it ran or was reused (including missing evidence or changed inputs); distinguish an original PASS from a fresh execution. Do not classify an uncovered check as reused. Distinguish completed, blocked, failed and deferred actions. Never report a successful test, merge or cleanup without evidence.
+Use concise language matching the user. Always report selected mode, source/parent branches, source/resulting base commit SHAs, commit/merge/deletion outcomes, worktree status, any file-overwrite guard blockage (paths only) and whether anything was pushed (normally no). In FAST, explicitly report business/code verification NOT EXECUTED (by mode), including no build, tests or evidence check; do not claim PASS or verified functionality, and mention any checks actually run by Git hooks. In VERIFY, additionally report commit/tree SHAs, tree equality, committed-scope and index review. In VERIFY, for each pre/post-merge gate, show check/command, disposition EXECUTED / REUSED / N/A / BLOCKED / FAILED, actual outcome, evidence/run ID and why it ran or was reused (including missing evidence or changed inputs); distinguish an original PASS from a fresh execution. Do not classify an uncovered check as reused. Distinguish completed, blocked, failed and deferred actions. Never report a successful test, merge or cleanup without evidence.
 
 ## Recovery and repeat invocation
 
