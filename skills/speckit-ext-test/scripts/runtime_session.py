@@ -64,6 +64,9 @@ def session(root,run):
     r.require(bound is not None,"reviewed runtime binding required")
     components={c["id"]:c for c in bound["components"] if "launch" in c}
     r.require(components,"no foreground launch components")
+    verify.plan_jobs(plan,run,root)
+    verify.plan_review.validate(root,run,plan,verify.safe,verify.digest)
+    verify.assets.binding(root,run,plan)
     r.require(not any((run/name).exists() for name in ("freeze.json","gate.json","runtime.pending.json",
                   "runtime.session.json","runtime.cleanup.json")),"session already attempted")
     # Cross-run exclusion is conservative; no automatic recovery of orphan processes.
@@ -118,7 +121,7 @@ def session(root,run):
             r.require(all(p.poll() is None for _,p,_ in handles),"owned service exited before job")
             code=invoke("run","--job",job["id"])
             codes[job["id"]]=code
-            if code==2:
+            if code not in (0,1):
                 raise ValueError("job blocked; inspect original log")
         status="EXECUTED_REVIEW_REQUIRED"
     except (OSError,ValueError,KeyError,TypeError,subprocess.SubprocessError) as exc:

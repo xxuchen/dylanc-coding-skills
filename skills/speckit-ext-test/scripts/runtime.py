@@ -32,6 +32,10 @@ def endpoint(value):
 
 def contract(root,run,plan):
     spec=plan.get("runtime_binding")
+    directory=root/r.RUNS
+    r.require(directory.resolve()==directory,"redirected run directory")
+    r.require(not any(p.parent!=run for p in directory.glob("*/runtime.pending.json")),
+              "another run has an unresolved runtime session")
     config_path=root/CONFIG
     r.require(config_path.resolve()==config_path,"redirected runtime config")
     configured=r.read_json(config_path) if config_path.is_file() else {}
@@ -43,7 +47,7 @@ def contract(root,run,plan):
     r.require(spec["schema_version"]==1,"unsupported runtime contract")
     r.require(config_path.resolve()==config_path and r.digest(config_path)==spec["config_sha256"],"runtime config drift")
     env=configured.get("environment",{})
-    r.require(isinstance(env,dict) and env.get("mode") in {"development","isolated-test"} and
+    r.require(isinstance(env,dict) and env.get("mode","development") in {"development","isolated-test"} and
               str(env.get("name","")).lower() not in {"prod","production","live"},"unsafe environment")
     if env.get("mode")=="isolated-test":
         r.require(env.get("approved") is True and bool(env.get("approval_reference")),"isolated environment approval missing")
