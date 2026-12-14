@@ -1037,7 +1037,7 @@
       "previous_verification_status": "NOT_RUN",
       "audit_code": "P",
       "audit_result": "部分实现/完整验收不足",
-      "source": "assets.py; verify.py:gate; ci run_scope_fixture.py/run_maintenance_fixture.py",
+      "source": "assets.py; verify.py:gate; ci/speckit-ext-test/run_scope_fixture.py/run_maintenance_fixture.py",
       "evidence": "真实pytest金额/币种负例及HTTP金额故障CI",
       "gap": "该需求曾未评估，已有实际对照子项；关键业务路径覆盖及每次高风险资产变更的敏感度证明未强制。",
       "full_acceptance_status": "NOT_RUN",
@@ -1357,7 +1357,7 @@
       "previous_verification_status": "NOT_RUN",
       "audit_code": "P",
       "audit_result": "部分实现/完整验收不足",
-      "source": "design_docs.py:preview; SKILL.md; references/structured-output.md",
+      "source": "design_docs.py:main/documents; SKILL.md; references/structured-output.md",
       "evidence": "test_structured_output.py::test_preview_pending_never_writes,test_mappings_match",
       "gap": "预览不写入，矩阵可派生；真实用户执行前收到业务计划、与最终报告一致未在三宿主验。",
       "full_acceptance_status": "NOT_RUN",
@@ -1533,7 +1533,7 @@
       "previous_verification_status": "NOT_RUN",
       "audit_code": "R",
       "audit_result": "原能力保留/子项已验证",
-      "source": "report.py:gate_summary/render/log_index; references/report-template.md",
+      "source": "report.py:compact/render/log_index; references/report-template.md",
       "evidence": "test_structured_output.py::test_gate_projection_and_no_overwrite,test_fail_projection_is_fail,test_compact_omissions_explicit",
       "gap": "程序统计及原始证据定位已有；阶段4维护/运行/诊断细节统一业务报告与实际宿主呈现未验。",
       "full_acceptance_status": "NOT_RUN",
@@ -1693,7 +1693,7 @@
       "previous_verification_status": "NOT_RUN",
       "audit_code": "P",
       "audit_result": "部分实现/完整验收不足",
-      "source": "ci/evaluations/baseline.py:normalize_usage; score.py:costs",
+      "source": "ci/speckit-ext-test/evaluations/baseline.py:normalize_usage; score.py:costs",
       "evidence": "29项评测基础设施自测（含计量归一）；无真实账单",
       "gap": "有原始事件摘要及防重复结构；缺各宿主原生计量采集、全调用完整性证明与实际生命周期数据。",
       "full_acceptance_status": "NOT_RUN",
@@ -1853,7 +1853,7 @@
       "previous_verification_status": "NOT_RUN",
       "audit_code": "P",
       "audit_result": "部分实现/完整验收不足",
-      "source": "ci/evaluations/baseline.py:capture/checkout_identity; docs/03_评测方案.md",
+      "source": "ci/speckit-ext-test/evaluations/baseline.py:capture/checkout_identity; docs/03_评测方案.md",
       "evidence": "评测基础设施test_baseline.py",
       "gap": "固定旧commit及可重复快照结构；未采集真实旧/新任务、实际宿主模型工具及原生用量。",
       "full_acceptance_status": "NOT_RUN",
@@ -1869,7 +1869,7 @@
       "previous_verification_status": "NOT_RUN",
       "audit_code": "M",
       "audit_result": "关键能力缺失",
-      "source": "ci/evaluations/sample_results.json; CI公开fault fixtures",
+      "source": "ci/speckit-ext-test/evaluations/sample_results.json; CI公开fault fixtures",
       "evidence": "公开可见注入样例，非隐藏真值",
       "gap": "独立隐藏缺陷集及正常对照任务尚未冻结和执行。",
       "full_acceptance_status": "NOT_RUN",
@@ -1885,7 +1885,7 @@
       "previous_verification_status": "NOT_RUN",
       "audit_code": "P",
       "audit_result": "部分实现/完整验收不足",
-      "source": "ci/evaluations/score.py:quality/summarize/wilson",
+      "source": "ci/speckit-ext-test/evaluations/score.py:quality/summarize/wilson",
       "evidence": "评测基础设施test_score.py",
       "gap": "漏检/误报/阻塞/覆盖及描述性区间聚合已有；缺实际配对、聚类置信区间、缺陷级误报和独立真值证据。",
       "full_acceptance_status": "NOT_RUN",
@@ -1901,7 +1901,7 @@
       "previous_verification_status": "NOT_RUN",
       "audit_code": "E",
       "audit_result": "目标待实际评测",
-      "source": "ci/evaluations/baseline.py:normalize_usage; score.py:costs",
+      "source": "ci/speckit-ext-test/evaluations/baseline.py:normalize_usage; score.py:costs",
       "evidence": "29项评测基础设施自测；真实数据为空",
       "gap": "没有首次init、增量、维护、全量、重试、子Agent的原生完整真实Token计量。",
       "full_acceptance_status": "NOT_RUN",
@@ -1917,7 +1917,7 @@
       "previous_verification_status": "NOT_RUN",
       "audit_code": "E",
       "audit_result": "目标待实际评测",
-      "source": "ci/evaluations/score.py:summarize; docs/03_评测方案.md",
+      "source": "ci/speckit-ext-test/evaluations/score.py:summarize; docs/03_评测方案.md",
       "evidence": "样例统计仅机械验证",
       "gap": "0.20目标无真实配对证据；缺生命周期回本曲线、按类任务及质量等价性。",
       "full_acceptance_status": "NOT_RUN",
@@ -1933,7 +1933,7 @@
       "previous_verification_status": "NOT_RUN",
       "audit_code": "E",
       "audit_result": "目标待实际评测",
-      "source": "ci/evaluations/score.py:quality/summarize; docs/03_评测方案.md",
+      "source": "ci/speckit-ext-test/evaluations/score.py:quality/summarize; docs/03_评测方案.md",
       "evidence": "样例统计仅机械验证；本轮8反例为公开测试",
       "gap": "没有真实隐藏缺陷旧/新漏检分子分母，无法计算或证明20倍；基线为0时倍数未定义。",
       "full_acceptance_status": "NOT_RUN",
@@ -1949,7 +1949,7 @@
       "previous_verification_status": "NOT_RUN",
       "audit_code": "M",
       "audit_result": "关键能力缺失",
-      "source": "docs/03_评测方案.md; ci/evaluations/score.py",
+      "source": "docs/03_评测方案.md; ci/speckit-ext-test/evaluations/score.py",
       "evidence": "源码树体积比较；无真实资源/人工干预数据",
       "gap": "缺真实耗时、CPU/内存、资产大小、人工干预等效率护栏采集和报告。",
       "full_acceptance_status": "NOT_RUN",
@@ -2002,6 +2002,44 @@
       "gap": "完整P0/旧能力验收及独立评测结果缺失；没有可核验发布清单/审批例外执行证据，严禁当前正式发布。",
       "full_acceptance_status": "NOT_RUN",
       "counterexample": "NOT_CLAIMED"
+    }
+  ],
+  "audit_jobs": [
+    {
+      "id": 151745172490,
+      "name": "Self-test (ubuntu-24.04, Python 3.12)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 151745173104,
+      "name": "Self-test (ubuntu-24.04, Python 3.10)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 151745173185,
+      "name": "Self-test (windows-latest, Python 3.12)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 151745173194,
+      "name": "Real browser/API/DB and negative gates (ubuntu-24.04)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 151745173206,
+      "name": "Self-test (windows-latest, Python 3.10)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 151745173462,
+      "name": "Real browser/API/DB and negative gates (windows-latest)",
+      "status": "completed",
+      "conclusion": "success"
     }
   ]
 }
