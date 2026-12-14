@@ -10,12 +10,12 @@
       "requirement": "保留现有命令与参数，只有显式调用才执行；维护模式精确匹配。",
       "acceptance": "回归无参数、init、doctor、名称、spec、bug、all、全量回归、base ref；普通开发不触发测试；spec=maintain 可定位同名需求。",
       "task": "T01",
-      "implementation_status": "NOT_ASSESSED_FOR_V050",
+      "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": null,
-      "test_command": null,
-      "evidence_ref": null,
-      "remaining_risk": null
+      "implementation_ref": "07ef0ce55dd162e3b33a5558668a8f8fd5ec9a9a : skills/speckit-ext-test/SKILL.md",
+      "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49288295302 (首批候选完整 CI); https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49288716181 (修正版 CI，状态单独核查)",
+      "remaining_risk": "保留旧调用契约；maintain 及真实宿主显式调用待验证。"
     },
     {
       "id": "FR-002",
@@ -24,12 +24,12 @@
       "requirement": "保留 init/doctor 工具清单优先输出契约，包含适用工具及可选、未选、缺失或未知工具。",
       "acceptance": "模拟工具缺失及项目不可读；在安装、启动、配置写入前获得清单，最终报告首段刷新状态，项目状态分开。",
       "task": "T01",
-      "implementation_status": "NOT_ASSESSED_FOR_V050",
+      "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": null,
-      "test_command": null,
-      "evidence_ref": null,
-      "remaining_risk": null
+      "implementation_ref": "07ef0ce55dd162e3b33a5558668a8f8fd5ec9a9a : skills/speckit-ext-test/SKILL.md; skills/speckit-ext-test/references/tool-report.md",
+      "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49288295302 (首批候选完整 CI); https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49288716181 (修正版 CI，状态单独核查)",
+      "remaining_risk": "原规范与初始化程序保留；真实宿主前置用户输出待验证。"
     },
     {
       "id": "FR-003",
@@ -38,12 +38,12 @@
       "requirement": "doctor 仅允许只读发现和经审核的安全探测；init 仅在授权范围准备工具及安全冒烟。",
       "acceptance": "对未启动服务执行 doctor，无进程、配置或业务数据变更；init 不自动验收需求。",
       "task": "T01",
-      "implementation_status": "NOT_ASSESSED_FOR_V050",
+      "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": null,
-      "test_command": null,
-      "evidence_ref": null,
-      "remaining_risk": null
+      "implementation_ref": "07ef0ce55dd162e3b33a5558668a8f8fd5ec9a9a : skills/speckit-ext-test/SKILL.md; skills/speckit-ext-test/scripts/setup.py",
+      "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49288295302 (首批候选完整 CI); https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49288716181 (修正版 CI，状态单独核查)",
+      "remaining_risk": "旧程序回归通过；实际宿主权限与服务探测待验证。"
     },
     {
       "id": "FR-004",
@@ -80,12 +80,12 @@
       "requirement": "以现有 runner、browser_gate、plan_review、setup 为基础增量演进，兼容现有产物和调用入口。",
       "acceptance": "旧 fixture、脚本接口、示例计划、报告及测试集运行通过；确需升级的数据提供迁移说明和可执行验证。",
       "task": "T01",
-      "implementation_status": "NOT_ASSESSED_FOR_V050",
+      "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": null,
-      "test_command": null,
-      "evidence_ref": null,
-      "remaining_risk": null
+      "implementation_ref": "07ef0ce55dd162e3b33a5558668a8f8fd5ec9a9a : skills/speckit-ext-test/scripts/verify.py; skills/speckit-ext-test/scripts/browser_gate.py; skills/speckit-ext-test/scripts/plan_review.py; skills/speckit-ext-test/scripts/setup.py",
+      "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49288295302 (首批候选完整 CI); https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49288716181 (修正版 CI，状态单独核查)",
+      "remaining_risk": "核心代码不变，首批候选 CI 已通过；修正版完整 CI 仍需核对。"
     },
     {
       "id": "FR-007",
@@ -108,12 +108,12 @@
       "requirement": "保持 Git finish 的只读证据复用协议，禁止自动 Git 操作。",
       "acceptance": "合法干净提交可返回 REUSE_CANDIDATE；源码/计划/证据变更或缺少旧字段被拒绝；不产生新 PASS，不自动 commit/merge。",
       "task": "T01",
-      "implementation_status": "NOT_ASSESSED_FOR_V050",
+      "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": null,
-      "test_command": null,
-      "evidence_ref": null,
-      "remaining_risk": null
+      "implementation_ref": "07ef0ce55dd162e3b33a5558668a8f8fd5ec9a9a : skills/speckit-ext-test/scripts/verify.py; skills/speckit-ext-test/SKILL.md",
+      "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49288295302 (首批候选完整 CI); https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49288716181 (修正版 CI，状态单独核查)",
+      "remaining_risk": "原 reuse-check 未变；首批候选回归通过，Git finish 真实宿主集成待验证。"
     },
     {
       "id": "FR-009",
@@ -1046,12 +1046,12 @@
       "requirement": "保留四份测试设计产物和结构化义务映射，允许统一矩阵程序派生文档。",
       "acceptance": "test-case-review.md、test-plan.md、test-matrix.json、test-plan-review.md 内容一致并可哈希；不把自动生成文字视作独立审核。",
       "task": "T08",
-      "implementation_status": "NOT_ASSESSED_FOR_V050",
+      "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": null,
-      "test_command": null,
-      "evidence_ref": null,
-      "remaining_risk": null
+      "implementation_ref": "07ef0ce55dd162e3b33a5558668a8f8fd5ec9a9a : skills/speckit-ext-test/scripts/design_docs.py; skills/speckit-ext-test/tests/test_structured_output.py",
+      "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49288295302 (首批候选完整 CI); https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49288716181 (修正版 CI，状态单独核查)",
+      "remaining_risk": "生成三份文档且矩阵不变，保留原 freeze 校验；合成程序测试通过，真实独立评审待验证。"
     },
     {
       "id": "FR-076",
@@ -1060,12 +1060,12 @@
       "requirement": "执行前向用户显示业务语言测试计划、覆盖范围、候选处置摘要与不确定性。",
       "acceptance": "开始正式测试前展示真实操作、预期及回归范围；最终报告与实际冻结计划一致。",
       "task": "T08",
-      "implementation_status": "NOT_ASSESSED_FOR_V050",
+      "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": null,
-      "test_command": null,
-      "evidence_ref": null,
-      "remaining_risk": null
+      "implementation_ref": "07ef0ce55dd162e3b33a5558668a8f8fd5ec9a9a : skills/speckit-ext-test/scripts/design_docs.py; skills/speckit-ext-test/SKILL.md",
+      "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49288295302 (首批候选完整 CI); https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49288716181 (修正版 CI，状态单独核查)",
+      "remaining_risk": "preview 可生成业务计划和候选摘要；真实宿主是否在执行前展示仍待验证。"
     },
     {
       "id": "FR-077",
@@ -1102,12 +1102,12 @@
       "requirement": "保留 freeze/run/gate 严格流水线，运行 ID、计划、源码、已审核设计及资产内容绑定。",
       "acceptance": "篡改冻结后的任何受控输入、复用旧报告、重复执行同一 run job 时拒绝并要求新 run。",
       "task": "T09",
-      "implementation_status": "NOT_ASSESSED_FOR_V050",
+      "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": null,
-      "test_command": null,
-      "evidence_ref": null,
-      "remaining_risk": null
+      "implementation_ref": "07ef0ce55dd162e3b33a5558668a8f8fd5ec9a9a : skills/speckit-ext-test/scripts/verify.py; skills/speckit-ext-test/scripts/report.py",
+      "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49288295302 (首批候选完整 CI); https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49288716181 (修正版 CI，状态单独核查)",
+      "remaining_risk": "原 runner 保留；新增投影篡改和旧来源测试已通过首批候选 CI；全部 FR 验收仍待执行。"
     },
     {
       "id": "FR-080",
@@ -1116,12 +1116,12 @@
       "requirement": "真实执行预声明 argv，捕获退出码、超时、日志和原生 JUnit；拒绝空套件、跳过、缺失及重复映射。",
       "acceptance": "分别注入空 JUnit、skipped、缺证据及非零退出，gate 不返回 PASS。",
       "task": "T09",
-      "implementation_status": "NOT_ASSESSED_FOR_V050",
+      "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": null,
-      "test_command": null,
-      "evidence_ref": null,
-      "remaining_risk": null
+      "implementation_ref": "07ef0ce55dd162e3b33a5558668a8f8fd5ec9a9a : skills/speckit-ext-test/scripts/verify.py; skills/speckit-ext-test/scripts/report.py",
+      "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49288295302 (首批候选完整 CI); https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49288716181 (修正版 CI，状态单独核查)",
+      "remaining_risk": "原执行器不变；摘要包装器不吞原退出码，完整候选 CI 待核对。"
     },
     {
       "id": "FR-081",
@@ -1186,12 +1186,12 @@
       "requirement": "验证记录和原始证据新鲜度、哈希及运行身份，区分结构完整性和语义真实性。",
       "acceptance": "交换 run 的 Trace/报告、修改文件或伪造来源时拒绝可检测的异常；明确无法抵抗恶意任意代码伪造的边界。",
       "task": "T09",
-      "implementation_status": "NOT_ASSESSED_FOR_V050",
+      "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": null,
-      "test_command": null,
-      "evidence_ref": null,
-      "remaining_risk": null
+      "implementation_ref": "07ef0ce55dd162e3b33a5558668a8f8fd5ec9a9a : skills/speckit-ext-test/scripts/report.py; skills/speckit-ext-test/scripts/verify.py",
+      "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49288295302 (首批候选完整 CI); https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49288716181 (修正版 CI，状态单独核查)",
+      "remaining_risk": "报告重算并比对原 gate；实际运行身份增强属于后续阶段。"
     },
     {
       "id": "FR-086",
@@ -1214,12 +1214,12 @@
       "requirement": "报告程序生成基础统计并保留实际失败、风险、未知范围、证据路径和清理状态。",
       "acceptance": "报告总数与 gate JSON 一致，显示用例处置、业务测试矩阵、异常和缺证据；不可手写虚假通过数。",
       "task": "T09",
-      "implementation_status": "NOT_ASSESSED_FOR_V050",
+      "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": null,
-      "test_command": null,
-      "evidence_ref": null,
-      "remaining_risk": null
+      "implementation_ref": "07ef0ce55dd162e3b33a5558668a8f8fd5ec9a9a : skills/speckit-ext-test/scripts/report.py; skills/speckit-ext-test/references/structured-output.md",
+      "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49288295302 (首批候选完整 CI); https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49288716181 (修正版 CI，状态单独核查)",
+      "remaining_risk": "程序生成完整基础统计及证据引用；业务语义、风险与清理仍需实际 Agent 补充。"
     },
     {
       "id": "FR-088",
@@ -1228,12 +1228,12 @@
       "requirement": "证据本地保存与脱敏分享分离；保留历史失败，禁止覆盖原始运行记录。",
       "acceptance": "重复验收、新 run 和脱敏报告不改变旧证据哈希；Git 排除原始截图、Trace、日志及敏感内容。",
       "task": "T09",
-      "implementation_status": "NOT_ASSESSED_FOR_V050",
+      "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": null,
-      "test_command": null,
-      "evidence_ref": null,
-      "remaining_risk": null
+      "implementation_ref": "07ef0ce55dd162e3b33a5558668a8f8fd5ec9a9a : skills/speckit-ext-test/scripts/report.py; skills/speckit-ext-test/scripts/design_docs.py",
+      "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49288295302 (首批候选完整 CI); https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49288716181 (修正版 CI，状态单独核查)",
+      "remaining_risk": "不覆盖已有文档和原 gate；完整脱敏、历史记录与跨宿主验证待完成。"
     },
     {
       "id": "FR-089",
@@ -1242,12 +1242,12 @@
       "requirement": "审查并精简 SKILL.md 及参考文件，重复的确定性规则迁入共享程序/校验器。",
       "acceptance": "新旧规则覆盖对照表无必测能力缺失，规则反例仍由程序或明确语义审查发现。",
       "task": "T01",
-      "implementation_status": "NOT_ASSESSED_FOR_V050",
+      "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": null,
-      "test_command": null,
-      "evidence_ref": null,
-      "remaining_risk": null
+      "implementation_ref": "07ef0ce55dd162e3b33a5558668a8f8fd5ec9a9a : skills/speckit-ext-test/SKILL.md; docs/speckit-ext-test/v0.5.0/06_阶段1入口规则审计.md; docs/speckit-ext-test/v0.5.0/07_阶段1规则审计与实现.md",
+      "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49288295302 (首批候选完整 CI); https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49288716181 (修正版 CI，状态单独核查)",
+      "remaining_risk": "入口文本去重，reference 保留；逐句消融及实际宿主规则覆盖待验证。"
     },
     {
       "id": "FR-090",
@@ -1256,12 +1256,12 @@
       "requirement": "按 init/doctor/验收/maintain/all 分模式渐进加载必要文档和代码。",
       "acceptance": "小范围重复验收不会加载所有初始化规范或全仓源码；所需规则仍执行。",
       "task": "T01",
-      "implementation_status": "NOT_ASSESSED_FOR_V050",
+      "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": null,
-      "test_command": null,
-      "evidence_ref": null,
-      "remaining_risk": null
+      "implementation_ref": "07ef0ce55dd162e3b33a5558668a8f8fd5ec9a9a : skills/speckit-ext-test/SKILL.md; skills/speckit-ext-test/references/structured-output.md",
+      "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49288295302 (首批候选完整 CI); https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49288716181 (修正版 CI，状态单独核查)",
+      "remaining_risk": "分流与按需加载已实现于候选入口；maintain 尚未实现，实际加载效果待测。"
     },
     {
       "id": "FR-091",
@@ -1284,12 +1284,12 @@
       "requirement": "通过局部索引和摘要输出必要依赖、差异和风险，保留按需展开原始内容的能力。",
       "acceptance": "大量无关代码不进入普通测试上下文，隐藏关键错误出现时能定位并展开完整证据。",
       "task": "T10",
-      "implementation_status": "NOT_ASSESSED_FOR_V050",
+      "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": null,
-      "test_command": null,
-      "evidence_ref": null,
-      "remaining_risk": null
+      "implementation_ref": "07ef0ce55dd162e3b33a5558668a8f8fd5ec9a9a : skills/speckit-ext-test/scripts/report.py",
+      "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49288295302 (首批候选完整 CI); https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49288716181 (修正版 CI，状态单独核查)",
+      "remaining_risk": "已提供日志定位与摘要；依赖/差异/风险索引属于阶段2/3。"
     },
     {
       "id": "FR-093",
@@ -1298,12 +1298,12 @@
       "requirement": "程序化执行测试、日志解析、证据计算和报告；正常路径返回精简结构化结果。",
       "acceptance": "高量日志样例不直接全部输入模型，失败、超时、异常堆栈及关键请求可完整追溯，不过滤未知异常为成功。",
       "task": "T10",
-      "implementation_status": "NOT_ASSESSED_FOR_V050",
+      "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": null,
-      "test_command": null,
-      "evidence_ref": null,
-      "remaining_risk": null
+      "implementation_ref": "07ef0ce55dd162e3b33a5558668a8f8fd5ec9a9a : skills/speckit-ext-test/scripts/report.py; skills/speckit-ext-test/tests/test_structured_output.py",
+      "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49288295302 (首批候选完整 CI); https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49288716181 (修正版 CI，状态单独核查)",
+      "remaining_risk": "首批报告及日志测试通过；修正版 gate 包装器完整 CI 和实际上下文消耗待验证。"
     },
     {
       "id": "FR-094",
@@ -1312,12 +1312,12 @@
       "requirement": "统一结构化事实来源，派生计划、矩阵报告和统计，减少重复生成。",
       "acceptance": "同一数据生成报告与现有门禁所需四份产物，交叉检查无矛盾或虚构审查。",
       "task": "T10",
-      "implementation_status": "NOT_ASSESSED_FOR_V050",
+      "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": null,
-      "test_command": null,
-      "evidence_ref": null,
-      "remaining_risk": null
+      "implementation_ref": "07ef0ce55dd162e3b33a5558668a8f8fd5ec9a9a : skills/speckit-ext-test/scripts/design_docs.py; skills/speckit-ext-test/scripts/report.py",
+      "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49288295302 (首批候选完整 CI); https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49288716181 (修正版 CI，状态单独核查)",
+      "remaining_risk": "矩阵映射、文档投影及统计已实现；真实独立评审与运行数据质量仍待实测。"
     },
     {
       "id": "FR-095",
@@ -1326,12 +1326,12 @@
       "requirement": "按任务限定子 Agent 输入，避免默认多 Agent 并行；保留真实独立设计及审查。",
       "acceptance": "统计子 Agent 总消耗，目标上下文包含必要业务约束；缺独立能力时不伪造或降低门禁。",
       "task": "T10",
-      "implementation_status": "NOT_ASSESSED_FOR_V050",
+      "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": null,
-      "test_command": null,
-      "evidence_ref": null,
-      "remaining_risk": null
+      "implementation_ref": "07ef0ce55dd162e3b33a5558668a8f8fd5ec9a9a : skills/speckit-ext-test/SKILL.md; ci/speckit-ext-test/evaluations/baseline.py",
+      "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49288295302 (首批候选完整 CI); https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49288716181 (修正版 CI，状态单独核查)",
+      "remaining_risk": "保留独立审查，未完成真实宿主子 Agent 上下文/计量验证。"
     },
     {
       "id": "FR-096",
@@ -1340,12 +1340,12 @@
       "requirement": "Token 预算只用于优化检索和推理，风险、证据、测试范围和严格门禁优先。",
       "acceptance": "故意设置低预算且存在重大未知影响时扩大预算或报告无法完成，不能自动排除回归。",
       "task": "T10",
-      "implementation_status": "NOT_ASSESSED_FOR_V050",
+      "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": null,
-      "test_command": null,
-      "evidence_ref": null,
-      "remaining_risk": null
+      "implementation_ref": "07ef0ce55dd162e3b33a5558668a8f8fd5ec9a9a : skills/speckit-ext-test/SKILL.md",
+      "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49288295302 (首批候选完整 CI); https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49288716181 (修正版 CI，状态单独核查)",
+      "remaining_risk": "明确未知范围扩展及质量优先；低预算真实宿主反例待测。"
     },
     {
       "id": "FR-097",
@@ -1354,12 +1354,12 @@
       "requirement": "记录可获取的真实 Token 用量及阶段成本，区分输入、输出、推理、缓存命中及子调用，防止重复计算。",
       "acceptance": "在支持计量宿主以原始账单/事件核对汇总；不支持计量标 UNKNOWN，估算不用于证明达标。",
       "task": "T10",
-      "implementation_status": "NOT_ASSESSED_FOR_V050",
+      "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": null,
-      "test_command": null,
-      "evidence_ref": null,
-      "remaining_risk": null
+      "implementation_ref": "07ef0ce55dd162e3b33a5558668a8f8fd5ec9a9a : ci/speckit-ext-test/evaluations/baseline.py",
+      "test_command": "python -m unittest discover -s ci/speckit-ext-test/evaluations -v",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49285630617 (程序自测证据，非完整FR验收)",
+      "remaining_risk": "合成用量归一、缺失和重复检测具备；真实宿主原生事件与缓存/推理口径待验证。"
     },
     {
       "id": "FR-098",
@@ -1494,12 +1494,12 @@
       "requirement": "固定原版 commit、现有功能清单、测试样例、环境、模型及工具版本，建立可重复基线。",
       "acceptance": "原版与新版使用相同任务、目标、快照和资源策略；报告模型/宿主差异，禁止跨条件直接归因。",
       "task": "T00/T12",
-      "implementation_status": "NOT_ASSESSED_FOR_V050",
+      "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": null,
-      "test_command": null,
-      "evidence_ref": null,
-      "remaining_risk": null
+      "implementation_ref": "07ef0ce55dd162e3b33a5558668a8f8fd5ec9a9a : ci/speckit-ext-test/evaluations/baseline.py",
+      "test_command": "python -m unittest discover -s ci/speckit-ext-test/evaluations -v",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49285630617 (程序自测证据，非完整FR验收)",
+      "remaining_risk": "旧 commit 和 checkout 捕获已实现；代表性工程和同任务真实宿主评测基线未建立。"
     },
     {
       "id": "FR-108",
@@ -1522,12 +1522,12 @@
       "requirement": "评测真实运行、错误 PASS、误报、漏检、BLOCKED 及覆盖范围，并记录各类计数和置信区间。",
       "acceptance": "已知缺陷未被正确定位（包括无有效检出证据的 BLOCKED）计入漏检；正常任务无法验收计入不可用率，不能靠阻塞改善指标。",
       "task": "T00/T12",
-      "implementation_status": "NOT_ASSESSED_FOR_V050",
+      "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": null,
-      "test_command": null,
-      "evidence_ref": null,
-      "remaining_risk": null
+      "implementation_ref": "07ef0ce55dd162e3b33a5558668a8f8fd5ec9a9a : ci/speckit-ext-test/evaluations/score.py",
+      "test_command": "python -m unittest discover -s ci/speckit-ext-test/evaluations -v",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49285630617 (程序自测证据，非完整FR验收)",
+      "remaining_risk": "统计原型合成自测通过；隐藏缺陷真值、实际检出和置信区间独立审核未完成。"
     },
     {
       "id": "FR-110",
@@ -1536,12 +1536,12 @@
       "requirement": "测量首次 init、增量/冷缓存、维护、全量、失败重试、子 Agent 及整个生命周期的真实 Token。",
       "acceptance": "在支持计量宿主提供可审计用量；累计成本含初始化、维护与全部调用；不重复计费，明确不可测宿主。",
       "task": "T00/T12",
-      "implementation_status": "NOT_ASSESSED_FOR_V050",
+      "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": null,
-      "test_command": null,
-      "evidence_ref": null,
-      "remaining_risk": null
+      "implementation_ref": "07ef0ce55dd162e3b33a5558668a8f8fd5ec9a9a : ci/speckit-ext-test/evaluations/baseline.py; ci/speckit-ext-test/evaluations/score.py",
+      "test_command": "python -m unittest discover -s ci/speckit-ext-test/evaluations -v",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49285630617 (程序自测证据，非完整FR验收)",
+      "remaining_risk": "采集和聚合基础具备；生命周期实际用量未采集。"
     },
     {
       "id": "FR-111",
@@ -1606,12 +1606,12 @@
       "requirement": "覆盖全部既有能力、全部 P0 FR 和目标宿主端到端安装运行；逐项记录独立证据与未通过状态。",
       "acceptance": "自动化单元/集成/反例测试及真实样例验证齐全；未实测宿主不得标为兼容通过。",
       "task": "T00/T12",
-      "implementation_status": "NOT_ASSESSED_FOR_V050",
+      "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": null,
-      "test_command": null,
-      "evidence_ref": null,
-      "remaining_risk": null
+      "implementation_ref": "07ef0ce55dd162e3b33a5558668a8f8fd5ec9a9a : skills/speckit-ext-test/tests/test_structured_output.py; .github/workflows/speckit-ext-test.yml",
+      "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49288295302 (首批候选完整 CI); https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49288716181 (修正版 CI，状态单独核查)",
+      "remaining_risk": "首批候选完整 CI 成功；修正版 CI 进行中；三类 Agent 安装和真实使用未验收。"
     },
     {
       "id": "FR-116",
