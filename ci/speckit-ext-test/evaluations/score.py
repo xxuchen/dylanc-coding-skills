@@ -6,6 +6,7 @@ artifacts, establish statistical significance or authorize release.
 import argparse
 import json
 import math
+import random
 import statistics
 from pathlib import Path
 
@@ -56,6 +57,7 @@ def validate(data):
     require(isinstance(rows, list) and rows, "nonempty pairs required")
     seen = set()
     sequence_steps = set()
+    cluster_by_case = {}
     for i, row in enumerate(rows):
         label = f"pair {i+1}"
         require(all(string(row.get(k)) for k in ("case_id", "host", "model", "environment", "snapshot", "task_ref", "oracle_ref")), f"{label}: missing frozen context")
@@ -63,6 +65,12 @@ def validate(data):
         key = (row["host"], row["model"], row["environment"], row["case_id"], row["replicate"])
         require(key not in seen, f"{label}: duplicate pair")
         seen.add(key)
+        if "cluster_id" in row:
+            require(string(row["cluster_id"]), f"{label}: invalid cluster_id")
+        cluster_key = key[:4]
+        cluster = row.get("cluster_id")
+        require(cluster_by_case.setdefault(cluster_key, cluster) == cluster,
+                f"{label}: all replicates of a case must share the registered cluster")
         if "sequence" in row or "step" in row:
             require(string(row.get("sequence")) and type(row.get("step")) is int and row["step"] >= 1,
                     f"{label}: sequence and positive step required together")
@@ -216,6 +224,66 @@ def summarize(rows):
             "all_point_checks_met": all(v is True for v in checks.values())}
 
 
+def paired_cluster_bootstrap(rows, draws=2000, seed=20261215):
+    """Exploratory paired interval; cluster IDs must be independently registered.
+
+    All repeated runs and related tasks within a cluster are resampled together.
+    Never infer independence from case IDs. No pooled inference across strata.
+    """
+    acceptance = [r for r in rows if r["phase"] in ACCEPTANCE]
+    result = {"method": "paired_cluster_percentile_bootstrap",
+              "status": "UNAVAILABLE", "draws": draws, "seed": seed,
+              "cluster_count": None, "valid_ratio_draws": 0,
+              "old_miss_rate_95": None, "new_miss_rate_95": None,
+              "miss_rate_difference_95": None, "miss_rate_ratio_95": None,
+              "target_contrast_95": None,
+              "warning": "Exploratory only; independent cluster registration, adequate sample size and zero-event uncertainty require separate review."}
+    if not acceptance or any("cluster_id" not in r for r in acceptance):
+        result["reason"] = "missing independently registered cluster IDs"
+        return result
+    groups = {}
+    for r in acceptance:
+        if not r["truth_defects"]:
+            continue
+        truth = set(r["truth_defects"])
+        counts = groups.setdefault(r["cluster_id"], [0, 0, 0])
+        counts[0] += len(truth)
+        counts[1] += len(truth - set(r["old"]["detected"]))
+        counts[2] += len(truth - set(r["new"]["detected"]))
+    result["cluster_count"] = len(groups)
+    if len(groups) < 2:
+        result["reason"] = "fewer than two defect-bearing clusters"
+        return result
+    values = [groups[key] for key in sorted(groups)]
+    # Zero-event samples can yield a spuriously degenerate bootstrap interval.
+    if not sum(v[1] for v in values) or not sum(v[2] for v in values):
+        result["reason"] = "zero observed misses in an arm; bootstrap cannot bound unseen events"
+        return result
+    rng = random.Random(seed)
+    old, new, delta, ratios, contrast = [], [], [], [], []
+    for _ in range(draws):
+        sample = rng.choices(values, k=len(values))
+        total, o, n = map(sum, zip(*sample))
+        op, np = o/total, n/total
+        old.append(op)
+        new.append(np)
+        delta.append(np-op)
+        contrast.append(np-op/20)
+        if o:
+            ratios.append(np/op)
+    def interval(items):
+        ordered = sorted(items)
+        return [ordered[math.floor((len(ordered)-1)*.025)],
+                ordered[math.ceil((len(ordered)-1)*.975)]]
+    result.update(status="EXPLORATORY_ONLY", valid_ratio_draws=len(ratios),
+                  old_miss_rate_95=interval(old), new_miss_rate_95=interval(new),
+                  miss_rate_difference_95=interval(delta), target_contrast_95=interval(contrast))
+    # Do not silently discard draws with zero baseline miss rate.
+    if len(ratios) == draws:
+        result["miss_rate_ratio_95"] = interval(ratios)
+    return result
+
+
 def score(data):
     rows = validate(data)
     groups = {}
@@ -227,7 +295,7 @@ def score(data):
             "release_authorized": False,
             "warning": "Aggregator only. Evidence authenticity, preregistration, clustering, complete host metering, independence, statistical significance and all FRs require separate review. Do not treat point estimates as proven targets.",
             "aggregate_descriptive": summarize(rows),
-            "strata": [{"host": k[0], "model": k[1], "environment": k[2], "summary": summarize(v)} for k,v in sorted(groups.items())]}
+            "strata": [{"host": k[0], "model": k[1], "environment": k[2], "summary": summarize(v), "paired_cluster_uncertainty": paired_cluster_bootstrap(v)} for k,v in sorted(groups.items())]}
 
 
 def main():
