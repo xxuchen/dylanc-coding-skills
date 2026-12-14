@@ -269,6 +269,19 @@ def history(root,target,limit,offset):
                 r.require(value["schema_version"]==1 and value["workspace"]==r.identity(root) and
                           value["run_id"]==run.name,"historical identity mismatch")
                 r.require(all(r.digest(r.local_file(run,name))==sha for name,sha in value["proof"].items()),"history evidence changed")
+                # Never trust a stored projection as authoritative. Current records
+                # can be recomputed, historical ones retain only reviewed leads.
+                if value["snapshot"]==snap and value["catalog_sha256"]==current:
+                    plan,seal,jobs,gate=original_gate(root,run)
+                    review=r.read_json(r.local_file(run,"maintenance.review.json"))
+                    r.require(review_record(root,run,plan,seal,jobs,gate,review)==value,"maintenance projection changed")
+                else:
+                    review=r.read_json(r.local_file(run,"maintenance.review.json"))
+                    original=r.read_json(r.local_file(run,"gate.json"))
+                    r.require(review["gate_sha256"]==r.digest(run/"gate.json") and original["status"]==value["gate_status"],
+                              "historical review or gate mismatch")
+                    r.require({x["id"] for x in value["issues"]}=={x["id"] for x in review["issues"]},
+                              "historical issue projection mismatch")
                 if target!="all" and target not in value["features"] and target not in value["assets"]:
                     if not any(x["id"]==target for x in value["issues"]):
                         continue
