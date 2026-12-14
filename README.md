@@ -8,8 +8,9 @@ Reusable engineering skills for AI coding agents, including Git workflows, SDD, 
 
 | Skill | Purpose / 用途 | Status |
 | --- | --- | --- |
-| [speckit-ext-git-finish](skills/speckit-ext-git-finish/SKILL.md) | Verified local commit, merge and branch cleanup / 开发收尾：提交、合并、回归验证、删除临时分支 | v0.1.1 — renamed, runtime validation pending |
+| [speckit-ext-git-finish](skills/speckit-ext-git-finish/SKILL.md) | Verified local commit, merge and branch cleanup / 开发收尾：提交、合并、回归验证、删除临时分支 | v0.1.2 — tree-aware verification reuse, client validation pending |
 | [speckit-ext-test](skills/speckit-ext-test/SKILL.md) | Spec-driven manual acceptance, real runtime tests and evidence gates / 手动触发规格驱动测试与验收 | v0.4.2-dev — standalone explicit acceptance |
+
 | [speckit-ext-manual](skills/speckit-ext-manual/SKILL.md) | Current-feature customer operation manuals / 基于当前已实现功能生成客户操作手册 | v0.2.0-dev — simplified workflow; project acceptance pending |
 
 ## Customer manuals / 客户操作手册
@@ -125,10 +126,14 @@ Git does not reliably remember a feature's originating branch forever; the skill
 
 1. Inspect Git state, confirm parent and change scope / 检查仓库状态、父分支与变更范围。
 2. Review acceptance criteria and commit scoped changes, if needed / 核对验收条件，按范围提交剩余变更。
-3. Verify the committed feature tree / 对已提交代码执行测试验证。
+3. Verify the committed feature tree once, or reuse proven equivalent evidence / 合并前验证一次；已有同树、同有效输入的可靠证据可复用。
 4. Merge locally into the confirmed parent / 本地合并回确认后的父分支。
-5. Verify the merged tree / 执行合并后回归验证。
+5. Compare Git Tree SHAs and verification inputs / 合并后比较 Tree SHA：相同且有效输入等价时复用结果，变化时重新执行受影响的必需构建和测试。
 6. Safely delete the temporary local branch and clean up eligible worktrees / 安全删除临时分支，按权限清理 Worktree。
+
+Verification reuse never bypasses repository-mandated fresh runs, unresolved failures or missing evidence. Identical tracked trees alone do not establish equivalent test environments, dependencies, ignored files or branch-dependent build inputs. Uncertain impact requires the full applicable checks. Reports distinguish executed checks from reused evidence. The optional test skill remains independent; its PASS must be traceable to the same tested snapshot and applicable gates to be reused.
+
+验证复用：同树且相关输入一致才跳过重复构建；环境、分支相关构建参数变化或项目要求重测时仍须执行。树不同则按影响范围重测，无法确定范围时执行全部必需检查。不会修改测试 Skill 的质量门禁。
 
 Default: no Pull, Push, remote branch deletion, forced cleanup, or history rewriting. Existing commits are preserved. A failed post-merge test may leave the merge on the local base; the skill stops and reports recovery information. Existing repository rules and required PR/CI reviews take precedence.
 
