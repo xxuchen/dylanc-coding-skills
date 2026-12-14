@@ -10,6 +10,7 @@ Reusable engineering skills for AI coding agents, including Git workflows, SDD, 
 | --- | --- | --- |
 | [speckit-ext-git-finish](skills/speckit-ext-git-finish/SKILL.md) | Verified local commit, merge and branch cleanup / 开发收尾：提交、合并、回归验证、删除临时分支 | v0.1.1 — renamed, runtime validation pending |
 | [speckit-ext-test](skills/speckit-ext-test/SKILL.md) | Spec-driven manual acceptance, real runtime tests and evidence gates / 手动触发规格驱动测试与验收 | v0.4.1-dev — opt-in post-test manual handoff; client validation pending |
+| [speckit-ext-show](skills/speckit-ext-show/SKILL.md) | Spec Kit feature/Bug inventory and offline HTML report / 需求与已修复 Bug 清单 | v1.0.0 — Windows PowerShell 7 CI pending |
 
 | [speckit-ext-manual](skills/speckit-ext-manual/SKILL.md) | Customer operation manuals / 客户操作手册生成与增量更新 | v0.1.0-dev — acceptance incomplete |
 
@@ -26,6 +27,32 @@ npx skills add xxuchen/dylanc-coding-skills --skill speckit-ext-test -g -a codex
 ```
 
 Codex: `$speckit-ext-test init` (one-time project setup), `$speckit-ext-test doctor` (diagnose readiness), `$speckit-ext-test 需求名称` (acceptance); Antigravity/Grok Build: `/speckit-ext-test 需求名称` where supported. No automatic Spec Kit hooks. See [installation, workflow and limitations](skills/speckit-ext-test/README.md).
+
+
+## Spec Kit inventory / 成果清单查询
+
+Install the Agent Skill:
+
+~~~powershell
+npx skills add xxuchen/dylanc-coding-skills --skill speckit-ext-show -g -a codex antigravity
+~~~
+
+The Windows PowerShell 7 CLI is installed separately:
+
+~~~powershell
+pwsh -NoProfile -File .\skills\speckit-ext-show\scripts\install.ps1 -Scope Global
+~~~
+
+Run from a Spec Kit project:
+
+~~~powershell
+speckit show
+speckit show spec
+speckit show bug
+speckit show html
+~~~
+
+The CLI and Agent Skill share the same parser. It reads specs/<id>/spec.md and .specify/bugs/<slug>/fix.md, excludes analysis-only bugs, and writes offline HTML to .specify/reports/speckit-ext-show by default. See [Skill README](skills/speckit-ext-show/README.md) for project installation, upgrade and uninstall.
 
 ## Supported agents / 支持的开发工具
 

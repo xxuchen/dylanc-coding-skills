@@ -1,0 +1,5 @@
+interface:
+  display_name: "Spec Kit Ext Show"
+  short_description: "List Spec Kit requirements and fixed bugs"
+policy:
+  allow_implicit_invocation: false

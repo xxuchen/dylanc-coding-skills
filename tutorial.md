@@ -1,7 +1,7 @@
 # DylanC Coding Skills 安装与使用教程
 
-版本：speckit-ext-test v0.4.0 / speckit-ext-git-finish v0.1.1  
-更新日期：2026-12-11  
+版本：speckit-ext-test v0.4.1-dev / speckit-ext-git-finish v0.1.1 / speckit-ext-manual v0.1.0-dev / speckit-ext-show v1.0.0  
+更新日期：2026-12-14  
 仓库：https://github.com/xxuchen/dylanc-coding-skills
 
 ## 1. 功能介绍与环境准备
@@ -10,6 +10,7 @@
 | --- | --- |
 | speckit-ext-test | 基于已确认 Spec 的真实功能测试、回归测试和质量验收 |
 | speckit-ext-git-finish | 本地 Git 提交、合并前后验证、合并及临时分支清理 |
+| speckit-ext-show | 查询 Spec Kit 需求和已修复 Bug，生成离线 HTML 清单 |
 
 两个 Skill 独立维护、按需安装，不修改 Spec Kit 官方命令，不需要安装仓库根目录的 CI 工程。推荐先测试验收，再进行 Git 收尾。
 
@@ -52,6 +53,10 @@ npx skills add xxuchen/dylanc-coding-skills --skill speckit-ext-test -g -a codex
 npx skills add xxuchen/dylanc-coding-skills --skill speckit-ext-git-finish -g -a codex antigravity
 ```
 
+```powershell
+npx skills add xxuchen/dylanc-coding-skills --skill speckit-ext-show -g -a codex antigravity
+```
+
 ### 2.3 在项目中安装所有 Skill
 
 先进入目标项目根目录；-p 显式指定项目级安装，避免全局配置影响安装范围。
@@ -70,6 +75,10 @@ npx skills add xxuchen/dylanc-coding-skills --skill speckit-ext-test -p -a codex
 
 ```powershell
 npx skills add xxuchen/dylanc-coding-skills --skill speckit-ext-git-finish -p -a codex antigravity
+```
+
+```powershell
+npx skills add xxuchen/dylanc-coding-skills --skill speckit-ext-show -p -a codex antigravity
 ```
 
 ### 2.5 安装参数
@@ -368,3 +377,159 @@ $speckit-ext-git-finish 将当前分支合并回 develop
 仅当实际测试 PASS、手册校验及交付审核满足项目要求后进入 Git 收尾。init 只需在每个项目首次执行或配置变化时执行。反重力/Grok Build 按实际客户端命令注册方式使用斜杠或明确自然语言调用。
 
 可选命令：generate、update、rebuild、check、export、import、status、diff、help。手册维护源默认 docs/manuals，内部证据 .specify/manual，客户交付 docs/manuals/dist。安装及使用详见 [Skill README](skills/speckit-ext-manual/README.md)，自动触发见 [Spec Kit Extension](extensions/manual/README.md)。170 项需求完整验收前不得作为正式版本发布。
+
+
+## 10. speckit-ext-show 使用教程
+
+### 10.1 功能与命令
+
+speckit-ext-show 提供 Agent Skill 和 Windows PowerShell 7 CLI，两者共用 scripts/Show.Core.ps1 统计逻辑。支持 Codex、Antigravity、Grok Build。
+
+| 命令 | 功能 |
+| --- | --- |
+| speckit show | 查询全部需求和有实际修复记录的 Bug |
+| speckit show spec | 只查询需求 |
+| speckit show bug | 只查询有实际修复记录的 Bug |
+| speckit show html | 生成完整离线 HTML 并打开浏览器 |
+
+输出字段固定为：类型、ID、描述。需求优先，Bug 随后；同一类型按 ID 排序。
+
+### 10.2 Bug 识别规则
+
+| 文件 | 作用 | 统计规则 |
+| --- | --- | --- |
+| .specify/bugs/<slug>/assessment.md | 问题分析、根因和方案 | 不单独计入 |
+| .specify/bugs/<slug>/fix.md | 实际修复记录 | 存在可识别的实际修复内容才计入 |
+| .specify/bugs/<slug>/test.md | 修复验证记录 | 不单独计入 |
+
+fix.md 只有计划、建议、待修复或占位内容时排除。Bug 描述优先从 fix.md 的问题描述章节提取，必要时再读取 assessment.md。Git Commit、分支名称和 AI 推测均不参与统计。
+
+### 10.3 CLI 全局安装
+
+先在 PowerShell 7 中克隆仓库：
+
+~~~powershell
+git clone https://github.com/xxuchen/dylanc-coding-skills.git
+Set-Location dylanc-coding-skills
+~~~
+
+安装全局 CLI：
+
+~~~powershell
+pwsh -NoProfile -File .\skills\speckit-ext-show\scripts\install.ps1 -Scope Global
+~~~
+
+全局 CLI 安装位置为：
+
+~~~text
+%LOCALAPPDATA%\DylanC\speckit-ext-show\
+~~~
+
+安装器会在当前用户 PowerShell 7 的 AllHosts Profile 注册 speckit 命令分发器。安装后重新打开 PowerShell 7，或执行：
+
+~~~powershell
+. $PROFILE.CurrentUserAllHosts
+speckit show
+~~~
+
+### 10.4 CLI 项目级安装
+
+在目标项目根目录执行：
+
+~~~powershell
+pwsh -NoProfile -File <仓库路径>\skills\speckit-ext-show\scripts\install.ps1 -Scope Project -ProjectPath .
+~~~
+
+项目级 CLI 安装在：
+
+~~~text
+<项目根目录>\.specify\tools\speckit-ext-show\
+~~~
+
+分发器从当前目录向上查找项目级 CLI；项目级版本优先于全局版本。可同时安装全局和项目级版本。
+
+### 10.5 使用与报告配置
+
+在项目根目录或任意子目录执行：
+
+~~~powershell
+speckit show
+speckit show spec
+speckit show bug
+speckit show html
+~~~
+
+HTML 默认保存到：
+
+~~~text
+.specify/reports/speckit-ext-show/index.html
+~~~
+
+默认生成后打开浏览器；不自动打开：
+
+~~~powershell
+speckit show html --no-open
+~~~
+
+指定报告目录：
+
+~~~powershell
+speckit show html --output-dir docs/reports/speckit-ext-show
+~~~
+
+也可在项目 .specify/speckit-ext-show.json 中配置：
+
+~~~json
+{
+  "reportDirectory": "docs/reports/speckit-ext-show"
+}
+~~~
+
+优先级：命令行参数 > 项目配置 > 默认目录。相对路径以项目根目录为基准。HTML 使用内嵌 CSS，不依赖外部网络资源。
+
+### 10.6 升级与卸载
+
+全局升级：
+
+~~~powershell
+pwsh -NoProfile -File .\skills\speckit-ext-show\scripts\install.ps1 -Scope Global -Force
+~~~
+
+项目级升级：
+
+~~~powershell
+pwsh -NoProfile -File .\skills\speckit-ext-show\scripts\install.ps1 -Scope Project -ProjectPath . -Force
+~~~
+
+卸载全局 CLI：
+
+~~~powershell
+pwsh -NoProfile -File .\skills\speckit-ext-show\scripts\uninstall.ps1 -Scope Global
+~~~
+
+卸载项目级 CLI：
+
+~~~powershell
+pwsh -NoProfile -File .\skills\speckit-ext-show\scripts\uninstall.ps1 -Scope Project -ProjectPath .
+~~~
+
+确认没有其他项目级或全局安装后，可增加 -RemoveDispatcher 移除 Profile 分发器。CLI 卸载不会删除已生成的 HTML 报告或原始 Spec/Bug 文件。
+
+Agent Skill 的升级与卸载通过 Vercel Skills CLI 独立执行：
+
+~~~powershell
+npx skills update speckit-ext-show -g
+npx skills remove speckit-ext-show -g
+~~~
+
+### 10.7 自测与验收边界
+
+在仓库根目录执行：
+
+~~~powershell
+pwsh -NoProfile -File .\skills\speckit-ext-show\tests\Test-SpeckitShow.ps1
+~~~
+
+自动化测试覆盖项目根目录识别、Spec 标题提取、Bug 修复识别、分析-only/计划-only 排除、字段和排序、四种命令、HTML 转义、离线资源、报告目录配置及空项目。
+
+GitHub Actions 在 Windows PowerShell 7 上执行同一套测试。CI 通过不等于 Codex、Antigravity、Grok Build 已完成真实客户端验收；三个客户端的 Skill 发现、调用及安装仍需在实际环境逐项验证。
