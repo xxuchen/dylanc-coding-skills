@@ -532,4 +532,4 @@ pwsh -NoProfile -File .\skills\speckit-ext-show\tests\Test-SpeckitShow.ps1
 
 自动化测试覆盖项目根目录识别、Spec 标题提取、Bug 修复识别、分析-only/计划-only 排除、字段和排序、四种命令、HTML 转义、离线资源、报告目录配置及空项目。
 
-GitHub Actions 已在 Windows PowerShell 7.6.10（windows-latest）执行通过，共 38 项断言。CI 通过不等于 Codex、Antigravity、Grok Build 已完成真实客户端验收；三个客户端的 Skill 发现、调用及安装仍需在实际环境逐项验证。
+GitHub Actions 已在 Windows PowerShell 7.6.10（windows-latest）执行通过，共 39 项断言。CI 通过不等于 Codex、Antigravity、Grok Build 已完成真实客户端验收；三个客户端的 Skill 发现、调用及安装仍需在实际环境逐项验证。

@@ -10,7 +10,7 @@ Reusable engineering skills for AI coding agents, including Git workflows, SDD, 
 | --- | --- | --- |
 | [speckit-ext-git-finish](skills/speckit-ext-git-finish/SKILL.md) | Verified local commit, merge and branch cleanup / 开发收尾：提交、合并、回归验证、删除临时分支 | v0.1.1 — renamed, runtime validation pending |
 | [speckit-ext-test](skills/speckit-ext-test/SKILL.md) | Spec-driven manual acceptance, real runtime tests and evidence gates / 手动触发规格驱动测试与验收 | v0.4.1-dev — opt-in post-test manual handoff; client validation pending |
-| [speckit-ext-show](skills/speckit-ext-show/SKILL.md) | Spec Kit feature/Bug inventory and offline HTML report / 需求与有实际修复记录的 Bug 清单 | v1.0.0 — Windows PowerShell 7 CI passed: 38 assertions; client validation pending |
+| [speckit-ext-show](skills/speckit-ext-show/SKILL.md) | Spec Kit feature/Bug inventory and offline HTML report / 需求与有实际修复记录的 Bug 清单 | v1.0.0 — Windows PowerShell 7 CI passed: 39 assertions; client validation pending |
 
 | [speckit-ext-manual](skills/speckit-ext-manual/SKILL.md) | Customer operation manuals / 客户操作手册生成与增量更新 | v0.1.0-dev — acceptance incomplete |
 
