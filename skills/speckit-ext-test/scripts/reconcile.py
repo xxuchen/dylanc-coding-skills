@@ -346,6 +346,16 @@ def preserve_history(prior,new):
         old=k.index(prior[group])
         updated=k.index(new[group])
         require(set(old)<=set(updated),"historical stable records cannot be silently removed")
+    old_assets=k.index(prior["assets"])
+    new_assets=k.index(new["assets"])
+    for key,old in old_assets.items():
+        require(old.get("lifecycle","ACTIVE")!="RETIRED" or new_assets[key].get("lifecycle","ACTIVE")=="RETIRED",
+                "retired asset cannot be silently reactivated")
+    old_features=k.index(prior["features"])
+    new_features=k.index(new["features"])
+    for key,old in old_features.items():
+        require(old["lifecycle"]!="RETIRED" or new_features[key]["lifecycle"]=="RETIRED",
+                "retired feature cannot be silently reactivated")
     old_sources=k.index(prior["sources"])
     new_sources=k.index(new["sources"])
     old_reqs=k.index(prior["requirements"])
@@ -365,11 +375,31 @@ def preserve_history(prior,new):
                     "historical approval changed; preserve original approved source")
             require(old["state"]!="RETIRED" or fresh["state"]=="RETIRED",
                     "retired rule cannot be silently reactivated")
-            require(fresh["state"]!="DRAFT","approved rule cannot become draft")
+            require(fresh["state"] not in {"DRAFT","CONFLICT"},"approved rule cannot lose approved status")
+            require(old["state"]!="CURRENT" or fresh["state"] in {"CURRENT","RETIRED"},
+                    "current rule cannot be demoted; use explicit revision")
+            require({(x["kind"],x["target"]) for x in old["relations"]}<=
+                    {(x["kind"],x["target"]) for x in fresh["relations"]},
+                    "approved historical relationships cannot be removed")
             if fresh["state"]=="RETIRED" and old["state"]!="RETIRED":
-                require(any(q["state"] in {"CURRENT","APPROVED","PENDING_IMPLEMENTATION"} and
+                eligible={"CURRENT"} if old["state"]=="CURRENT" else {"CURRENT","APPROVED","PENDING_IMPLEMENTATION"}
+                require(any(q["state"] in eligible and
                     any(x["target"]==key and x["kind"] in {"supersedes","retires"} for x in q["relations"])
                     for q in new_reqs.values()),"retirement requires explicit reviewed transition")
+
+
+def workspace_pending(root):
+    directory=root/RUNS
+    require(directory.resolve()==directory,"redirected runs directory")
+    if not directory.exists():
+        return []
+    out=[]
+    for run in directory.iterdir():
+        if run.is_symlink() or run.resolve()!=run:
+            raise ValueError("redirected run directory requires inspection")
+        if run.is_dir():
+            out.extend(str(p.relative_to(directory)) for p in run.glob("asset-pending-*.json"))
+    return sorted(out)
 
 
 def catalog_hash(root):
@@ -390,6 +420,7 @@ def publication_review(root,old,new,review_path,review):
 def publish(root,run,candidate_name,review_name,expected):
     """Explicit single-catalog CAS. No write of test files or Spec. Caller reviews actual semantics."""
     require(not (run/"freeze.json").exists() and not (run/"gate.json").exists(),"publication requires unfrozen run")
+    require(not workspace_pending(root),"unresolved workspace transaction")
     candidate=local_file(run,candidate_name)
     review_path=local_file(run,review_name)
     raw=k.read_bytes(candidate)
@@ -404,6 +435,7 @@ def publish(root,run,candidate_name,review_name,expected):
     require(all(v=="SOURCE_MATCH" for v in model["source_states"].values()),"candidate contains stale source records")
     with catalog_lock(root) as directory:
         require(not (run/"freeze.json").exists() and not (run/"gate.json").exists(),"run frozen during publication")
+        require(not workspace_pending(root),"unresolved workspace transaction")
         require(catalog_hash(root)==old,"catalog changed: CAS rejected")
         # Never silently drop prior stable records. Lifecycle/relations carry history.
         if old is not None:

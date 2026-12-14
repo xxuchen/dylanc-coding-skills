@@ -13,6 +13,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
 import knowledge as k
 import reconcile as r
 import assets as a
+import scope_contract as sc
 import verify
 from design_fixture import prepare_design
 
@@ -34,7 +35,7 @@ class Stage3Tests(unittest.TestCase):
         self.put("src/Order.java","@PostMapping(\"/order\")\n")
         self.put("src/Bol.java","@PostMapping(\"/bol\")\n")
         self.test="tests/quote.spec.ts"
-        self.old="const locator='old';\nexpect(price).toBe(100);\n"
+        self.old="const locator='old';\nexpect(price).toBe(100);\nexpect(currency).toBe('USD');\n"
         self.put(self.test,self.old)
         self.put("local.json",'{"mode":"dev"}\n')
         self.data=self.catalog()
@@ -77,13 +78,13 @@ class Stage3Tests(unittest.TestCase):
             self.src("S3","spec","specs/amend/spec.md",1),self.src("A","approval","decisions/approval.md",1),
             self.src("V","review","decisions/review.md",1),self.src("I1","implementation","src/Quote.java",1),
             self.src("I2","implementation","src/Order.java",1),self.src("I3","implementation","src/Bol.java",1),
-            self.src("T","test",self.test,2),self.src("D","test",self.test,1)],
+            self.src("T","test",self.test,2),self.src("T2","test",self.test,3),self.src("D","test",self.test,1)],
             "requirements":[self.req("R1","price","CURRENT","S1"),self.req("R2","currency","CURRENT","S2")],
             "features":[self.feat("F1","I1",["R1","R2"],["TC"]),self.feat("F2","I2",[],[]),self.feat("F3","I3",[],[])],
             "edges":[{"id":"E1","from":"F2","to":"F1","kind":"call","source_refs":["I2"],"evidence_level":2,"unknowns":[]},
                      {"id":"E2","from":"F3","to":"F2","kind":"call","source_refs":["I3"],"evidence_level":2,"unknowns":[]}],
-            "assets":[{"id":"TC","native_key":"Quote::test","path":self.test,"feature_ids":["F1"],
-                       "requirement_ids":["R1","R2"],"assertion_refs":["T"],"driver_refs":["D"],"review_ref":"V"}]}
+            "assets":[{"id":"TC","native_key":"Demo::works","path":self.test,"feature_ids":["F1"],
+                       "requirement_ids":["R1","R2"],"assertion_refs":["T","T2"],"assertion_obligations":{"T":["R1"],"T2":["R2"]},"driver_refs":["D"],"review_ref":"V"}]}
 
     def save_catalog(self):
         self.put(k.CATALOG,json.dumps(self.data))
@@ -252,6 +253,9 @@ class Stage3Tests(unittest.TestCase):
                 "reviewer":"synthetic reviewer","provenance":"synthetic test","decision":"APPROVED",
                 "reason":"reviewed changes", "evidence":evidence.name,"evidence_sha256":r.digest(evidence),
                 "assertions_reviewed":True,"coverage_reviewed":True,"operation_reviewed":True}
+        if action=="approved_change":
+            review["assertion_changes"]=[{"source_id":"T","old_obligations":["R1"],
+                 "new_obligations":["R3"],"new_start_line":2,"new_end_line":2,"reason":"synthetic revised price"}]
         r.write_new(self.run/"asset.review.json",review)
 
     def apply(self):
@@ -322,7 +326,8 @@ class Stage3Tests(unittest.TestCase):
               "requirements":{"R1":[{"job":"api","case":"Demo::works"}],
                               "R2":[{"job":"api","case":"Demo::works"}]},
               "scenarios":{"S":[{"job":"api","case":"Demo::works"}]},
-              "regressions":{"G":[{"job":"api","case":"Demo::works"}]},
+              "regressions":{key:[{"job":"api","case":"Demo::works"}] for key in ("G","feature:F1","feature:F2","feature:F3")},
+              "asset_execution":{"TC":{"path":self.test,"job":"api","case":"Demo::works"}},
               "browser":{"required":False,"reason":"synthetic non-Web fixture"},"metrics":{},
               "jobs":[{"id":"api","cwd":".","timeout":30,"junit":"api.xml",
                        "argv":[sys.executable,"-c","from pathlib import Path; Path("+repr(str(self.run/"api.xml"))+
@@ -334,7 +339,7 @@ class Stage3Tests(unittest.TestCase):
         evidence=self.run/"scope-evidence.md"
         evidence.write_text("Synthetic scope review only",encoding="utf-8")
         spec={"schema_version":1,"mode":"catalog","catalog_sha256":r.catalog_hash(self.root),
-              "scope":"release","view":"target","feature_ids":["F1"],"requirement_ids":["R1","R2"],
+              "scope":"release","view":"target","feature_ids":["F1","F2","F3"],"requirement_ids":["R1","R2"],
               "review":"scope.review.json","extra_inputs":["local.json"],"asset_records":[]}
         review={key:spec[key] for key in ("schema_version","mode","catalog_sha256","scope","view",
                      "feature_ids","requirement_ids","extra_inputs","asset_records")}
@@ -342,6 +347,10 @@ class Stage3Tests(unittest.TestCase):
                       unknowns_reviewed=True,scope_complete=True,reason="synthetic scope",
                       evidence=evidence.name,evidence_sha256=r.digest(evidence),
                       extra_input_sha256={"local.json":r.digest(self.root/"local.json")})
+        facts=sc.facts(self.root,plan,spec,self.model())
+        r.write_new(self.run/"scope.facts.json",facts)
+        review["scope_facts_sha256"]=r.digest(self.run/"scope.facts.json")
+        review["test_change_reviews"]=[]
         r.write_new(self.run/"scope.review.json",review)
         spec["review_sha256"]=r.digest(self.run/"scope.review.json")
         plan["knowledge_binding"]=spec

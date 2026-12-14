@@ -97,9 +97,29 @@ def hash_bytes(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def fingerprint(root,path,start,end):
+def source_bytes(root,path,revision=None):
+    path_name(path)
+    if revision is None:
+        return read_bytes(direct(root,path))
+    require(isinstance(revision,str) and re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?",revision),
+            "historical locator needs full immutable commit")
+    require(git(root,"cat-file","-t",revision).strip()==b"commit","historical locator must be a commit")
+    entry=git(root,"ls-tree","-z",revision,"--",path).rstrip(b"\0")
+    require(entry and b"\0" not in entry,"historical blob missing or ambiguous")
+    meta,name=entry.split(b"\t",1)
+    mode,kind,oid=meta.split()
+    require(os.fsdecode(name)==path and mode in (b"100644",b"100755") and kind==b"blob",
+            "historical locator must refer to regular file")
+    obj=oid.decode("ascii")
+    require(int(git(root,"cat-file","-s",obj))<=MAX_BYTES,"oversized historical source")
+    raw=git(root,"cat-file","blob",obj)
+    require(len(raw)<=MAX_BYTES,"oversized historical source")
+    return raw
+
+
+def fingerprint(root,path,start,end,revision=None):
     require(type(start) is int and type(end) is int and 1<=start<=end,"invalid line locator")
-    raw=read_bytes(direct(root,path))
+    raw=source_bytes(root,path,revision)
     lines=raw.decode("utf-8").splitlines()
     require(end<=len(lines),"locator outside file")
     fragment="\n".join(lines[start-1:end])
@@ -142,8 +162,8 @@ def source_states(root,sources):
     states={}
     previous_path, raw_hash, lines = None, None, None
     # Group by path, reading each referenced source only once per invocation.
-    for key,s in sorted(sources.items(), key=lambda item: str(item[1].get("path",""))):
-        fields(s,("id","kind","path","start_line","end_line","sha256","locator_sha256"))
+    for key,s in sorted(sources.items(), key=lambda item: (str(item[1].get("path","")),str(item[1].get("revision","")))):
+        fields(s,("id","kind","path","start_line","end_line","sha256","locator_sha256"),("revision",))
         require(s["kind"] in KINDS,"unsupported source kind")
         path_name(s["path"])
         require(all(isinstance(s[k],str) and HASH.fullmatch(s[k]) for k in ("sha256","locator_sha256")),
@@ -151,9 +171,10 @@ def source_states(root,sources):
         require(type(s["start_line"]) is int and type(s["end_line"]) is int and 1<=s["start_line"]<=s["end_line"],
                 "invalid source locator")
         try:
-            if previous_path != s["path"]:
-                previous_path, raw_hash, lines = s["path"], None, None
-                raw = read_bytes(direct(root,s["path"]))
+            key_path=(s["path"],s.get("revision"))
+            if previous_path != key_path:
+                previous_path, raw_hash, lines = key_path, None, None
+                raw = source_bytes(root,s["path"],s.get("revision"))
                 lines = raw.decode("utf-8").splitlines()
                 raw_hash = hash_bytes(raw)
             require(lines is not None and s["end_line"]<=len(lines),"locator outside current file")
@@ -260,6 +281,8 @@ def validate(root,data):
             fields(entry,("kind","source_ref"))
             require(entry["kind"] in ENTRY_KINDS and entry["source_ref"] in basis,"invalid entrypoint")
             checked_source(entry["source_ref"],sources,{"implementation"})
+            if f["lifecycle"]!="RETIRED":
+                require(not sources[entry["source_ref"]].get("revision"),"live entrypoint requires working source")
         if f["review_ref"] is not None:
             checked_source(f["review_ref"],sources,{"review"})
         if f["lifecycle"]=="LEGACY_UNSPECIFIED":
@@ -268,17 +291,27 @@ def validate(root,data):
             require(k in assets[asset]["feature_ids"],"inconsistent feature/asset reference")
     acyclic(feature_graph)
     for k,a in assets.items():
-        fields(a,("id","native_key","path","feature_ids","requirement_ids","assertion_refs","driver_refs","review_ref"))
+        fields(a,("id","native_key","path","feature_ids","requirement_ids","assertion_refs","driver_refs","review_ref"),("lifecycle","assertion_obligations",))
+        require(a.get("lifecycle","ACTIVE") in {"ACTIVE","RETIRED"},"invalid asset lifecycle")
         label(a["native_key"],500)
         path_name(a["path"])
         fs=refs(a["feature_ids"],fk,True)
         rs=refs(a["requirement_ids"],rk)
         ars=refs(a["assertion_refs"],sk,True)
         drs=refs(a["driver_refs"],sk,True)
+        if "assertion_obligations" in a:
+            mapping=a["assertion_obligations"]
+            require(isinstance(mapping,dict) and set(mapping)==ars,"every assertion needs a declared obligation mapping")
+            mapped=set()
+            for ids in mapping.values():
+                mapped.update(refs(ids,rs))
+            require(mapped==rs,"assertion mappings must cover every indexed obligation")
         require(any(sources[x]["path"]==a["path"] and sources[x]["kind"]=="test" for x in ars|drs),
                 "asset requires actual test source")
         for x in ars|drs:
             checked_source(x,sources,{"test"})
+            if a.get("lifecycle","ACTIVE")=="ACTIVE":
+                require(not sources[x].get("revision"),"active test requires working source")
         require(rs<=set().union(*(set(features[f]["requirements"]) for f in fs)),
                 "test obligation lacks feature relationship")
         for f in fs:
@@ -288,8 +321,9 @@ def validate(root,data):
     seen=set()
     for a in assets.values():
         key=(a["path"],a["native_key"])
-        require(key not in seen,"duplicate test asset")
-        seen.add(key)
+        if a.get("lifecycle","ACTIVE")=="ACTIVE":
+            require(key not in seen,"duplicate active test asset")
+            seen.add(key)
     for e in edges.values():
         fields(e,("id","from","to","kind","source_refs","evidence_level","unknowns"))
         require(e["from"] in fk and e["to"] in fk and e["from"]!=e["to"],"invalid feature dependency")
@@ -312,7 +346,7 @@ def validate(root,data):
     for k,f in features.items():
         fs[k]="STALE" if (not matched(f["source_refs"]+[f["review_ref"]]) or
                 any(rs[x]=="STALE" for x in f["requirements"]) or
-                any(ast[x]=="STALE" for x in f["asset_ids"])) else "UNVERIFIED"
+                any(ast[x]=="STALE" for x in f["asset_ids"] if assets[x].get("lifecycle","ACTIVE")=="ACTIVE")) else "UNVERIFIED"
     es={k:"STALE" if not matched(e["source_refs"]) else "UNVERIFIED" for k,e in edges.items()}
     return {"sources":sources,"requirements":reqs,"features":features,"edges":edges,"assets":assets,
             "source_states":states,"requirement_states":rs,"feature_states":fs,"asset_states":ast,"edge_states":es}
@@ -479,7 +513,7 @@ def query(model,target,limit,offset):
         else:
             detail={"from":r["from"],"to":r["to"],"kind":r["kind"],"evidence_level":r["evidence_level"],"unknowns":r["unknowns"]}
             refs_=r["source_refs"]
-        locators=[{"id":x,"path":sources[x]["path"],"start_line":sources[x]["start_line"],"end_line":sources[x]["end_line"],
+        locators=[{"id":x,"path":sources[x]["path"],"revision":sources[x].get("revision"),"start_line":sources[x]["start_line"],"end_line":sources[x]["end_line"],
                    "status":model["source_states"][x]} for x in sorted(set(refs_)-{None})]
         # A single large feature must not flood the model. Full data remains local.
         for key,val in list(detail.items()):
@@ -595,6 +629,7 @@ def main():
     p.add_argument("--candidate",default=CATALOG)
     p.add_argument("--spec-root",action="append")
     p.add_argument("--path")
+    p.add_argument("--revision")
     p.add_argument("--start-line",type=int)
     p.add_argument("--end-line",type=int)
     p.add_argument("--target")
@@ -610,7 +645,7 @@ def main():
         if args.action=="scan":
             result=scan(root,roots,args.limit,args.offset)
         elif args.action=="fingerprint":
-            result=fingerprint(root,args.path,args.start_line,args.end_line)
+            result=fingerprint(root,args.path,args.start_line,args.end_line,args.revision)
         else:
             model=validate(root,read_catalog(root,args.candidate))
             if args.action=="validate":
