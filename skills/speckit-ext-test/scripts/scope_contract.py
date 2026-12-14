@@ -165,11 +165,46 @@ def facts(root,plan,spec,model):
             "required_assets":sorted(required_assets),"effective":effective,"test_changes":tests,"required_defects":required_defects}
 
 
-def validate(root,run,plan,spec,review,model):
+def reuse_facts(root,plan,original,actual):
+    """Permit only a reviewed same-content commit transition for external reuse.
+
+    Caller has already checked the original content identity and clean worktree.
+    Never use this relaxation for freeze, execution or a fresh PASS.
+    """
+    r.require(set(original)==set(actual),"scope fact schema changed")
+    r.require(plan["baseline"]==original["base"]==actual["base"],
+              "reuse requires a fixed comparison commit")
+    old,new=original["head"],actual["head"]
+    r.require(r.COMMIT.fullmatch(old) and r.COMMIT.fullmatch(new),"invalid scope commit identity")
+    if old!=new:
+        result=subprocess.run(["git","-C",str(root),"merge-base","--is-ancestor",old,new],
+                              stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=60)
+        r.require(result.returncode==0,"reuse commit is not descended from reviewed HEAD")
+    # These are the only facts that can legitimately differ after committing
+    # identical reviewed bytes. Required obligations, mappings, extra inputs,
+    # prior baseline, test byte changes and changed paths must still match.
+    transient={"head","workspace_sha256","git_changes","unknowns"}
+    r.require({x:y for x,y in original.items() if x not in transient}==
+              {x:y for x,y in actual.items() if x not in transient},
+              "reviewed scope or obligations changed")
+    r.require(set(original["git_changes"])==set(actual["git_changes"]),
+              "reviewed Git change paths changed")
+    # Only index/HEAD transition reasons are tolerated. New ambiguity (including
+    # nonancestor history, unmapped inputs and stale authority) blocks reuse.
+    benign={"Git index changed; inspect staged semantics","HEAD changed; inspect committed history"}
+    r.require(set(actual["unknowns"])-benign<=set(original["unknowns"])-benign,
+              "new uncertainty after commit")
+    return original
+
+
+def validate(root,run,plan,spec,review,model,*,reuse=False):
     actual=facts(root,plan,spec,model)
     facts_path=r.local_file(run,"scope.facts.json")
-    r.require(r.digest(facts_path)==review["scope_facts_sha256"] and r.read_json(facts_path)==actual,
-              "scope review does not bind actual comparison, plan or input bytes")
+    recorded=r.read_json(facts_path)
+    r.require(r.digest(facts_path)==review["scope_facts_sha256"],"scope facts evidence changed")
+    if recorded!=actual:
+        r.require(reuse,"scope review does not bind actual comparison, plan or input bytes")
+        actual=reuse_facts(root,plan,recorded,actual)
     required_f=set(actual["required_features"])
     required_q=set(actual["required_requirements"])
     eligible={q for values in actual["effective"].values() for q in values}

@@ -357,6 +357,38 @@ class Stage3Tests(unittest.TestCase):
         plan["knowledge_binding"]=spec
         return spec
 
+    def test_managed_reuse_after_same_content_commit(self):
+        # Actual changed implementation bytes are reviewed before freeze. The
+        # original module fixture deliberately has synthetic review/JUnit.
+        self.put("src/Quote.java","class Quote { int amount=100; }\n")
+        self.data["sources"]=[self.src("I1","implementation","src/Quote.java",1) if x["id"]=="I1" else x for x in self.data["sources"]]
+        self.save_catalog()
+        self.freeze_fixture()
+        result=self.cli("run","--job","api")
+        self.assertEqual(result.returncode,0,result.stderr)
+        result=self.cli("gate")
+        self.assertEqual(result.returncode,0,result.stderr)
+        old=(self.run/"gate.json").read_bytes()
+        self.git("add",".")
+        self.git("commit","-qm","same reviewed bytes")
+        result=self.cli("reuse-check")
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertEqual(json.loads(result.stdout)["status"],"REUSE_CANDIDATE")
+        self.assertEqual((self.run/"gate.json").read_bytes(),old)
+        # The original strict gate is not valid as a new execution.
+        self.assertEqual(self.cli("gate").returncode,2)
+        self.put("local.json","different ignored configuration")
+        self.assertEqual(self.cli("reuse-check").returncode,2)
+
+    def test_managed_reuse_rejects_changed_content_and_new_scope(self):
+        self.freeze_fixture()
+        self.assertEqual(self.cli("run","--job","api").returncode,0)
+        self.assertEqual(self.cli("gate").returncode,0)
+        self.put("new.java","class NewScope {}")
+        self.git("add",".")
+        self.git("commit","-qm","new scope")
+        self.assertEqual(self.cli("reuse-check").returncode,2)
+
     def test_catalog_requires_binding(self):
         with self.assertRaises(ValueError):
             a.binding(self.root,self.run,self.make_plan())

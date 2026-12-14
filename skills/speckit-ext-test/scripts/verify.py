@@ -324,8 +324,8 @@ def check_runtime_contract(root, run, seal):
     return bound
 
 
-def check_knowledge(root, run, seal):
-    actual = assets.binding(root, run, read(run / "plan.json"))
+def check_knowledge(root, run, seal, *, reuse=False):
+    actual = assets.binding(root, run, read(run / "plan.json"), reuse=reuse)
     if actual != seal.get("knowledge_binding"):
         raise ValueError("knowledge or runtime input changed; create a fresh run")
     return actual
@@ -574,9 +574,11 @@ def reuse_check(root, run, plan, jobs):
     tree = git(root, "rev-parse", "HEAD^{tree}").strip()
     if current != identity or digest(run / "plan.json") != seal["plan_sha256"]:
         raise ValueError("content or plan changed; run fresh verification")
+    if seal.get("diagnostic_binding") is not None:
+        raise ValueError("diagnostic evidence cannot be reused")
     check_quality(root, run, seal)
     check_design(root, run, seal)
-    check_knowledge(root, run, seal)
+    check_knowledge(root, run, seal, reuse=True)
     check_runtime_contract(root, run, seal)
     check_maintenance_contract(root, run, seal)
     recalculated = gate(root, run, plan, jobs, seal)
@@ -587,7 +589,7 @@ def reuse_check(root, run, plan, jobs):
         raise ValueError("original gate or evidence differs from re-evaluation")
     check_quality(root, run, seal)
     check_design(root, run, seal)
-    check_knowledge(root, run, seal)
+    check_knowledge(root, run, seal, reuse=True)
     check_runtime_contract(root, run, seal)
     check_maintenance_contract(root, run, seal)
     if (content_snapshot(root) != current or git(root, "rev-parse", "HEAD").strip() != head

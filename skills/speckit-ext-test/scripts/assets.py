@@ -346,7 +346,7 @@ def recover(root,run,key,review_name):
     return {"status":status,"record":closed.name,"runtime_status":"NOT_RUN"}
 
 
-def binding(root,run,plan):
+def binding(root,run,plan,*,reuse=False):
     """Bind explicit catalog and ignored nonsecret inputs before freeze, or legacy no-catalog plan."""
     actual=r.catalog_hash(root)
     spec=plan.get("knowledge_binding")
@@ -474,7 +474,7 @@ def binding(root,run,plan):
         record_hashes[value["request"]]=value["request_sha256"]
         record_hashes[value["review"]]=value["review_sha256"]
         record_hashes[ev.name]=r.digest(ev)
-    contract=sc.validate(root,run,plan,spec,review,model)
+    contract=sc.validate(root,run,plan,spec,review,model,reuse=reuse)
     # Verify all byte inputs including ignored paths. No actual environment identity is implied.
     for name,expected in source_inputs.items():
         require(r.digest(r.safe_path(root,name))==expected,"knowledge/extra source changed")
