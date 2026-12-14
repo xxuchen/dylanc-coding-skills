@@ -1,6 +1,6 @@
 # Post-test automatic manual continuation (FR-124)
 
-Default off. The explicit invocation of the compatible speckit-ext-test 0.4.1-dev preview is the only automatic continuation entry point. The companion PR is https://github.com/xxuchen/dylanc-coding-skills/pull/2, based on the current v0.4.0. Test evidence format remains v0.4.0. Both Skills must be installed at compatible reviewed revisions. No core Spec Kit modifications, background service, implicit test invocation, or automatic Git finish.
+Default off. The explicit invocation of the compatible speckit-ext-test 0.4.1-dev preview is the only automatic continuation entry point. The manual Skill (v0.1.0-dev) and companion test handoff (v0.4.1-dev) are merged into the repository main branch as development previews. The test evidence format remains v0.4.0. Both Skills must be installed at compatible reviewed revisions. Actual Agent-session continuation in Codex, Antigravity and Grok Build remains unverified. No core Spec Kit modifications, background service, implicit test invocation, or automatic Git finish.
 
 ## Configure before explicit testing
 
