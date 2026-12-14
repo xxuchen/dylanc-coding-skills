@@ -20,7 +20,8 @@ jobs:
   self-test:
     name: Self-test (${{ matrix.os }}, Python ${{ matrix.python }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    # Full Windows suite exceeded the previous 10-minute CI budget.
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
