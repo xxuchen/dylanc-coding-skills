@@ -70,6 +70,8 @@ class ManualSkillContractTests(unittest.TestCase):
     def test_installation_tutorial_uses_the_focused_manual_workflow(self):
         tutorial = (REPO_ROOT / "tutorial.md").read_text(encoding="utf-8")
         section = tutorial.split("## 9. speckit-ext-manual", 1)[1]
+        self.assertIn("speckit-ext-manual v0.2.0-dev", tutorial)
+        self.assertIn("| speckit-ext-manual |", tutorial)
         self.assertIn("$speckit-ext-manual all", section)
         self.assertIn("20 项", section)
         self.assertNotIn("$speckit-ext-manual init", section)
