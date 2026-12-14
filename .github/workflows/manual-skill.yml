@@ -6,6 +6,7 @@ on:
       - 'skills/speckit-ext-test/SKILL.md'
       - 'skills/speckit-ext-test/README.md'
       - 'README.md'
+      - 'tutorial.md'
       - '.github/workflows/manual-skill.yml'
   pull_request:
     paths:
