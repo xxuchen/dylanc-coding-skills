@@ -4,6 +4,7 @@ import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import sqlite3
+from contextlib import closing
 import subprocess
 import sys
 import tempfile
@@ -44,7 +45,7 @@ class App(BaseHTTPRequestHandler):
                        '<input id="item" name="item" required>'+field+
                        '<button id="submit">'+html.escape(ui["label"])+'</button></form>')
         elif path=="/admin" and self.role()=="role=admin":
-            with sqlite3.connect(self.server.db) as db:
+            with closing(sqlite3.connect(self.server.db)) as db:
                 count=db.execute("select count(*) from orders").fetchone()[0]
             self.reply(200,'<h1>Admin orders</h1><p id="count">'+str(count)+'</p>')
         else:
@@ -60,8 +61,9 @@ class App(BaseHTTPRequestHandler):
         if not item or (ui["reference"] and not ref):
             self.reply(400,"<p id='result'>Invalid</p>")
             return
-        with sqlite3.connect(self.server.db) as db:
+        with closing(sqlite3.connect(self.server.db)) as db:
             db.execute("insert into orders(item,reference) values(?,?)",(item,ref))
+            db.commit()
         self.reply(200,"<p id='result'>"+html.escape(ui["result"])+"</p>")
     def log_message(self,*args):
         pass
@@ -87,8 +89,9 @@ class Lifecycle(unittest.TestCase):
                 m=Manual(root)
                 m.init()
                 db=m.meta/"fixture.sqlite"
-                with sqlite3.connect(db) as conn:
+                with closing(sqlite3.connect(db)) as conn:
                     conn.execute("create table orders(item text,reference text)")
+                    conn.commit()
                 server=ThreadingHTTPServer(("127.0.0.1",0),App)
                 server.ui,server.db=ui,db
                 thread=threading.Thread(target=server.serve_forever,daemon=True)
@@ -188,7 +191,7 @@ class Lifecycle(unittest.TestCase):
                     self.assertIn("Click Submit order",text)
                     self.assertNotIn("click Save",text)
                     self.assertNotIn("Review orders",text)
-                    with sqlite3.connect(db) as conn:
+                    with closing(sqlite3.connect(db)) as conn:
                         self.assertEqual([("Demo item",""),("Demo item","DEMO-2")],
                                          conn.execute("select item,reference from orders order by rowid").fetchall())
                     # Server-side negative permission assertion via real HTTP.
