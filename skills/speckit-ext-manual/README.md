@@ -98,4 +98,4 @@ Before handoff, use `delivery_review.py --check <manifest>` for every requested 
 
 ## Optional post-test continuation (preview)
 
-See [post-test handoff](references/post-test-handoff.md) and companion [test PR #2](https://github.com/xxuchen/dylanc-coding-skills/pull/2). Both project-local `auto` and `post_test_auto` must be true, with exact `post_test_targets` mapping configured before explicit acceptance. Default off. The implementation hook defers; the compatible test Agent continues only after strict PASS and cleanup. Actual client continuation is pending verification. No automatic test execution, install, Git finish, or publication.
+See [post-test handoff](references/post-test-handoff.md). Both project-local `auto` and `post_test_auto` must be true, with exact `post_test_targets` mapping configured before explicit acceptance. Default off. The implementation hook defers; the compatible test Agent continues only after strict PASS and cleanup. The preview integration is present on main; actual client continuation is pending verification. No automatic test execution, install, Git finish, or external publication.
