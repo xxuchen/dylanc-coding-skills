@@ -68,7 +68,7 @@ class Stage3Tests(unittest.TestCase):
 
     def feat(self,id_,sid,reqs,assets):
         return {"id":id_,"name":id_,"aliases":[],"lifecycle":"ACTIVE","predecessors":[],
-                "requirements":reqs,"source_refs":[sid],"entrypoints":[{"kind":"api","source_ref":sid}],
+                "requirements":reqs,"source_refs":[sid],"entrypoints":[{"kind":"module","source_ref":sid}],
                 "asset_ids":assets,"unknowns":[],"review_ref":"V",
                 "details":{"preconditions":[],"operations":[],"interfaces":[],"data":[],"side_effects":[]}}
 

@@ -77,9 +77,12 @@ def snapshot(root):
             continue
         p = root / name
         h.update(b + b"\0")
-        if p.is_symlink():
-            h.update(b"link:" + os.fsencode(os.readlink(p)))
-        elif p.is_file():
+        # A link may point to an ignored or external runtime input. Until a
+        # reviewed target-binding adapter exists, fail closed for links,
+        # junctions and redirected ancestors (including missing targets).
+        if p.is_symlink() or p.resolve() != p:
+            raise ValueError("redirected source input requires explicit review: " + name)
+        if p.is_file():
             h.update(digest(p).encode())
         elif not p.exists():
             h.update(b"deleted")
@@ -129,9 +132,9 @@ def content_snapshot(root):
             # special files rather than guessing their content or semantics.
             if any(parent.is_symlink() for parent in p.parents if parent != root and parent.is_relative_to(root)):
                 return None
-            if p.is_symlink():
-                mode, value = b"120000", os.fsencode(os.readlink(p))
-            elif p.is_file():
+            if p.is_symlink() or p.resolve() != p:
+                return None
+            if p.is_file():
                 mode = (b"100755" if p.stat().st_mode & stat.S_IXUSR else b"100644") if honor_exec else modes.get(name, b"100644")
                 value = digest(p).encode()
             else:
@@ -147,6 +150,42 @@ def content_snapshot(root):
         return {"schema": "speckit-content-v1", "sha256": h.hexdigest()}
     except (OSError, ValueError, subprocess.SubprocessError):
         return None
+
+
+METRIC_FLOORS = {"changed_line": 90, "changed_branch": 85, "core_mutation": 80}
+
+
+def quality_binding(root, run, plan):
+    """Freeze exact approved exceptions for canonical quality floors.
+    Legacy plans without a named metric retain the independent applicability
+    review; absence is not evidence that a metric is inapplicable.
+    """
+    metrics = plan.get("metrics", {})
+    lowered = {name: {"default": floor, "minimum": metrics[name]["minimum"]}
+               for name, floor in METRIC_FLOORS.items()
+               if name in metrics and metrics[name]["minimum"] < floor}
+    policy = plan.get("quality_policy")
+    if not lowered and policy is None:
+        return None
+    if not isinstance(policy, dict) or set(policy) != {"review", "sha256"}:
+        raise ValueError("lower quality floor requires explicit pre-freeze policy approval")
+    path = safe(run, policy["review"])
+    if path.parent != run or digest(path) != policy["sha256"]:
+        raise ValueError("quality policy approval changed")
+    review = read(path)
+    required = {"schema_version", "decision", "reviewer", "provenance", "target", "baseline",
+                "exceptions", "evidence", "evidence_sha256", "reason"}
+    if (set(review) != required or type(review["schema_version"]) is not int or
+            review["schema_version"] != 1 or review["decision"] != "APPROVED" or
+            review["exceptions"] != lowered or review["target"] != plan["target"] or
+            review["baseline"] != plan["baseline"] or
+            any(not isinstance(review[x], str) or not review[x].strip()
+                for x in ("reviewer", "provenance", "reason"))):
+        raise ValueError("quality exception approval does not bind exact thresholds and scope")
+    ev = safe(run, review["evidence"])
+    if ev.parent != run or ev == path or not ev.is_file() or not ev.stat().st_size or digest(ev) != review["evidence_sha256"]:
+        raise ValueError("quality exception approval evidence missing or changed")
+    return {"review_sha256": digest(path), "evidence_sha256": digest(ev), "exceptions": lowered}
 
 
 def plan_jobs(plan, run, root):
@@ -193,6 +232,7 @@ def plan_jobs(plan, run, root):
         minimum = metric["minimum"]
         if type(minimum) not in (int, float) or not 0 <= minimum <= 100:
             raise ValueError("invalid metric threshold: " + name)
+    quality_binding(root, run, plan)
     names = [os.fsdecode(x) for x in git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard").split(b"\0") if x]
     browser_gate.validate(plan, jobs, browser_gate.detected_web(root, names), browser_gate.configured_frontend(root))
     return jobs
@@ -238,12 +278,18 @@ def frozen(root, run):
     seal = read(run / "freeze.json")
     if digest(run / "plan.json") != seal["plan_sha256"] or snapshot(root) != seal["snapshot"]:
         raise ValueError("plan or source changed; create a fresh run")
+    check_quality(root, run, seal)
     check_design(root, run, seal)
     check_knowledge(root, run, seal)
     check_runtime_contract(root, run, seal)
     check_maintenance_contract(root, run, seal)
     check_diagnostic_contract(root, run, seal)
     return seal
+
+
+def check_quality(root, run, seal):
+    if quality_binding(root, run, read(run / "plan.json")) != seal.get("quality_binding"):
+        raise ValueError("quality policy changed; create a fresh run")
 
 
 def check_diagnostic_contract(root, run, seal):
@@ -472,6 +518,8 @@ def gate(root, run, plan, jobs, seal):
             "design_source_sha256": seal["design_source_sha256"],
             "failures": failures, "blocked": blocked, "input_hashes": input_hashes,
             "evaluated_at": stamp()}
+    if seal.get("quality_binding") is not None:
+        result["quality_binding"] = seal["quality_binding"]
     if seal.get("diagnostic_binding") is not None:
         result["diagnostic_binding"] = seal["diagnostic_binding"]
     if seal.get("maintenance_binding") is not None:
@@ -498,6 +546,7 @@ def reuse_check(root, run, plan, jobs):
     tree = git(root, "rev-parse", "HEAD^{tree}").strip()
     if current != identity or digest(run / "plan.json") != seal["plan_sha256"]:
         raise ValueError("content or plan changed; run fresh verification")
+    check_quality(root, run, seal)
     check_design(root, run, seal)
     check_knowledge(root, run, seal)
     check_runtime_contract(root, run, seal)
@@ -556,6 +605,9 @@ def main():
                                     "plan_sha256": digest(run / "plan.json"), "frozen_at": stamp(),
                                     "design_sha256": design_hashes, "design_source_sha256": source_hashes,
                                     "test_design": design_summary}
+        quality = quality_binding(root, run, plan)
+        if quality is not None:
+            seal["quality_binding"] = quality
         if bound is not None:
             seal["knowledge_binding"] = bound
         if diagnostic_bound is not None:
@@ -572,6 +624,7 @@ def main():
             raise ValueError("maintenance scope changed during freeze")
         if assets.binding(root, run, plan) != bound or snapshot(root) != seal["snapshot"]:
             raise ValueError("inputs changed during freeze")
+        check_quality(root, run, seal)
         write(run / "freeze.json", seal)
         return 0
     seal = frozen(root, run)

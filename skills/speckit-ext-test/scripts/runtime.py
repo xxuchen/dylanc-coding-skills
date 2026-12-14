@@ -48,6 +48,14 @@ def contract(root,run,plan):
         r.require(not (run/"runtime.pending.json").exists(),"unresolved owned runtime session")
         r.require(not configured.get("runtime_identity_required"),
                   "managed acceptance requires runtime identity binding")
+        # Registered executable service entrypoints must not silently take
+        # the old unbound path. Pure in-process module fixtures remain valid.
+        knowledge=plan.get("knowledge_binding")
+        if knowledge is not None and r.catalog_hash(root) is not None:
+            model=k.validate(root,k.read_catalog(root,k.CATALOG))
+            selected=k.refs(knowledge["feature_ids"],set(model["features"]))
+            kinds={e["kind"] for f in selected for e in model["features"][f]["entrypoints"]}
+            r.require(not kinds-{"module"},"managed service entrypoints require reviewed runtime identity")
         return None
     k.fields(spec,("schema_version","config_sha256","components","review","review_sha256","external_segments"),("data_fixture","build_checks",))
     r.require(spec["schema_version"]==1,"unsupported runtime contract")

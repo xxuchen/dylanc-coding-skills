@@ -218,6 +218,11 @@ def validate_candidate(root,run,request,review):
     require(bool(text.strip()),"empty candidate")
     previous=k.read_bytes(destination).decode("utf-8") if destination.is_file() else ""
     require(not SKIP.search(text),"candidate contains skip/only/disabled indicator; manual independent review required")
+    # Catch obvious constant-dead guards. This is deliberately conservative,
+    # not a proof of reachability for arbitrary native languages.
+    dead = re.compile(r"\b(?:if|while)\s*(?:\(\s*(?:false|False|0)\s*\)|(?:False|0)\s*:)")
+    require(len(dead.findall(text))<=len(dead.findall(previous)),
+            "candidate introduces constant-dead control flow; independent semantic validation required")
     require(r.catalog_hash(root)==request["catalog_sha256"] and request["catalog_sha256"] is not None,
             "catalog changed or missing")
     data=k.read_catalog(root,k.CATALOG)

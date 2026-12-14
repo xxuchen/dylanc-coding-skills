@@ -67,6 +67,11 @@ def evidence(root,origin):
               seal["plan_sha256"]==r.digest(origin/"plan.json") and gate["plan_sha256"]==seal["plan_sha256"],
               "original source/plan identity changed; use fresh acceptance instead")
     verify.check_design(root,origin,seal)
+    verify.check_quality(root,origin,seal)
+    # Original bound ignored inputs must still match. Comparing path lists
+    # alone permits a different effective environment.
+    for name,sha in (seal.get("knowledge_binding") or {}).get("sources",{}).items():
+        r.require(r.digest(r.safe_path(root,name))==sha,"original bound input changed")
     for name,sha in gate["input_hashes"].items():
         r.require(r.digest(r.local_file(origin,name))==sha,"original evidence changed")
     for job in plan["jobs"]:
@@ -122,6 +127,9 @@ def contract(root,run,plan):
               "attempt not authorized in bounded request")
     original,seal,gate=evidence(root,origin)
     r.require(comparable(original,origin)==comparable(plan,run),"diagnostic plan is not comparable to original")
+    import verify
+    r.require(verify.quality_binding(root,run,plan)==seal.get("quality_binding"),
+              "diagnostic quality exception changed")
     # Repeated independent acceptance design and environment review remain mandatory.
     return {"origin_run":origin.name,"original_gate_sha256":req["original_gate_sha256"],
             "request_sha256":spec["request_sha256"],"attempt_index":req["attempt_ids"].index(run.name)+1,

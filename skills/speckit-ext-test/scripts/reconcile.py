@@ -344,7 +344,7 @@ def atomic_create(path,data):
 
 def preserve_history(prior,new):
     """Keep stable IDs and old approved atomic expectations; re-locate identical text."""
-    for group in ("requirements","features","assets"):
+    for group in ("requirements","features","assets","edges"):
         old=k.index(prior[group])
         updated=k.index(new[group])
         require(set(old)<=set(updated),"historical stable records cannot be silently removed")
@@ -353,6 +353,12 @@ def preserve_history(prior,new):
     for key,old in old_assets.items():
         require(old.get("lifecycle","ACTIVE")!="RETIRED" or new_assets[key].get("lifecycle","ACTIVE")=="RETIRED",
                 "retired asset cannot be silently reactivated")
+    # Stage 4.1 conservative guard: existing dependency identities and endpoints
+    # must survive until a reviewed retirement/replacement protocol is available.
+    for key,old in k.index(prior["edges"]).items():
+        fresh=k.index(new["edges"])[key]
+        require(all(old[x]==fresh[x] for x in ("from","to","kind")),
+                "dependency identity cannot silently change")
     old_features=k.index(prior["features"])
     new_features=k.index(new["features"])
     for key,old in old_features.items():
@@ -371,6 +377,15 @@ def preserve_history(prior,new):
         require(set(old["feature_ids"])<=set(updated["feature_ids"]),"historical defect scope cannot silently shrink")
     old_reqs=k.index(prior["requirements"])
     new_reqs=k.index(new["requirements"])
+    for key,old in old_assets.items():
+        fresh=new_assets[key]
+        if old.get("lifecycle","ACTIVE")=="ACTIVE" and fresh.get("lifecycle","ACTIVE")=="RETIRED":
+            # Only fully retired obligations and features can currently retire
+            # without an executable replacement protocol. Fail closed otherwise.
+            require(bool(old["requirement_ids"]) and
+                    all(new_reqs[q]["state"]=="RETIRED" for q in old["requirement_ids"]) and
+                    all(new_features[f]["lifecycle"]=="RETIRED" for f in old["feature_ids"]),
+                    "active asset retirement requires explicit reviewed executable replacement or retired scope")
     def authority(req,sources):
         return {(sources[i]["kind"],sources[i]["locator_sha256"])
                 for i in req["source_refs"] if sources[i]["kind"] in k.AUTHORITY}
