@@ -205,12 +205,19 @@ class KnowledgeTests(unittest.TestCase):
         f2=self.feature("F2","Currency",[],[])
         f2.update(source_refs=["I2"],entrypoints=[{"kind":"module","source_ref":"I2"}])
         self.data["features"].append(f2)
-        self.assertNotIn("F2",r.impacted(self.model(),["app/Quote.java"],[])["regression_candidates"])
+        before=r.impacted(self.model(),["app/Quote.java"],[])
+        self.assertNotIn("F2",before["related_features"])
+        # Unresolved fixture boundaries already force conservative fallback.
+        self.assertIn("F2",before["regression_candidates"])
+        self.assertTrue(before["expand_scope"])
         self.data["edges"].append({"id":"E","from":"F1","to":"F2","kind":"runtime-call",
                                    "source_refs":["O","V","I2"],"evidence_level":5,"unknowns":[]})
         model=self.model()
         self.assertEqual(model["edge_states"]["E"],"UNVERIFIED")
-        self.assertIn("F2",r.impacted(model,["app/Quote.java"],[])["regression_candidates"])
+        after=r.impacted(model,["app/Quote.java"],[])
+        self.assertIn("F2",after["related_features"])
+        self.assertIn("F2",after["regression_candidates"])
+        self.assertTrue(after["expand_scope"])
         self.put("evidence/operation.md","changed evidence\n")
         self.assertEqual(self.model()["edge_states"]["E"],"STALE")
 
