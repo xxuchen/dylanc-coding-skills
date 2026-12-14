@@ -10,6 +10,7 @@ import unittest
 import uuid
 from unittest.mock import patch
 
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
 import test_verify
 import runtime
 import runtime_session as session

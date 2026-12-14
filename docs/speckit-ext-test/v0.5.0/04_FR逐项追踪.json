@@ -824,9 +824,9 @@
       "task": "T07",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "ed2f7a1c6905c1da3907e4fe8467f20ba8aa879d : skills/speckit-ext-test/scripts/runtime.py; runtime_session.py; verify.py; tests/test_runtime.py",
+      "implementation_ref": "6a5ce4df69c6f1ba439edfcf30f17ff6c94fa26d : skills/speckit-ext-test/scripts/runtime.py; runtime_session.py; verify.py; tests/test_runtime.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -p test_runtime.py -v",
-      "evidence_ref": "阶段4候选CI待核查；非完整FR验收",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49308022053 (Linux Python3.12日志确认11项运行控制测试、189项Skill及29项评测自测成功；其他任务按实际记录；非完整FR验收)",
       "remaining_risk": "继续复用原开发环境规则；新增明确运行绑定，真实适配及共享库数据安全待验证。"
     },
     {
@@ -838,9 +838,9 @@
       "task": "T07",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "ed2f7a1c6905c1da3907e4fe8467f20ba8aa879d : skills/speckit-ext-test/scripts/runtime.py; runtime_session.py; verify.py; tests/test_runtime.py",
+      "implementation_ref": "6a5ce4df69c6f1ba439edfcf30f17ff6c94fa26d : skills/speckit-ext-test/scripts/runtime.py; runtime_session.py; verify.py; tests/test_runtime.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -p test_runtime.py -v",
-      "evidence_ref": "阶段4候选CI待核查；非完整FR验收",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49308022053 (Linux Python3.12日志确认11项运行控制测试、189项Skill及29项评测自测成功；其他任务按实际记录；非完整FR验收)",
       "remaining_risk": "只读身份探测和会话启动前检查；真实多栈宿主待验证。"
     },
     {
@@ -852,9 +852,9 @@
       "task": "T07",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "ed2f7a1c6905c1da3907e4fe8467f20ba8aa879d : skills/speckit-ext-test/scripts/runtime.py; runtime_session.py; verify.py; tests/test_runtime.py",
+      "implementation_ref": "6a5ce4df69c6f1ba439edfcf30f17ff6c94fa26d : skills/speckit-ext-test/scripts/runtime.py; runtime_session.py; verify.py; tests/test_runtime.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -p test_runtime.py -v",
-      "evidence_ref": "阶段4候选CI待核查；非完整FR验收",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49308022053 (Linux Python3.12日志确认11项运行控制测试、189项Skill及29项评测自测成功；其他任务按实际记录；非完整FR验收)",
       "remaining_risk": "运行会话启动/探测/原runner执行/日志/直接子进程清理初步实现。"
     },
     {
@@ -866,9 +866,9 @@
       "task": "T07",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "ed2f7a1c6905c1da3907e4fe8467f20ba8aa879d : skills/speckit-ext-test/scripts/runtime.py; runtime_session.py; verify.py; tests/test_runtime.py",
+      "implementation_ref": "6a5ce4df69c6f1ba439edfcf30f17ff6c94fa26d : skills/speckit-ext-test/scripts/runtime.py; runtime_session.py; verify.py; tests/test_runtime.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -p test_runtime.py -v",
-      "evidence_ref": "阶段4候选CI待核查；非完整FR验收",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49308022053 (Linux Python3.12日志确认11项运行控制测试、189项Skill及29项评测自测成功；其他任务按实际记录；非完整FR验收)",
       "remaining_risk": "HTTP挑战、文件摘要、配置、实例及owned PID；应用适配器必须证明实际语义，当前仅本地协议。"
     },
     {
@@ -908,9 +908,9 @@
       "task": "T07",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "ed2f7a1c6905c1da3907e4fe8467f20ba8aa879d : skills/speckit-ext-test/scripts/runtime.py; runtime_session.py; verify.py; tests/test_runtime.py",
+      "implementation_ref": "6a5ce4df69c6f1ba439edfcf30f17ff6c94fa26d : skills/speckit-ext-test/scripts/runtime.py; runtime_session.py; verify.py; tests/test_runtime.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -p test_runtime.py -v",
-      "evidence_ref": "阶段4候选CI待核查；非完整FR验收",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49308022053 (Linux Python3.12日志确认11项运行控制测试、189项Skill及29项评测自测成功；其他任务按实际记录；非完整FR验收)",
       "remaining_risk": "外部真实环节要求sandbox及计划原始证据；真实外部交互语义待审核。"
     },
     {
@@ -922,9 +922,9 @@
       "task": "T07",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "ed2f7a1c6905c1da3907e4fe8467f20ba8aa879d : skills/speckit-ext-test/scripts/runtime.py; runtime_session.py; verify.py; tests/test_runtime.py",
+      "implementation_ref": "6a5ce4df69c6f1ba439edfcf30f17ff6c94fa26d : skills/speckit-ext-test/scripts/runtime.py; runtime_session.py; verify.py; tests/test_runtime.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -p test_runtime.py -v",
-      "evidence_ref": "阶段4候选CI待核查；非完整FR验收",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49308022053 (Linux Python3.12日志确认11项运行控制测试、189项Skill及29项评测自测成功；其他任务按实际记录；非完整FR验收)",
       "remaining_risk": "直接子进程归属和关闭端口校验，非通用子孙进程/测试数据清理。"
     },
     {
@@ -936,9 +936,9 @@
       "task": "T07",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "ed2f7a1c6905c1da3907e4fe8467f20ba8aa879d : skills/speckit-ext-test/scripts/runtime.py; runtime_session.py; verify.py; tests/test_runtime.py",
+      "implementation_ref": "6a5ce4df69c6f1ba439edfcf30f17ff6c94fa26d : skills/speckit-ext-test/scripts/runtime.py; runtime_session.py; verify.py; tests/test_runtime.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -p test_runtime.py -v",
-      "evidence_ref": "阶段4候选CI待核查；非完整FR验收",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49308022053 (Linux Python3.12日志确认11项运行控制测试、189项Skill及29项评测自测成功；其他任务按实际记录；非完整FR验收)",
       "remaining_risk": "跨run pending和端口冲突阻塞；实际并发进程树与DB数据归属待开发。"
     },
     {
@@ -950,9 +950,9 @@
       "task": "T07",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "ed2f7a1c6905c1da3907e4fe8467f20ba8aa879d : skills/speckit-ext-test/scripts/runtime.py; runtime_session.py; verify.py; tests/test_runtime.py",
+      "implementation_ref": "6a5ce4df69c6f1ba439edfcf30f17ff6c94fa26d : skills/speckit-ext-test/scripts/runtime.py; runtime_session.py; verify.py; tests/test_runtime.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -p test_runtime.py -v",
-      "evidence_ref": "阶段4候选CI待核查；非完整FR验收",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49308022053 (Linux Python3.12日志确认11项运行控制测试、189项Skill及29项评测自测成功；其他任务按实际记录；非完整FR验收)",
       "remaining_risk": "本地日志、限制协议，不持久化继承环境值；完整脱敏与安全测试待评估。"
     },
     {
@@ -1104,9 +1104,9 @@
       "task": "T09",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "ed2f7a1c6905c1da3907e4fe8467f20ba8aa879d : skills/speckit-ext-test/scripts/runtime.py; runtime_session.py; verify.py; tests/test_runtime.py",
+      "implementation_ref": "6a5ce4df69c6f1ba439edfcf30f17ff6c94fa26d : skills/speckit-ext-test/scripts/runtime.py; runtime_session.py; verify.py; tests/test_runtime.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -p test_runtime.py -v",
-      "evidence_ref": "阶段4候选CI待核查；非完整FR验收",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49308022053 (Linux Python3.12日志确认11项运行控制测试、189项Skill及29项评测自测成功；其他任务按实际记录；非完整FR验收)",
       "remaining_risk": "原门禁新增运行契约及执行前后记录。"
     },
     {
@@ -1188,9 +1188,9 @@
       "task": "T09",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "ed2f7a1c6905c1da3907e4fe8467f20ba8aa879d : skills/speckit-ext-test/scripts/runtime.py; runtime_session.py; verify.py; tests/test_runtime.py",
+      "implementation_ref": "6a5ce4df69c6f1ba439edfcf30f17ff6c94fa26d : skills/speckit-ext-test/scripts/runtime.py; runtime_session.py; verify.py; tests/test_runtime.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -p test_runtime.py -v",
-      "evidence_ref": "阶段4候选CI待核查；非完整FR验收",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49308022053 (Linux Python3.12日志确认11项运行控制测试、189项Skill及29项评测自测成功；其他任务按实际记录；非完整FR验收)",
       "remaining_risk": "实际运行身份候选及清理证据绑定，真实跨栈身份和可信语义待验。"
     },
     {
@@ -1202,9 +1202,9 @@
       "task": "T09",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "ed2f7a1c6905c1da3907e4fe8467f20ba8aa879d : skills/speckit-ext-test/scripts/runtime.py; runtime_session.py; verify.py; tests/test_runtime.py",
+      "implementation_ref": "6a5ce4df69c6f1ba439edfcf30f17ff6c94fa26d : skills/speckit-ext-test/scripts/runtime.py; runtime_session.py; verify.py; tests/test_runtime.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -p test_runtime.py -v",
-      "evidence_ref": "阶段4候选CI待核查；非完整FR验收",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49308022053 (Linux Python3.12日志确认11项运行控制测试、189项Skill及29项评测自测成功；其他任务按实际记录；非完整FR验收)",
       "remaining_risk": "新增运行身份/清理/沙箱证据阻塞，原PASS条件不降级。"
     },
     {
@@ -1608,9 +1608,9 @@
       "task": "T00/T12",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "ed2f7a1c6905c1da3907e4fe8467f20ba8aa879d : skills/speckit-ext-test/scripts/runtime.py; runtime_session.py; verify.py; tests/test_runtime.py",
+      "implementation_ref": "6a5ce4df69c6f1ba439edfcf30f17ff6c94fa26d : skills/speckit-ext-test/scripts/runtime.py; runtime_session.py; verify.py; tests/test_runtime.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -p test_runtime.py -v",
-      "evidence_ref": "阶段4候选CI待核查；非完整FR验收",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49308022053 (Linux Python3.12日志确认11项运行控制测试、189项Skill及29项评测自测成功；其他任务按实际记录；非完整FR验收)",
       "remaining_risk": "阶段3.1全CI通过；阶段4候选新CI待核查。"
     },
     {
