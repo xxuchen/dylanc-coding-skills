@@ -1,6 +1,6 @@
 # DylanC Coding Skills 安装与使用教程
 
-版本：speckit-ext-test v0.4.2-dev / speckit-ext-git-finish v0.1.3 / speckit-ext-manual v0.2.0-dev  
+版本：speckit-ext-test v0.4.2-dev / speckit-ext-git-finish v0.1.4 / speckit-ext-manual v0.2.0-dev  
 更新日期：2026-12-14  
 仓库：https://github.com/xxuchen/dylanc-coding-skills
 
@@ -9,7 +9,7 @@
 | Skill | 用途 |
 | --- | --- |
 | speckit-ext-test | 基于已确认 Spec 的真实功能测试、回归测试和质量验收 |
-| speckit-ext-git-finish | 本地 Git 提交、合并前后验证、合并及临时分支清理 |
+| speckit-ext-git-finish | 默认快速提交、合并及清理；verify 模式保留完整验证 |
 | speckit-ext-manual | 根据当前已实现功能生成或更新客户操作手册 |
 
 三个 Skill 独立维护、按需安装，不修改 Spec Kit 官方命令。测试与 Git 收尾用于开发验收；操作手册按需单独调用，不依赖测试 PASS，也不会自动触发。
@@ -217,61 +217,60 @@ $speckit-ext-test bug=excel-export-garbled
 
 ## 5. speckit-ext-git-finish 使用教程
 
-### 5.1 基本使用
+### 5.1 两种模式
 
-在已完成开发和验收的临时开发分支上执行：
+在当前临时开发分支执行其中一个命令：
+
+```text
+$speckit-ext-git-finish
+$speckit-ext-git-finish verify
+```
+
+| 命令 | 用途 |
+| --- | --- |
+| $speckit-ext-git-finish | 默认快速收尾：全部变更提交、合并回实际父分支、安全删除临时分支，不执行业务及代码验证 |
+| $speckit-ext-git-finish verify | 保留 v0.1.3 的完整验证收尾：需求范围审核、按需构建测试及合并后验证 |
+
+**升级注意：** v0.1.4 起无参数默认跳过验证。若继续使用旧版验证流程，必须增加 verify 参数。仅支持上述两个调用形式；自动识别真实父分支，不支持指定目标分支参数。父分支不明确时停止，无 Git 修改。反重力/Grok Build 使用对应斜杠调用。
+
+### 5.2 执行流程
+
+默认快速模式：Git 基础安全检查 → 从仓库根目录暂存全部跟踪变更及非忽略未跟踪文件 → 自动生成提交描述（已提交且干净时跳过 Commit）→ 本地合并至原始父分支 → 确认提交可达、状态干净 → 安全删除临时分支。
+
+快速模式不读取 Spec 或测试证据，不审核需求相关性，不主动构建、测试、启动服务、比较 Tree SHA 或回归；已有历史测试失败记录不作为快速模式的独立阻断条件。全部其他需求变更也将被提交。Git Hook 和强制项目规则仍然有效；不得绕过。已经被 Git 跟踪的文件即使后来被忽略，其变化仍会提交。结果明确标记业务/代码验证未执行。
+
+verify 模式：完整分支提交历史和需求范围审核 → 精确提交本次相关成果 → 合并前验证或复用有效证据 → 本地合并 → 比较 Tree SHA 和相关输入，按需执行受影响及必需构建/回归 → 验证通过且 Git 安全后清理。
+
+验证证据复用仍支持 speckit-ext-test v0.4.2-dev 的只读 reuse-check：候选证据还需匹配当前验收范围、环境、依赖和项目规则；旧证据、失效证据或影响范围不明确时执行必需检查。FAIL/BLOCKED 不可作为 verify 通过依据。
+
+### 5.3 实战示例：完成订单导出开发
+
+快速收尾（用户自行承担未验证风险）：
 
 ```text
 $speckit-ext-git-finish
 ```
 
-明确指定真实合并目标：
-
-```text
-$speckit-ext-git-finish 将当前开发分支合并回 develop
-```
-
-如实际父分支是 main，可将 develop 替换为 main。目标不明确时 Skill 会停止并要求确认；切勿猜测父分支。
-
-### 5.2 执行流程
-
-1. 检查 Git 状态、特殊索引标记及完整分支提交历史，确认源分支、父分支、变更范围。
-2. 核对 Spec 和验收条件，提交本次尚未提交的成果。
-3. 合并前对已提交的开发分支执行必需构建及测试一次；已有可证明同树、同有效输入且覆盖所需门禁的通过证据时可复用。
-4. 本地合并至确认的目标分支（默认保留合并提交）。
-5. 比较合并前后的 Git Tree SHA。相同且相关验证输入等价时复用结果，跳过重复构建和测试；不同时按差异执行受影响及其他必需的构建和回归测试。影响范围不明确时执行全部必需检查。
-6. 确认提交可达、验证通过、工作区干净且安全后删除本地临时分支。
-7. 输出前后 Commit SHA、Tree SHA、实际执行/复用的测试证据、分支及工作区状态。
-
-注意：Tree SHA 仅代表 Git 跟踪内容。环境、依赖、分支/Commit 相关构建参数变化或项目明确要求重新验证时，仍需执行对应检查。已有 speckit-ext-test PASS 只有在实际证据能对应当前树和必需验收范围时才可复用；FAIL/BLOCKED 不可作为通过依据。v0.1.3 配合测试 Skill v0.4.2-dev：自动尝试只读 reuse-check（独立于 HEAD 的内容指纹、原始门禁及证据完整性核验），成功仅代表候选复用；仍需确认构建/测试覆盖、环境、依赖与项目规则。旧证据或核验失败时重新执行必要检查。两项 Skill 均需升级；无需调整 Spec Kit 配置。
-
-### 5.3 实战示例：完成订单导出开发
-
-假设当前在 023-order-export 临时分支，已确认它来自 develop。
+完整验收及验证收尾（两个命令分别执行）：
 
 ```text
 $speckit-ext-test spec=023-order-export
+$speckit-ext-git-finish verify
 ```
 
-验收 PASS 后执行：
-
-```text
-$speckit-ext-git-finish 将当前分支合并回 develop
-```
-
-预期结果：订单导出代码和 Spec 保留在 Git 历史中，develop 包含合并结果，合并后测试通过后删除本地 023-order-export 分支。默认不推送远端。
+两个模式均自动回到可靠识别的原始父分支，默认不推送远端。
 
 ### 5.4 安全约束
 
-| 操作 | 默认行为 |
+| 操作 | 两种模式共同规则 |
 | --- | --- |
-| 本地 Commit、Merge、合并前后测试 | 条件满足时自动执行 |
-| 删除本地临时分支 | 仅通过全部安全门禁后执行 |
+| Git 基础安全检查、Commit、Merge | 条件满足时执行 |
+| 删除本地临时分支 | 仅在相应门禁及 Git 安全条件满足后执行 |
 | Push、Pull、Fetch、创建 PR | 不执行 |
 | 删除远程分支、强制覆盖或重写历史 | 禁止 |
-| 自动解决合并冲突 | 禁止 |
+| 自动解决合并冲突、跳过 Git Hook | 禁止 |
 
-若发现无关变更、冲突、父分支不明确或必测项失败，停止后续操作。合并后测试失败时，本地目标分支可能已有合并提交；保留源分支，报告恢复信息。受保护分支、必须 PR/CI 等项目规则优先。仅在确认归属和授权后清理符合条件的 Worktree。
+遇到冲突、父分支不明确、隐藏索引标记、危险工作区、强制项目规则不满足或 Git 命令失败时停止，保留源分支。verify 发现无关变更或必测项失败时同样停止；合并后验证失败可能已产生本地合并提交，保留源分支并报告恢复信息。仅在确认归属和授权后清理符合条件的 Worktree。
 
 ## 6. 与 Spec Kit 配合使用
 
@@ -285,7 +284,7 @@ $speckit-ext-git-finish 将当前分支合并回 develop
 /speckit-tasks
 /speckit-implement
 $speckit-ext-test 订单导出功能
-$speckit-ext-git-finish 将当前分支合并回 develop
+$speckit-ext-git-finish verify
 ```
 
 ### 6.2 Bug 修复
@@ -295,10 +294,10 @@ $speckit-ext-git-finish 将当前分支合并回 develop
 /speckit-bug-fix slug=excel-export-garbled
 /speckit-bug-test slug=excel-export-garbled
 $speckit-ext-test bug=excel-export-garbled
-$speckit-ext-git-finish 将当前分支合并回 develop
+$speckit-ext-git-finish verify
 ```
 
-先根据项目需要执行 init；验收通过后才调用 Git 收尾。若验收 FAIL 或 BLOCKED，先处理问题。官方 Bug 扩展需要已安装，示例 slug 必须替换为真实值。两个自定义 Skill 无自动 Spec Kit Hook；主动调用，按需执行。完成本地收尾后，按项目规范执行 Push、PR、CI/CD 和发布。
+以上示例使用 verify 验证收尾；先根据项目需要执行 init，验收 FAIL 或 BLOCKED 时先处理问题。如仅需要 Git 快速收尾，可单独执行无参数命令（不执行业务/代码验证，仍遵守项目强制规则）。官方 Bug 扩展需要已安装，示例 slug 必须替换为真实值。两个自定义 Skill 无自动 Spec Kit Hook；主动调用，按需执行。完成本地收尾后，按项目规范执行 Push、PR、CI/CD 和发布。
 
 ## 7. 升级、卸载与日常速查
 
@@ -335,8 +334,8 @@ npx skills remove speckit-ext-test
 | 功能验收 | $speckit-ext-test 需求名称 |
 | Bug 验收 | $speckit-ext-test bug=xxx |
 | 全量回归 | $speckit-ext-test 全量回归 |
-| 开发收尾 | $speckit-ext-git-finish |
-| 指定合并目标 | $speckit-ext-git-finish 合并回 develop |
+| 快速收尾（默认） | $speckit-ext-git-finish |
+| 验证收尾 | $speckit-ext-git-finish verify |
 
 ## 8. 验证状态与官方参考
 
