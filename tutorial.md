@@ -10,7 +10,7 @@
 | --- | --- |
 | speckit-ext-test | 基于已确认 Spec 的真实功能测试、回归测试和质量验收 |
 | speckit-ext-git-finish | 本地 Git 提交、合并前后验证、合并及临时分支清理 |
-| speckit-ext-show | 查询 Spec Kit 需求和已修复 Bug，生成离线 HTML 清单 |
+| speckit-ext-show | 查询 Spec Kit 需求和有实际修复记录的 Bug，生成离线 HTML 清单 |
 
 两个 Skill 独立维护、按需安装，不修改 Spec Kit 官方命令，不需要安装仓库根目录的 CI 工程。推荐先测试验收，再进行 Git 收尾。
 
@@ -532,4 +532,4 @@ pwsh -NoProfile -File .\skills\speckit-ext-show\tests\Test-SpeckitShow.ps1
 
 自动化测试覆盖项目根目录识别、Spec 标题提取、Bug 修复识别、分析-only/计划-only 排除、字段和排序、四种命令、HTML 转义、离线资源、报告目录配置及空项目。
 
-GitHub Actions 在 Windows PowerShell 7 上执行同一套测试。CI 通过不等于 Codex、Antigravity、Grok Build 已完成真实客户端验收；三个客户端的 Skill 发现、调用及安装仍需在实际环境逐项验证。
+GitHub Actions 已在 Windows PowerShell 7.6.10（windows-latest）执行通过，共 38 项断言。CI 通过不等于 Codex、Antigravity、Grok Build 已完成真实客户端验收；三个客户端的 Skill 发现、调用及安装仍需在实际环境逐项验证。
