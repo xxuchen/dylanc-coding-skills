@@ -40,6 +40,7 @@ def contract(root,run,plan):
     r.require(config_path.resolve()==config_path,"redirected runtime config")
     configured=r.read_json(config_path) if config_path.is_file() else {}
     if spec is None:
+        r.require(not (run/"runtime.pending.json").exists(),"unresolved owned runtime session")
         r.require(not configured.get("runtime_identity_required"),
                   "managed acceptance requires runtime identity binding")
         return None

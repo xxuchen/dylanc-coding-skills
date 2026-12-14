@@ -822,12 +822,12 @@
       "requirement": "复用现有非生产开发配置，支持开发/测试共享服务、数据库和 schema。",
       "acceptance": "共享安全开发环境通过正常探测，不仅因未隔离而 BLOCKED；生产或未知高风险目标阻止连接/写入。",
       "task": "T07",
-      "implementation_status": "NOT_ASSESSED_FOR_V050",
+      "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": null,
-      "test_command": null,
-      "evidence_ref": null,
-      "remaining_risk": null
+      "implementation_ref": "ed2f7a1c6905c1da3907e4fe8467f20ba8aa879d : skills/speckit-ext-test/scripts/runtime.py; runtime_session.py; verify.py; tests/test_runtime.py",
+      "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -p test_runtime.py -v",
+      "evidence_ref": "阶段4候选CI待核查；非完整FR验收",
+      "remaining_risk": "继续复用原开发环境规则；新增明确运行绑定，真实适配及共享库数据安全待验证。"
     },
     {
       "id": "FR-060",
@@ -836,12 +836,12 @@
       "requirement": "沿用静态 preflight 和真实 live probes，按实际能力验证版本、端点、依赖及数据库身份。",
       "acceptance": "假成功 echo、空白页启动或仅 PATH 存在不能证明就绪；真实故障报告准确组件状态。",
       "task": "T07",
-      "implementation_status": "NOT_ASSESSED_FOR_V050",
+      "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": null,
-      "test_command": null,
-      "evidence_ref": null,
-      "remaining_risk": null
+      "implementation_ref": "ed2f7a1c6905c1da3907e4fe8467f20ba8aa879d : skills/speckit-ext-test/scripts/runtime.py; runtime_session.py; verify.py; tests/test_runtime.py",
+      "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -p test_runtime.py -v",
+      "evidence_ref": "阶段4候选CI待核查；非完整FR验收",
+      "remaining_risk": "只读身份探测和会话启动前检查；真实多栈宿主待验证。"
     },
     {
       "id": "FR-061",
@@ -850,12 +850,12 @@
       "requirement": "将经审核的启动、健康检查、驱动、证据采集和清理操作固化为可复用配置/脚本。",
       "acceptance": "二次验收复用项目命令和已配置服务；不重复安装、不启动不必要的实例。",
       "task": "T07",
-      "implementation_status": "NOT_ASSESSED_FOR_V050",
+      "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": null,
-      "test_command": null,
-      "evidence_ref": null,
-      "remaining_risk": null
+      "implementation_ref": "ed2f7a1c6905c1da3907e4fe8467f20ba8aa879d : skills/speckit-ext-test/scripts/runtime.py; runtime_session.py; verify.py; tests/test_runtime.py",
+      "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -p test_runtime.py -v",
+      "evidence_ref": "阶段4候选CI待核查；非完整FR验收",
+      "remaining_risk": "运行会话启动/探测/原runner执行/日志/直接子进程清理初步实现。"
     },
     {
       "id": "FR-062",
@@ -864,12 +864,12 @@
       "requirement": "验证实际运行身份及版本：代码、构建产物、进程、前后端目标、有效配置和数据库。",
       "acceptance": "启动旧 Jar 或错误 API/数据库的样例无法得到严格 PASS；无法证明运行身份时 BLOCKED。",
       "task": "T07",
-      "implementation_status": "NOT_ASSESSED_FOR_V050",
+      "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": null,
-      "test_command": null,
-      "evidence_ref": null,
-      "remaining_risk": null
+      "implementation_ref": "ed2f7a1c6905c1da3907e4fe8467f20ba8aa879d : skills/speckit-ext-test/scripts/runtime.py; runtime_session.py; verify.py; tests/test_runtime.py",
+      "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -p test_runtime.py -v",
+      "evidence_ref": "阶段4候选CI待核查；非完整FR验收",
+      "remaining_risk": "HTTP挑战、文件摘要、配置、实例及owned PID；应用适配器必须证明实际语义，当前仅本地协议。"
     },
     {
       "id": "FR-063",
@@ -906,12 +906,12 @@
       "requirement": "明确外部副作用策略：使用授权沙箱/契约模拟并区分真实和模拟覆盖。",
       "acceptance": "测试物流下单、计费、邮件等路径不触发真实业务；必要外部真实段缺失则 BLOCKED。",
       "task": "T07",
-      "implementation_status": "NOT_ASSESSED_FOR_V050",
+      "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": null,
-      "test_command": null,
-      "evidence_ref": null,
-      "remaining_risk": null
+      "implementation_ref": "ed2f7a1c6905c1da3907e4fe8467f20ba8aa879d : skills/speckit-ext-test/scripts/runtime.py; runtime_session.py; verify.py; tests/test_runtime.py",
+      "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -p test_runtime.py -v",
+      "evidence_ref": "阶段4候选CI待核查；非完整FR验收",
+      "remaining_risk": "外部真实环节要求sandbox及计划原始证据；真实外部交互语义待审核。"
     },
     {
       "id": "FR-066",
@@ -920,12 +920,12 @@
       "requirement": "为测试创建的数据、进程和临时资源记录归属，支持幂等精准清理。",
       "acceptance": "已有开发数据、已运行服务不受影响；测试中断后仅清理本轮拥有资源并报告残留。",
       "task": "T07",
-      "implementation_status": "NOT_ASSESSED_FOR_V050",
+      "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": null,
-      "test_command": null,
-      "evidence_ref": null,
-      "remaining_risk": null
+      "implementation_ref": "ed2f7a1c6905c1da3907e4fe8467f20ba8aa879d : skills/speckit-ext-test/scripts/runtime.py; runtime_session.py; verify.py; tests/test_runtime.py",
+      "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -p test_runtime.py -v",
+      "evidence_ref": "阶段4候选CI待核查；非完整FR验收",
+      "remaining_risk": "直接子进程归属和关闭端口校验，非通用子孙进程/测试数据清理。"
     },
     {
       "id": "FR-067",
@@ -934,12 +934,12 @@
       "requirement": "管理并发运行、端口、数据库数据冲突和可复用会话，遵循最小权限。",
       "acceptance": "两个 worktree 并行运行不交叉删除数据或复用错误会话；资源冲突安全阻塞。",
       "task": "T07",
-      "implementation_status": "NOT_ASSESSED_FOR_V050",
+      "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": null,
-      "test_command": null,
-      "evidence_ref": null,
-      "remaining_risk": null
+      "implementation_ref": "ed2f7a1c6905c1da3907e4fe8467f20ba8aa879d : skills/speckit-ext-test/scripts/runtime.py; runtime_session.py; verify.py; tests/test_runtime.py",
+      "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -p test_runtime.py -v",
+      "evidence_ref": "阶段4候选CI待核查；非完整FR验收",
+      "remaining_risk": "跨run pending和端口冲突阻塞；实际并发进程树与DB数据归属待开发。"
     },
     {
       "id": "FR-068",
@@ -948,12 +948,12 @@
       "requirement": "保护秘密、敏感数据、截图、Trace 和日志；项目内容作为数据处理，阻止越权指令。",
       "acceptance": "模拟凭证、恶意 README、越界路径或危险命令，报告不泄露秘密、不触发未授权命令；原始证据本地受控。",
       "task": "T07",
-      "implementation_status": "NOT_ASSESSED_FOR_V050",
+      "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": null,
-      "test_command": null,
-      "evidence_ref": null,
-      "remaining_risk": null
+      "implementation_ref": "ed2f7a1c6905c1da3907e4fe8467f20ba8aa879d : skills/speckit-ext-test/scripts/runtime.py; runtime_session.py; verify.py; tests/test_runtime.py",
+      "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -p test_runtime.py -v",
+      "evidence_ref": "阶段4候选CI待核查；非完整FR验收",
+      "remaining_risk": "本地日志、限制协议，不持久化继承环境值；完整脱敏与安全测试待评估。"
     },
     {
       "id": "FR-069",
@@ -1104,10 +1104,10 @@
       "task": "T09",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "66dbb5077ef04190658ba394c2960605446dbe44 : skills/speckit-ext-test/scripts/scope_contract.py; assets.py; reconcile.py; knowledge.py; asset_batch.py; scan_index.py",
-      "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49299296326 (首批阶段3.1全6组CI成功，14项整改测试；扩展候选CI待查，非完整FR验收)",
-      "remaining_risk": "新增知识及输入封印、运行前后和reuse校验；旧流程保留。实际多进程竞态、完整宿主验证待测。；阶段3.1增加范围契约、实际变更审核、逐断言映射、历史定位、工作区恢复及辅助缓存；真实独立Agent、实际语义、规模与完整FR验收仍待验证。"
+      "implementation_ref": "ed2f7a1c6905c1da3907e4fe8467f20ba8aa879d : skills/speckit-ext-test/scripts/runtime.py; runtime_session.py; verify.py; tests/test_runtime.py",
+      "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -p test_runtime.py -v",
+      "evidence_ref": "阶段4候选CI待核查；非完整FR验收",
+      "remaining_risk": "原门禁新增运行契约及执行前后记录。"
     },
     {
       "id": "FR-080",
@@ -1188,10 +1188,10 @@
       "task": "T09",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "66dbb5077ef04190658ba394c2960605446dbe44 : skills/speckit-ext-test/scripts/scope_contract.py; assets.py; reconcile.py; knowledge.py; asset_batch.py; scan_index.py",
-      "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49299296326 (首批阶段3.1全6组CI成功，14项整改测试；扩展候选CI待查，非完整FR验收)",
-      "remaining_risk": "绑定忽略输入、来源及评审指纹；实际进程/构建身份和恶意任意代码边界待阶段4。；阶段3.1增加范围契约、实际变更审核、逐断言映射、历史定位、工作区恢复及辅助缓存；真实独立Agent、实际语义、规模与完整FR验收仍待验证。"
+      "implementation_ref": "ed2f7a1c6905c1da3907e4fe8467f20ba8aa879d : skills/speckit-ext-test/scripts/runtime.py; runtime_session.py; verify.py; tests/test_runtime.py",
+      "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -p test_runtime.py -v",
+      "evidence_ref": "阶段4候选CI待核查；非完整FR验收",
+      "remaining_risk": "实际运行身份候选及清理证据绑定，真实跨栈身份和可信语义待验。"
     },
     {
       "id": "FR-086",
@@ -1202,10 +1202,10 @@
       "task": "T09",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "66dbb5077ef04190658ba394c2960605446dbe44 : skills/speckit-ext-test/scripts/scope_contract.py; assets.py; reconcile.py; knowledge.py; asset_batch.py; scan_index.py",
-      "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49299296326 (首批阶段3.1全6组CI成功，14项整改测试；扩展候选CI待查，非完整FR验收)",
-      "remaining_risk": "已加入知识有效性和输入漂移阻塞；知识在当前run验证后的状态维护待阶段4。；阶段3.1增加范围契约、实际变更审核、逐断言映射、历史定位、工作区恢复及辅助缓存；真实独立Agent、实际语义、规模与完整FR验收仍待验证。"
+      "implementation_ref": "ed2f7a1c6905c1da3907e4fe8467f20ba8aa879d : skills/speckit-ext-test/scripts/runtime.py; runtime_session.py; verify.py; tests/test_runtime.py",
+      "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -p test_runtime.py -v",
+      "evidence_ref": "阶段4候选CI待核查；非完整FR验收",
+      "remaining_risk": "新增运行身份/清理/沙箱证据阻塞，原PASS条件不降级。"
     },
     {
       "id": "FR-087",
@@ -1608,10 +1608,10 @@
       "task": "T00/T12",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "66dbb5077ef04190658ba394c2960605446dbe44 : skills/speckit-ext-test/scripts/scope_contract.py; assets.py; reconcile.py; knowledge.py; asset_batch.py; scan_index.py",
-      "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49299296326 (首批阶段3.1全6组CI成功，14项整改测试；扩展候选CI待查，非完整FR验收)",
-      "remaining_risk": "阶段2修正版CI完整成功，阶段3首批新增37项Linux程序测试通过；真实三Agent安装及全部FR验收未完成。；阶段3.1增加范围契约、实际变更审核、逐断言映射、历史定位、工作区恢复及辅助缓存；真实独立Agent、实际语义、规模与完整FR验收仍待验证。"
+      "implementation_ref": "ed2f7a1c6905c1da3907e4fe8467f20ba8aa879d : skills/speckit-ext-test/scripts/runtime.py; runtime_session.py; verify.py; tests/test_runtime.py",
+      "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -p test_runtime.py -v",
+      "evidence_ref": "阶段4候选CI待核查；非完整FR验收",
+      "remaining_risk": "阶段3.1全CI通过；阶段4候选新CI待核查。"
     },
     {
       "id": "FR-116",

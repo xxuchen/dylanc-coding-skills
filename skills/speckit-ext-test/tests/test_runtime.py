@@ -31,7 +31,7 @@ class RuntimeTests(unittest.TestCase):
         self.root=f.root
         self.run=f.run_dir.resolve()
         f.run_dir=self.run
-        (self.root/".gitignore").write_text(r.RUNS+"/\n",encoding="utf-8")
+        (self.root/".gitignore").write_text(r.RUNS+"/\nfixture.db\n",encoding="utf-8")
         with socket.socket() as s:
             s.bind(("127.0.0.1",0))
             self.port=s.getsockname()[1]
@@ -144,6 +144,25 @@ class RuntimeTests(unittest.TestCase):
         (path/"runtime.pending.json").write_text("{}",encoding="utf-8")
         with self.assertRaises(ValueError):
             runtime.contract(self.root,self.run,self.plan)
+
+    def test_database_target_changes_during_job_blocks_gate(self):
+        self.f.job["argv"]=[sys.executable,"-c",
+              "import sqlite3; from pathlib import Path; "
+              "db=sqlite3.connect('fixture.db'); db.execute(\"update identity set target='changed-db'\"); "
+              "db.commit(); db.close(); Path("+repr(str(self.f.report))+").write_text("+repr(self.f.xml)+",encoding='utf-8')"]
+        self.prepare()
+        # Rebuild pre-execution fixture documents after changing the synthetic job.
+        for name in ("test-matrix.json","test-case-review.md","test-plan.md","test-plan-review.md"):
+            (self.run/name).unlink()
+        prepare_design(self.root,self.run,self.plan,"spec.md")
+        result=session.session(self.root,self.run)
+        self.assertEqual(result["jobs"],{"api":1},result)
+        record=r.read_json(self.run/"api.result.json")
+        self.assertIsNone(record["runtime_after"])
+        self.assertTrue(record["runtime_error"])
+        gate=self.f.call("gate")
+        self.assertEqual(gate.returncode,2,gate.stderr+gate.stdout)
+        self.assertEqual(json.loads(gate.stdout)["status"],"BLOCKED")
 
     def test_cleanup_tamper_blocks_gate(self):
         value=session.session(self.root,self.run)
