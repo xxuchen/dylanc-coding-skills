@@ -15,6 +15,7 @@ import knowledge as k
 import reconcile as r
 import fixture_data
 import runtime_assets
+import runtime_usage
 
 CONFIG=".specify/verification/config.json"
 KINDS={"frontend","backend","database","worker","cli"}
@@ -57,7 +58,7 @@ def contract(root,run,plan):
             kinds={e["kind"] for f in selected for e in model["features"][f]["entrypoints"]}
             r.require(not kinds-{"module"},"managed service entrypoints require reviewed runtime identity")
         return None
-    k.fields(spec,("schema_version","config_sha256","components","review","review_sha256","external_segments"),("data_fixture","build_checks",))
+    k.fields(spec,("schema_version","config_sha256","components","review","review_sha256","external_segments"),("data_fixture","build_checks","job_targets",))
     r.require(spec["schema_version"]==1,"unsupported runtime contract")
     r.require(config_path.resolve()==config_path and r.digest(config_path)==spec["config_sha256"],"runtime config drift")
     env=configured.get("environment",{})
@@ -126,7 +127,8 @@ def contract(root,run,plan):
         r.require(any(c["kind"]=="frontend" and urllib.parse.urlsplit(c["url"]).netloc==u.netloc for c in components),"browser target identity mismatch")
     if env.get("database_identity"):
         r.require("database" in kinds,"configured database identity missing")
-    bound={"contract_sha256":canonical(spec),"review_evidence_sha256":r.digest(evidence),"components":components,"external_segments":segments}
+    bound={"contract_sha256":canonical(spec),"review_evidence_sha256":r.digest(evidence),"components":components,"external_segments":segments,
+           "job_targets":runtime_usage.contract(root,plan,spec)}
     if "data_fixture" in spec:
         r.require(any("launch" in c for c in components),"owned data requires supervised foreground session")
         bound["data_fixture"]=fixture_data.validate(root,run,spec["data_fixture"],configured,components)

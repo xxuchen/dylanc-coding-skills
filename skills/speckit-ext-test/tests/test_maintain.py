@@ -102,6 +102,7 @@ class MaintenanceTests(unittest.TestCase):
                 "data=json.load(urllib.request.urlopen("+repr(self.rt.url+"/quote")+",timeout=5)); "
                 "Path("+repr(str(self.run/"operation.json"))+").write_text(json.dumps(data),encoding='utf-8'); "
                 "assert data['amount']==100; Path("+repr(str(self.f.report))+").write_text("+repr(self.f.xml)+",encoding='utf-8')"]
+        self.rt.prepare()
         model=m.model_at(self.root)
         self.plan["maintenance"]={"schema_version":1,"mode":"all","feature_ids":["F1"],
                 "checks":{token:{**self.ref,"artifact":"operation.json"} for token in m.checks(model,["F1"])}}

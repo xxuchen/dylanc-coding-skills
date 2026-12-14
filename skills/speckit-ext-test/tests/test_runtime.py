@@ -63,6 +63,7 @@ class RuntimeTests(unittest.TestCase):
         self.spec={"schema_version":1,"config_sha256":r.digest(config),"components":[owned,database],
                    "external_segments":[],"review":"runtime.review.json"}
         self.plan=f.plan
+        self.targets={"http":["api"],"sqlite":{}}
         self.plan["runtime_binding"]=self.spec
         # Test actual business response; report is a fixture-generated JUnit,
         # not a claim that a native third-party framework ran.
@@ -74,6 +75,7 @@ class RuntimeTests(unittest.TestCase):
         self.prepare()
 
     def prepare(self):
+        self.spec["job_targets"]={"api":{"adapter":"python-audit","job_sha256":runtime.canonical(self.f.job),**self.targets}}
         evidence=self.run/"runtime-review.md"
         evidence.write_text("Synthetic safety review of local disposable process",encoding="utf-8")
         review={"schema_version":1,"contract_sha256":runtime.canonical({k:v for k,v in self.spec.items()
@@ -152,6 +154,7 @@ class RuntimeTests(unittest.TestCase):
             runtime.contract(self.root,self.run,self.plan)
 
     def test_database_target_changes_during_job_blocks_gate(self):
+        self.targets={"http":[],"sqlite":{"db":"fixture.db"}}
         self.f.job["argv"]=[sys.executable,"-c",
               "import sqlite3; from pathlib import Path; "
               "db=sqlite3.connect('fixture.db'); db.execute(\"update identity set target='changed-db'\"); "

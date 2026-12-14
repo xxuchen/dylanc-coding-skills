@@ -50,7 +50,9 @@ def comparable(plan,run):
                 launch["argv"]=[("$INSTANCE" if arg==instance else arg) for arg in launch["argv"]]
                 row["launch"]=launch
             comps.append(row)
-        value["runtime"]={"config_sha256":rt["config_sha256"],"components":comps,"external_segments":rt["external_segments"],"build_checks":rt.get("build_checks")}
+        value["runtime"]={"config_sha256":rt["config_sha256"],"components":comps,"external_segments":rt["external_segments"],"build_checks":rt.get("build_checks"),
+                          "job_targets":{key:{k:v for k,v in row.items() if k!="job_sha256"}
+                                         for key,row in rt.get("job_targets",{}).items()}}
     return normalized(value,run)
 
 

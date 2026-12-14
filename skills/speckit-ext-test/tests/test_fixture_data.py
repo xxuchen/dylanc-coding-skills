@@ -121,6 +121,7 @@ class FixtureDataTests(unittest.TestCase):
             "db=sqlite3.connect('fixture.db'); row=db.execute('SELECT payload FROM speckit_fixture_orders WHERE owner=?',("
             +repr(self.spec["owner"])+",)).fetchone(); db.close(); assert row==("+repr(self.spec["payload"])+",); "
             "Path("+repr(str(f.report))+").write_text("+repr(f.xml)+",encoding='utf-8')"]
+        self.rt.targets={"http":[],"sqlite":{"db":"fixture.db"}}
         self.rt.prepare()
         for name in ("test-matrix.json","test-case-review.md","test-plan.md","test-plan-review.md"):
             (self.run/name).unlink()

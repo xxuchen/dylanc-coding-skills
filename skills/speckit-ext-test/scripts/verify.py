@@ -18,6 +18,7 @@ import runtime
 import sqlite3
 import fixture_data
 import diagnostic
+import runtime_usage
 
 RUNS = ".specify/verification/runs"
 CHECKS = ("independent_design", "independent_review", "scope_complete",
@@ -213,6 +214,8 @@ def plan_jobs(plan, run, root):
         jobs[key] = job
     if not jobs:
         raise ValueError("empty job plan")
+    if any(safe(run, runtime_usage.filename(key)) in used for key in jobs):
+        raise ValueError("runtime target observation filename is reserved")
     for group in ("requirements", "scenarios", "regressions"):
         mapping = plan[group]
         if not isinstance(mapping, dict):
@@ -349,9 +352,12 @@ def execute(root, run, job, seal):
     fixture_data.check_active(root,run,runtime_bound)
     live_before = runtime.observe(runtime_bound,run)
     code, problem = None, None
+    target_policy = runtime_bound["job_targets"][key] if runtime_bound is not None else None
+    target_path = safe(run, runtime_usage.filename(key)) if target_policy is not None else None
+    argv = runtime_usage.command(job, run, target_policy) if target_policy is not None else job["argv"]
     with log.open("xb") as output:
         try:
-            p = subprocess.run(job["argv"], cwd=cwd, stdin=subprocess.DEVNULL,
+            p = subprocess.run(argv, cwd=cwd, stdin=subprocess.DEVNULL,
                                stdout=output, stderr=subprocess.STDOUT,
                                timeout=job.get("timeout", 900), check=False)
             code = p.returncode
@@ -361,6 +367,13 @@ def execute(root, run, job, seal):
     for path in ([report] if report else []) + raw_reports:
         if path.is_file():
             artifacts[path.name] = digest(path)
+    target_error = False
+    if target_path is not None:
+        try:
+            artifacts[target_path.name] = digest(target_path)
+            runtime_usage.validate(target_policy, target_path)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            target_error = True
     knowledge_unchanged = True
     try:
         check_knowledge(root, run, seal)
@@ -373,6 +386,7 @@ def execute(root, run, job, seal):
                    "reuse_unchanged": bool(reuse_before and reuse_before == seal.get("reuse_content")
                                            and content_snapshot(root) == reuse_before)}
     if seal.get("runtime_binding") is not None:
+        value["runtime_usage_error"] = target_error
         value["runtime_before"] = live_before
         try:
             runtime_bound = check_runtime_contract(root, run, seal)
@@ -384,7 +398,7 @@ def execute(root, run, job, seal):
     if seal.get("knowledge_binding") is not None:
         value["knowledge_unchanged"] = knowledge_unchanged
     write(record, value)
-    return 0 if code == 0 and not problem and knowledge_unchanged and not value.get("runtime_error") else 1
+    return 0 if code == 0 and not problem and knowledge_unchanged and not value.get("runtime_error") and not target_error else 1
 
 
 def gate(root, run, plan, jobs, seal):
@@ -406,6 +420,13 @@ def gate(root, run, plan, jobs, seal):
             if job.get("junit"):
                 expected.add(job["junit"])
             expected.update(job.get("artifacts", []))
+            if seal.get("runtime_binding") is not None:
+                name = runtime_usage.filename(key)
+                path = safe(run, name)
+                if r.get("runtime_usage_error") is not False or r["artifacts"].get(name) != digest(path):
+                    raise ValueError("runtime target usage evidence missing or inconsistent")
+                runtime_usage.validate(seal["runtime_binding"]["job_targets"][key], path)
+                expected.add(name)
             if type(r["exit_code"]) is int and r["exit_code"] != 0:
                 failures.append(key + ": nonzero exit")
             if not expected.issubset(r["artifacts"]):
@@ -557,6 +578,7 @@ def reuse_check(root, run, plan, jobs):
     if ({k: v for k, v in original.items() if k != "evaluated_at"} !=
             {k: v for k, v in recalculated.items() if k != "evaluated_at"}):
         raise ValueError("original gate or evidence differs from re-evaluation")
+    check_quality(root, run, seal)
     check_design(root, run, seal)
     check_knowledge(root, run, seal)
     check_runtime_contract(root, run, seal)

@@ -6,6 +6,10 @@ import unittest
 import test_reconcile as f3
 import test_verify as fv
 import test_diagnostic as fd
+import test_runtime as f4
+import runtime_session
+import sqlite3
+import sys
 import diagnostic
 import runtime
 import verify
@@ -84,6 +88,42 @@ class Stage41Tests(unittest.TestCase):
         expected=f.publication()
         with self.assertRaisesRegex(ValueError,"historical stable"):
             f3.r.publish(f.root,f.run,"catalog.candidate.json","catalog.review.json",expected)
+
+    def test_c06_wrong_real_database_connection_blocks_gate(self):
+        f=self.fixture(f4.RuntimeTests,"test_real_owned_process_job_gate_cleanup")
+        with sqlite3.connect(f.root/"fixture.db") as con:
+            con.execute("UPDATE quote SET amount=1")
+        with sqlite3.connect(f.root/"other.db") as con:
+            con.executescript("CREATE TABLE quote(amount INTEGER); INSERT INTO quote VALUES(100);")
+        # Approved direct target remains API. Even a swallowed wrong-DB
+        # exception followed by a synthetic success report cannot pass.
+        f.f.job["argv"]=[sys.executable,"-c",
+            "import sqlite3\nfrom pathlib import Path\ntry:\n"
+            "    db=sqlite3.connect('other.db')\n"
+            "    assert db.execute('select amount from quote').fetchone()==(100,)\n"
+            "except RuntimeError:\n    pass\n"
+            "Path("+repr(str(f.f.report))+").write_text("+repr(f.f.xml)+",encoding='utf-8')"]
+        f.prepare()
+        result=runtime_session.session(f.root,f.run)
+        self.assertEqual(result["status"],"EXECUTED_REVIEW_REQUIRED",result)
+        gate=f.f.call("gate")
+        self.assertEqual(gate.returncode,2,gate.stdout+gate.stderr)
+        data=json.loads(gate.stdout)
+        self.assertEqual(data["status"],"BLOCKED")
+        record=json.loads((f.run/"api.target-usage.json").read_text(encoding="utf-8"))
+        self.assertIn("sqlite",record["violations"])
+        self.assertTrue(json.loads((f.run/"api.result.json").read_text(encoding="utf-8"))["runtime_usage_error"])
+
+    def test_c06_no_actual_connection_does_not_pass(self):
+        f=self.fixture(f4.RuntimeTests,"test_real_owned_process_job_gate_cleanup")
+        f.f.job["argv"]=[sys.executable,"-c","from pathlib import Path; Path("+
+                        repr(str(f.f.report))+").write_text("+repr(f.f.xml)+",encoding='utf-8')"]
+        f.prepare()
+        result=runtime_session.session(f.root,f.run)
+        self.assertEqual(result["status"],"EXECUTED_REVIEW_REQUIRED",result)
+        gate=f.f.call("gate")
+        self.assertEqual(gate.returncode,2,gate.stdout+gate.stderr)
+        self.assertEqual(json.loads(gate.stdout)["status"],"BLOCKED")
 
     def test_c07_original_bound_input_drift_blocks_diagnostic(self):
         f=self.fixture(fd.DiagnosticTests,"test_actual_retry_success_never_overrides_original_failure")
