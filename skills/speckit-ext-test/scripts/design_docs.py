@@ -4,9 +4,12 @@ import argparse
 import json
 from pathlib import Path
 import sys
+import subprocess
 
 import plan_review
 import verify
+import knowledge as k
+import reconcile as r
 
 
 def run_directory(root, run_id):
@@ -151,15 +154,153 @@ def materialize(root, run, plan, data):
     return list(files)
 
 
+def prior_design(root,origin):
+    """Check captured historical evidence without claiming current runtime PASS."""
+    plan=r.read_json(r.local_file(origin,"plan.json"))
+    seal=r.read_json(r.local_file(origin,"freeze.json"))
+    gate=r.read_json(r.local_file(origin,"gate.json"))
+    r.require(gate["status"]=="PASS" and not seal.get("diagnostic_binding") and
+              gate["snapshot"]==seal["snapshot"] and gate["plan_sha256"]==seal["plan_sha256"]==r.digest(origin/"plan.json") and
+              gate["design_sha256"]==seal["design_sha256"] and gate["design_source_sha256"]==seal["design_source_sha256"],
+              "prior approved passing design evidence required")
+    binding=seal.get("knowledge_binding")
+    r.require(binding is not None and binding["workspace"]==r.identity(root),
+              "prior design requires same-worktree managed knowledge binding")
+    for name,sha in {**gate["input_hashes"],**seal["design_sha256"]}.items():
+        r.require(r.digest(r.local_file(origin,name))==sha,"prior design/evidence changed")
+    for job in plan["jobs"]:
+        name=job["id"]+".result.json"
+        p=r.local_file(origin,name)
+        rec=r.read_json(p)
+        r.require(gate["input_hashes"][name]==r.digest(p) and rec["job"]==job["id"] and
+                  rec["plan_sha256"]==seal["plan_sha256"] and rec["snapshot"]==seal["snapshot"] and
+                  gate["job_statuses"][job["id"]]=="PASS" and rec["exit_code"]==0,
+                  "prior native execution identity missing")
+        for file,sha in rec["artifacts"].items():
+            r.require(r.digest(r.local_file(origin,file))==sha,"prior native artifact changed")
+    matrix=r.read_json(r.local_file(origin,"test-matrix.json"),10*1024*1024)
+    check_mappings(plan,matrix)
+    r.require(matrix["review"]["decision"]=="APPROVED","prior design lacks recorded approval")
+    return plan,seal,matrix
+
+
+def reuse_candidates(root,origin,run,plan):
+    """Extract scoped historical design fragments, never approval or a new matrix."""
+    r.require(origin!=run and not (run/"freeze.json").exists() and not (run/"gate.json").exists(),
+              "reuse requires a distinct unfrozen destination")
+    old,seal,matrix=prior_design(root,origin)
+    model=k.validate(root,k.read_catalog(root,k.CATALOG))
+    old_binding=seal["knowledge_binding"]
+    current_scope=plan.get("knowledge_binding")
+    r.require(current_scope is not None and current_scope["catalog_sha256"]==r.catalog_hash(root),
+              "current catalog scope must be explicit")
+    assets=plan.get("asset_execution",{})
+    original_assets=old.get("asset_execution",{})
+    sources=plan_review.index(matrix["sources"],"source")
+    old_cases=plan_review.index(matrix["cases"],"case")
+    selected={}
+    missing=[]
+    for aid,entry in sorted(assets.items()):
+        pair=plan_review.ref(entry)
+        a=model["assets"].get(aid)
+        old_entry=original_assets.get(aid)
+        if (a is None or a.get("lifecycle","ACTIVE")!="ACTIVE" or
+                model["asset_states"][aid]=="STALE" or old_entry!=entry or
+                entry["path"]!=a["path"] or entry["case"]!=a["native_key"]):
+            missing.append({"asset":aid,"reason":"asset mapping or source changed"});continue
+        matches=[x for x in old_cases.values() if plan_review.ref(x)==pair]
+        if len(matches)!=1:
+            missing.append({"asset":aid,"reason":"no unique historical case"});continue
+        case=matches[0]
+        old_obligations={(x["group"],x["id"]) for x in matrix["coverage"] if case["id"] in x["case_ids"]}
+        current_obligations={(g,q) for g in plan_review.GROUPS for q,refs in plan[g].items()
+                             if pair in {plan_review.ref(x) for x in refs}}
+        if old_obligations!=current_obligations or not set(a["requirement_ids"])<=set(current_scope["requirement_ids"]):
+            missing.append({"asset":aid,"reason":"business obligation mapping changed"});continue
+        basis=set(case["source_ids"])
+        for row in matrix["coverage"]:
+            if case["id"] in row["case_ids"]:
+                basis.update(row["source_ids"])
+        candidates=[x for x in matrix["candidates"] if case["id"] in x["case_ids"]]
+        basis.update(x["source_id"] for x in candidates)
+        refs=set(a["assertion_refs"]+a["driver_refs"]+[a["review_ref"]])
+        for fid in a["feature_ids"]:
+            f=model["features"][fid]
+            refs.update(f["source_refs"]+[f["review_ref"]])
+        for qid in a["requirement_ids"]:
+            q=model["requirements"][qid]
+            refs.update(q["source_refs"]+[q["approval_ref"],q["review_ref"]])
+        try:
+            for sid in basis:
+                path=sources[sid]["path"]
+                r.require(seal["design_source_sha256"][path]==r.digest(r.safe_path(root,path)),"design basis changed")
+            for sid in refs-{None}:
+                s=model["sources"][sid]
+                r.require(model["source_states"][sid]=="SOURCE_MATCH","catalog source stale")
+                if s.get("revision"):
+                    r.require(old_binding["archived_sources"].get(sid)==
+                              {"revision":s["revision"],"path":s["path"],"sha256":s["sha256"]},"archived basis changed")
+                else:
+                    r.require(old_binding["sources"].get(s["path"])==r.digest(r.safe_path(root,s["path"])),"asset or feature basis changed")
+            r.require(old_binding["sources"].get(a["path"])==r.digest(r.safe_path(root,a["path"])),"native file changed")
+        except (OSError,ValueError,KeyError,TypeError):
+            missing.append({"asset":aid,"reason":"source identity changed or unavailable"});continue
+        # A reused fragment is not a new approved inventory. It includes all
+        # linked candidate rows as historical context, including other cases
+        # that the current designer may need to redisposition.
+        selected[aid]={"case":case,"obligations":[{"group":g,"id":q} for g,q in sorted(old_obligations)],
+                       "sources":[sources[x] for x in sorted(basis)],"candidate_leads":candidates}
+    out={"schema_version":1,"status":"REVIEW_REQUIRED","runtime_status":"NOT_RUN","origin_run":origin.name,
+         "origin_gate_sha256":r.digest(origin/"gate.json"),"origin_matrix_sha256":r.digest(origin/"test-matrix.json"),
+         "current_catalog_sha256":r.catalog_hash(root),"current_plan_sha256":r.digest(run/"plan.json"),
+         "reusable_candidates":selected,"missing":missing,
+         "note":"Historical design fragments only. Review current authority, new candidates, impact, runtime and every obligation; create fresh independent review and execute current native tests."}
+    path=r.local_file(run,"design.reuse.json")
+    r.write_new(path,out)
+    return {"status":"REVIEW_REQUIRED","runtime_status":"NOT_RUN","reusable":len(selected),
+            "not_reused":len(missing),"missing":k.page(missing,20,0),"file":path.name,"sha256":r.digest(path)}
+
+
+def assemble(root,run):
+    """Derive a new plan from one matrix plus reviewed non-coverage inputs."""
+    r.require(not (run/"freeze.json").exists() and not (run/"gate.json").exists() and
+              not any(run.glob("*.result.json")),"assembly requires fresh run")
+    plan=r.read_json(r.local_file(run,"plan.base.json"))
+    matrix=r.read_json(r.local_file(run,"test-matrix.json"),10*1024*1024)
+    derived=derive_mappings(matrix)
+    for group,value in derived.items():
+        if group in plan:
+            r.require({q:{plan_review.ref(x) for x in refs} for q,refs in plan[group].items()}==
+                      {q:{plan_review.ref(x) for x in refs} for q,refs in value.items()},
+                      "base plan conflicts with matrix: "+group)
+        plan[group]=value
+    # Do not guess asset-to-job mappings or any approval. Existing explicit
+    # runtime/quality/scope inputs and all original gates remain authoritative.
+    verify.plan_jobs(plan,run,root)
+    path=r.local_file(run,"plan.json")
+    r.write_new(path,plan)
+    return {"status":"ASSEMBLED_NOT_FROZEN","file":path.name,"sha256":r.digest(path),
+            "obligations":{g:len(v) for g,v in derived.items()},"runtime_status":"NOT_RUN",
+            "note":"Complete independent review and scope binding before freeze; no approval generated."}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("mappings","preview","materialize"))
+    parser.add_argument("action", choices=("mappings","preview","materialize","reuse","assemble"))
     parser.add_argument("--root", default=".")
     parser.add_argument("--run-id", required=True)
+    parser.add_argument("--origin-run")
     args = parser.parse_args()
     try:
         root = Path(args.root).resolve()
         run = run_directory(root, args.run_id)
+        if args.action == "assemble":
+            print(json.dumps(assemble(root,run),ensure_ascii=False))
+            return 0
+        if args.action == "reuse":
+            origin=run_directory(root,args.origin_run)
+            print(json.dumps(reuse_candidates(root,origin,run,verify.read(run/"plan.json")),ensure_ascii=False))
+            return 0
         data = verify.read(run / "test-matrix.json")
         if args.action == "mappings":
             print(json.dumps(derive_mappings(data), ensure_ascii=False, indent=2))
@@ -173,7 +314,7 @@ def main():
             return 0
         print(json.dumps({"documents":materialize(root, run, plan, data),"status":"RENDERED_NOT_FROZEN"},ensure_ascii=False))
         return 0
-    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError) as exc:
         print("BLOCKED: " + str(exc), file=sys.stderr)
         return 2
 
