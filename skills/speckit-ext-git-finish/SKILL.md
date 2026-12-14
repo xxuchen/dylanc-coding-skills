@@ -5,7 +5,7 @@ description: Finish a verified development branch by reviewing and committing sc
 
 # Finishing a Development Branch
 
-Version: 0.1.1
+Version: 0.1.2
 
 Adapted from [Superpowers](https://github.com/obra/superpowers/tree/main/skills/finishing-a-development-branch) by Jesse Vincent (MIT). Upstream SKILL.md blob: fa8aecaf8813f1b19d19996f7957d1b0121f2d9c. See LICENSE in this directory.
 
@@ -61,7 +61,7 @@ Identify the project-defined build, lint, unit, integration, end-to-end and acce
 
 ## 3. Commit the scoped changes
 
-If the work is already committed and the workspace is clean, skip creating another commit; still inspect the feature's commit range and run all applicable verification.
+If the work is already committed and the workspace is clean, skip creating another commit; still inspect the feature's commit range and satisfy all applicable verification gates using the evidence rules below.
 
 Otherwise, stage exact in-scope paths only (including intended removals). For a rename, include both old and new paths as appropriate. Use a separate command per path if needed:
 
@@ -78,7 +78,21 @@ Confirm staged changes contain the intended scope and no unrelated or sensitive 
 
 If there is no staged change, skip the empty commit. Never amend automatically. Check actual commit content and ensure the workspace is clean. Hooks may modify files or reject the commit; stop on failure or unexpected changes.
 
-Run the acceptance gates identified in step 2 on the exact committed feature tree before merge. Record its SHA, commands and outcomes. Ensure HEAD and the worktree remain unchanged and clean after tests. If a test produces uncommitted artifacts, stop and report them. A failed test leaves the source branch intact; do not merge.
+### 3.1 Verify the committed feature tree once
+
+Capture the actual feature commit and its Git tree (quote revision expressions in PowerShell and Bash):
+
+    git rev-parse HEAD
+    git rev-parse "HEAD^{tree}"
+    git status --porcelain=v1 --untracked-files=all
+
+For each applicable acceptance gate from step 2, record the commit SHA, tree SHA, exact command, exit code, result, coverage/scope and evidence location; also record relevant execution context without exposing secrets (toolchain, dependency resolution, configuration, test environment, worktree and branch/commit-dependent inputs where applicable).
+
+Default: execute required checks once on the committed feature tree before merge. Reuse a prior successful check only when actual evidence establishes that it tested the same tracked tree and equivalent relevant inputs and covers the current mandatory gate. A different commit SHA alone does not invalidate tree-based evidence. A pre-commit result is eligible only if reliable evidence proves the tested source snapshot exactly matches the committed tree, including the effects of staging and commit hooks. If that identity cannot be established, run the check on the committed tree.
+
+A prior speckit-ext-test PASS may be used as evidence for the Git finish gate only if the underlying run, source snapshot/fingerprint, actual successful jobs, required coverage and relevant environment can be verified against the current tree and acceptance criteria. Do not infer equivalence from the feature name, timestamp, a PASS label, or an unverified report; do not modify that skill's own quality gates or label reused evidence as a new test run. Missing or stale evidence means run the required checks. A known unresolved failure or blocked mandatory gate must be resolved before merge. Honor repository rules that explicitly require a fresh run.
+
+Ensure HEAD and the worktree remain unchanged and clean after the checks. Git tree identity only covers tracked content, not ignored files, generated artifacts, dependency caches, external services, actual submodule working states, or environment inputs. Verify these where relevant; do not reuse results when they differ or cannot be established as equivalent. If a test produces uncommitted artifacts, stop and report them. A failed mandatory test leaves the source branch intact; do not merge.
 
 ## 4. Merge locally
 
@@ -91,7 +105,7 @@ Recheck source and target refs and worktree status before mutation. Record the b
     git status --porcelain=v1 --untracked-files=all
     git branch --show-current
 
-Verify the checked-out branch matches the confirmed base. Verify the source ref still matches the tested SHA. If the source is already an ancestor of the base, skip the merge but still run post-merge verification.
+Verify the checked-out branch matches the confirmed base. Verify the source ref still matches the tested SHA. If the source is already an ancestor of the base, skip the merge but still apply the post-merge verification decision below.
 
 Otherwise merge without rewriting feature history; use a merge commit to retain the feature boundary unless repository policy requires another non-rewriting method:
 
@@ -104,7 +118,25 @@ Verify there is no unfinished merge and the recorded feature SHA is reachable fr
     git merge-base --is-ancestor <tested-feature-sha> HEAD
     git status --porcelain=v1 --untracked-files=all
 
-Run the required regression/acceptance checks again on the merged result. Record the merged SHA and results. On failure, stop and leave the source ref and worktrees in place. The base may already contain a local merge; report this clearly, including the pre-merge SHA. Never claim rollback or automatically rewrite the base. Require a clean unchanged tested tree before cleanup.
+### 4.1 Decide post-merge verification by tree identity
+
+Capture the merged commit and tree:
+
+    git rev-parse HEAD
+    git rev-parse "HEAD^{tree}"
+    git status --porcelain=v1 --untracked-files=all
+
+Compare the merged tree SHA with the verified feature tree SHA from step 3.1. Use the actual Git object IDs, not branch names or commit messages.
+
+- **Same tree:** Reuse successful pre-merge build and test evidence for the corresponding gates when relevant inputs remain equivalent and project policy permits reuse. Do not repeat builds, tests, or browser acceptance solely because the merge created a new commit. Continue to run mandatory Git safety checks. Re-execute any gate whose relevant inputs changed (including branch/commit-dependent build metadata, environment, dependencies or external state), whose evidence is insufficient, or whose policy requires a fresh post-merge run. If input equivalence is uncertain, rerun the affected checks.
+- **Different tree:** Inspect the actual difference between the verified feature and merged result:
+
+      git diff --name-status <verified-feature-sha> <merged-sha> --
+      git diff --stat <verified-feature-sha> <merged-sha> --
+
+  Identify affected components, shared dependencies, build/configuration changes, acceptance criteria and regressions. Re-execute all affected or otherwise mandatory builds and tests. Reuse an unaffected gate only when its input scope and continued validity are demonstrable. Run the full applicable verification set if the impact boundary is uncertain, shared changes are broad, or project policy requires it. Do not skip verification just because Git reported no conflicts.
+
+Record the merged commit SHA, merged tree SHA, comparison result and each gate's disposition (EXECUTED / REUSED, with original evidence and rationale, or N/A with reason if genuinely inapplicable), actual outcomes and required coverage. Recheck that the base HEAD, tree and worktree remain unchanged and clean after verification. On failure or unresolved mandatory gate, stop and leave the source ref and worktrees in place. The base may already contain a local merge; report this clearly, including the pre-merge SHA. Never claim rollback or automatically rewrite the base. Require a clean merged tree with all applicable verification gates satisfied before cleanup.
 
 ## 5. Clean up safely
 
@@ -120,11 +152,11 @@ Check exit status. Never use -D to work around a refusal. Verify the branch no l
 
 ## 6. Report
 
-Use concise language matching the user. Report source and target branches, feature commit SHA (or existing commits), resulting base SHA, pre/post-merge test commands and actual results, branch deletion and worktree status, and whether anything was pushed (normally no). Distinguish completed, blocked, failed and deferred actions. Never report a successful test, merge or cleanup without evidence.
+Use concise language matching the user. Report source and target branches, feature and resulting base commit/tree SHAs, tree equality, pre/post-merge checks with EXECUTED or REUSED evidence and reasons (including skipped duplicate builds), branch deletion and worktree status, and whether anything was pushed (normally no). Distinguish completed, blocked, failed and deferred actions. Never report a successful test, merge or cleanup without evidence.
 
 ## Recovery and repeat invocation
 
-On re-entry inspect actual Git state before proceeding. If a merge is in progress, stop. If the feature is already committed, skip duplicate commits. If the feature is still present and already merged, verify the base and then perform safe cleanup only with a confirmed source. If the feature no longer exists, report the verified state rather than treating the current base as a feature. Do not infer previous success merely from missing refs.
+On re-entry inspect actual Git state before proceeding. If a merge is in progress, stop. If the feature is already committed, skip duplicate commits. If the feature is still present and already merged, establish valid feature evidence and apply the same tree/input comparison and post-merge gates before safe cleanup with a confirmed source. If prior evidence cannot be recovered reliably, execute the required checks rather than assuming they passed. If the feature no longer exists, report the verified state rather than treating the current base as a feature. Do not infer previous success merely from missing refs.
 
 ## Non-goals
 
