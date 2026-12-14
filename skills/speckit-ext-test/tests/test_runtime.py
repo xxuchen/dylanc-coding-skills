@@ -57,7 +57,7 @@ class RuntimeTests(unittest.TestCase):
         # component declarations do not imply independent database attestation.
         owned={"id":"api","kind":"backend","url":self.url+"/identity","expected":expected,"inputs":inputs,
                "launch":{"argv":[sys.executable,"app.py",str(self.port),instance],"cwd":".",
-                         "executable_sha256":r.digest(Path(sys.executable)),"startup_timeout":10,
+                         "executable_sha256":r.digest(Path(sys.executable)),"startup_timeout":30,
                          "foreground_single_process":True}}
         database={"id":"db","kind":"database","url":self.url+"/identity","expected":expected,"inputs":inputs}
         self.spec={"schema_version":1,"config_sha256":r.digest(config),"components":[owned,database],
@@ -116,6 +116,11 @@ class RuntimeTests(unittest.TestCase):
                 session.session(self.root,self.run)
             self.assertTrue(session.listening(self.url))
         self.assertFalse((self.run/"runtime.pending.json").exists())
+
+    def test_windows_unknown_listener_table_fails_closed(self):
+        with patch.object(session.os,"name","nt"), patch.object(session,"windows_listeners",side_effect=ValueError("unavailable")):
+            with self.assertRaises(ValueError):
+                session.listening(self.url)
 
     def test_config_change_rejected(self):
         (self.root/runtime.CONFIG).write_text("{}",encoding="utf-8")

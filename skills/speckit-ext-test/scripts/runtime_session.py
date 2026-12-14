@@ -2,6 +2,7 @@
 """Foreground runtime session. Own direct Popen handles only; never kill by PID."""
 import argparse
 import json
+import os
 from pathlib import Path
 import socket
 import subprocess
@@ -15,8 +16,51 @@ import runtime
 import verify
 
 
+def windows_listeners():
+    """Read Windows TCP listener tables; no PID-based termination or port probing.
+    Inspect both families conservatively (dual-stack listeners may occupy either).
+    """
+    import ctypes
+    from ctypes import wintypes
+    DWORD=ctypes.c_uint32
+    class Row4(ctypes.Structure):
+        _fields_=[(name,DWORD) for name in ("state","local_addr","local_port","remote_addr","remote_port","pid")]
+    class Row6(ctypes.Structure):
+        _fields_=[("local_addr",ctypes.c_ubyte*16),("local_scope",DWORD),("local_port",DWORD),
+                  ("remote_addr",ctypes.c_ubyte*16),("remote_scope",DWORD),("remote_port",DWORD),
+                  ("state",DWORD),("pid",DWORD)]
+    fn=ctypes.WinDLL("iphlpapi.dll").GetExtendedTcpTable
+    fn.argtypes=[ctypes.c_void_p,ctypes.POINTER(DWORD),wintypes.BOOL,DWORD,DWORD,DWORD]
+    fn.restype=DWORD
+    ports=set()
+    for family,record in ((socket.AF_INET,Row4),(socket.AF_INET6,Row6)):
+        size=DWORD(0)
+        rc=fn(None,ctypes.byref(size),False,family,3,0)
+        r.require(rc in (0,122),"Windows TCP listener table unavailable")
+        for attempt in range(4):
+            r.require(4<=size.value<=32*1024*1024,"invalid Windows listener table size")
+            buf=ctypes.create_string_buffer(size.value)
+            rc=fn(buf,ctypes.byref(size),False,family,3,0)
+            if rc==122:
+                continue
+            r.require(rc==0,"Windows TCP listener table read failed")
+            count=DWORD.from_buffer_copy(buf.raw[:4]).value
+            stride=ctypes.sizeof(record)
+            r.require(4+count*stride<=len(buf),"truncated Windows listener table")
+            for i in range(count):
+                row=record.from_buffer_copy(buf,4+i*stride)
+                if row.state==2: # MIB_TCP_STATE_LISTEN
+                    ports.add(socket.ntohs(row.local_port&0xffff))
+            break
+        else:
+            raise ValueError("Windows listener table changed during inspection")
+    return ports
+
+
 def listening(url):
     u=urllib.parse.urlsplit(url)
+    if os.name=="nt":
+        return u.port in windows_listeners()
     try:
         with socket.create_connection((u.hostname,u.port),timeout=0.4):
             return True
