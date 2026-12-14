@@ -202,23 +202,74 @@ def validate(root,run,plan,spec,review,model):
     return {"facts_sha256":canonical(actual),"test_review_evidence":evidence_hashes}
 
 
+def prepare(root,run,action):
+    """Derive exact facts/review draft, never populate approvals."""
+    r.require(not (run/"freeze.json").exists() and not (run/"gate.json").exists(),"scope preparation requires unfrozen run")
+    plan_path=r.local_file(run,"plan.json")
+    plan=r.read_json(plan_path)
+    spec=plan["knowledge_binding"]
+    model=k.validate(root,k.read_catalog(root,k.CATALOG)) if r.catalog_hash(root) is not None else None
+    value=facts(root,plan,spec,model)
+    if action=="suggest":
+        return {"status":"REVIEW_REQUIRED","base":value["base"],
+                "required_features":k.page(value["required_features"],20,0),
+                "required_requirements":k.page(value["required_requirements"],20,0),
+                "required_assets":k.page(value["required_assets"],20,0),
+                "missing_features":sorted(set(value["required_features"])-set(spec["feature_ids"]))[:20],
+                "missing_requirements":sorted(set(value["required_requirements"])-set(plan["requirements"]))[:20],
+                "test_changes":len(value["test_changes"]),"note":"Complete plan before drafting; no approval."}
+    name=r.local_file(run,"scope.facts.json")
+    r.write_new(name,value)
+    result={"status":"REVIEW_REQUIRED","file":name.name,"sha256":r.digest(name),
+            "features":len(value["required_features"]),"requirements":len(value["required_requirements"]),
+            "assets":len(value["required_assets"]),"test_changes":len(value["test_changes"])}
+    if action=="draft":
+        # Draft must be completed by the actual independent reviewer.
+        draft={key:spec[key] for key in ("schema_version","mode","catalog_sha256","scope","view",
+                                      "feature_ids","requirement_ids","extra_inputs","asset_records")}
+        if spec.get("baseline_run"):
+            draft["baseline_run"]=spec["baseline_run"]
+        draft.update(decision="PENDING",reviewer=None,provenance=None,unknowns_reviewed=False,
+                     scope_complete=False,reason=None,evidence=None,evidence_sha256=None,
+                     extra_input_sha256={name:r.digest(r.safe_path(root,name)) for name in spec["extra_inputs"]},
+                     scope_facts_sha256=r.digest(name),
+                     test_change_reviews=[{"path":path,**hashes,"decision":"PENDING","reason":None,
+                           "evidence":None,"evidence_sha256":None,"assertions_reviewed":False,
+                           "coverage_reviewed":False,"operation_reviewed":False}
+                           for path,hashes in value["test_changes"].items()])
+        path=r.local_file(run,"scope.review.template.json")
+        r.write_new(path,draft)
+        result["review_template"]=path.name
+    return result
+
+
+def bind_plan(root,run):
+    """Bind completed real review to the pre-freeze plan; no automatic approval."""
+    import assets
+    r.require(not (run/"freeze.json").exists() and not (run/"gate.json").exists(),"cannot bind frozen plan")
+    path=r.local_file(run,"plan.json")
+    before=r.digest(path)
+    plan=r.read_json(path)
+    spec=plan["knowledge_binding"]
+    spec["review_sha256"]=r.digest(r.local_file(run,spec["review"]))
+    bound=assets.binding(root,run,plan)
+    r.require(bound is not None and r.digest(path)==before,"plan changed during binding")
+    data=json.dumps(plan,ensure_ascii=False,indent=2).encode("utf-8")+b"\n"
+    r.atomic_bytes(path,data,preserve_mode=True)
+    return {"status":"REVIEW_BOUND_NOT_FROZEN","scope_contract":bound["scope_contract"]["facts_sha256"]}
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("action",nargs="?",choices=("facts","suggest","draft","bind"),default="facts")
     p.add_argument("--root",default=".")
     p.add_argument("--run-id",required=True)
     args=p.parse_args()
     try:
         root=k.project(args.root)
         run=r.run_directory(root,args.run_id)
-        plan=r.read_json(run/"plan.json")
-        spec=plan["knowledge_binding"]
-        model=k.validate(root,k.read_catalog(root,k.CATALOG)) if r.catalog_hash(root) is not None else None
-        value=facts(root,plan,spec,model)
-        name=r.local_file(run,"scope.facts.json")
-        r.write_new(name,value)
-        print(json.dumps({"status":"REVIEW_REQUIRED","file":name.name,"sha256":r.digest(name),
-                          "features":len(value["required_features"]),"requirements":len(value["required_requirements"]),
-                          "assets":len(value["required_assets"]),"test_changes":len(value["test_changes"])}))
+        result=bind_plan(root,run) if args.action=="bind" else prepare(root,run,args.action)
+        print(json.dumps(result,ensure_ascii=False))
         return 0
     except (OSError,ValueError,KeyError,TypeError,AttributeError,subprocess.SubprocessError) as e:
         print("BLOCKED: "+type(e).__name__,file=sys.stderr)

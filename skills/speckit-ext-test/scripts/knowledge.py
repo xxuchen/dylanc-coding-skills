@@ -402,9 +402,11 @@ def page(rows,limit,offset):
             "next_offset":offset+limit if offset+limit<len(rows) else None}
 
 
-def discover(root,spec_roots):
+def discover(root,spec_roots,reuse=None,updated=None):
     roots=[path_name(x).rstrip("/") for x in spec_roots]
     records=[]
+    cache_stats={"reused":0,"parsed":0}
+    reuse=reuse or {}
     unknown={"unsupported_files":0,"unreadable_or_oversize":0,"excluded_sensitive_or_internal":0}
     paths=tracked_paths(root)
     for name in paths:
@@ -429,24 +431,40 @@ def discover(root,spec_roots):
             unknown["unsupported_files"]+=1
             continue
         try:
-            lines=read_bytes(path).decode("utf-8").splitlines()
+            raw=read_bytes(path)
+            lines=raw.decode("utf-8").splitlines()
         except (ValueError,OSError,UnicodeError):
             unknown["unreadable_or_oversize"]+=1
             continue
-        for i,line in enumerate(lines,1):
-            if is_spec:
-                if re.search(r"^\s*#{1,6}\s|\b(?:FR|SC|REQ|AC)-\d+\b|^\s*(?:Given|When|Then)\b",line,re.I):
-                    records.append({"kind":"obligation-candidate","path":name,"line":i})
-            else:
-                for kind,pattern in PATTERNS.items():
-                    if pattern.search(line):
-                        records.append({"kind":kind,"path":name,"line":i})
+        digest=hash_bytes(raw)
+        previous=reuse.get(name)
+        allowed={"obligation-candidate"} if is_spec else set(PATTERNS)
+        rows=previous.get("records") if isinstance(previous,dict) else None
+        if (isinstance(rows,list) and previous.get("sha256")==digest and
+                all(isinstance(row,dict) and set(row)=={"kind","path","line"} and row["path"]==name and
+                    isinstance(row["kind"],str) and row["kind"] in allowed and
+                    type(row["line"]) is int and 1<=row["line"]<=len(lines) for row in rows)):
+            cache_stats["reused"]+=1
+        else:
+            rows=[]
+            cache_stats["parsed"]+=1
+            for i,line in enumerate(lines,1):
+                if is_spec:
+                    if re.search(r"^\s*#{1,6}\s|\b(?:FR|SC|REQ|AC)-\d+\b|^\s*(?:Given|When|Then)\b",line,re.I):
+                        rows.append({"kind":"obligation-candidate","path":name,"line":i})
+                else:
+                    for kind,pattern in PATTERNS.items():
+                        if pattern.search(line):
+                            rows.append({"kind":kind,"path":name,"line":i})
+        if updated is not None:
+            updated[name]={"sha256":digest,"records":rows}
+        records.extend(rows)
     records.sort(key=lambda r:(r["path"],r.get("line",0),r["kind"]))
     counts={}
     for r in records:
         counts[r["kind"]]=counts.get(r["kind"],0)+1
     return {"status":"DISCOVERY_ONLY","spec_roots":roots,"git_paths":len(paths),
-            "counts":counts,"unknown":unknown,"coverage":"UNKNOWN",
+            "counts":counts,"unknown":unknown,"coverage":"UNKNOWN","cache":cache_stats,
             "limitations":["Heuristic candidates only; dynamic, generated, ignored and unsupported entries may be missing.",
                            "No inference of approval or business feature count. Expand actual project layouts and inspect relevant sources."],
             "records":records}
