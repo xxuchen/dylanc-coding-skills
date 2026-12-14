@@ -17,6 +17,7 @@ import assets
 import runtime
 import sqlite3
 import fixture_data
+import diagnostic
 
 RUNS = ".specify/verification/runs"
 CHECKS = ("independent_design", "independent_review", "scope_complete",
@@ -241,7 +242,15 @@ def frozen(root, run):
     check_knowledge(root, run, seal)
     check_runtime_contract(root, run, seal)
     check_maintenance_contract(root, run, seal)
+    check_diagnostic_contract(root, run, seal)
     return seal
+
+
+def check_diagnostic_contract(root, run, seal):
+    bound = diagnostic.contract(root, run, read(run / "plan.json"))
+    if bound != seal.get("diagnostic_binding"):
+        raise ValueError("diagnostic request changed")
+    return bound
 
 
 def check_maintenance_contract(root, run, seal):
@@ -452,6 +461,8 @@ def gate(root, run, plan, jobs, seal):
                 failures.append(field + ": " + str(v))
     except (OSError, ValueError, KeyError, TypeError) as e:
         blocked.append("review: " + str(e))
+    if seal.get("diagnostic_binding") is not None:
+        blocked.append(diagnostic.ONLY)
     result = {"status": "FAIL" if failures else "BLOCKED" if blocked else "PASS",
             "target": plan["target"], "snapshot": seal["snapshot"],
             "reuse_content": seal.get("reuse_content") if reuse_ok and not failures and not blocked and content_snapshot(root) == seal.get("reuse_content") else None,
@@ -461,6 +472,8 @@ def gate(root, run, plan, jobs, seal):
             "design_source_sha256": seal["design_source_sha256"],
             "failures": failures, "blocked": blocked, "input_hashes": input_hashes,
             "evaluated_at": stamp()}
+    if seal.get("diagnostic_binding") is not None:
+        result["diagnostic_binding"] = seal["diagnostic_binding"]
     if seal.get("maintenance_binding") is not None:
         result["maintenance_binding"] = seal["maintenance_binding"]
     if seal.get("knowledge_binding") is not None:
@@ -534,6 +547,7 @@ def main():
         bound = assets.binding(root, run, plan)
         import maintain
         maintenance_bound = maintain.plan_contract(root, run, plan)
+        diagnostic_bound = diagnostic.contract(root,run,plan)
         runtime_bound = runtime.contract(root, run, plan)
         fixture_data.check_active(root,run,runtime_bound)
         runtime.observe(runtime_bound,run)
@@ -544,12 +558,16 @@ def main():
                                     "test_design": design_summary}
         if bound is not None:
             seal["knowledge_binding"] = bound
+        if diagnostic_bound is not None:
+            seal["diagnostic_binding"] = diagnostic_bound
         if maintenance_bound is not None:
             seal["maintenance_binding"] = maintenance_bound
         if runtime_bound is not None:
             seal["runtime_binding"] = runtime_bound
         if runtime.contract(root, run, plan) != runtime_bound:
             raise ValueError("runtime inputs changed during freeze")
+        if diagnostic.contract(root,run,plan) != diagnostic_bound:
+            raise ValueError("diagnostic request changed during freeze")
         if maintain.plan_contract(root, run, plan) != maintenance_bound:
             raise ValueError("maintenance scope changed during freeze")
         if assets.binding(root, run, plan) != bound or snapshot(root) != seal["snapshot"]:
