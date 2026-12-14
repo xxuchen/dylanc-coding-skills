@@ -195,7 +195,7 @@ def session(root,run):
         result={"status":"DIRECT_CHILDREN_STOPPED" if complete else "CLEANUP_UNCONFIRMED",
                 "data_status":data_status,
                 "session_sha256":r.digest(session_path) if session_path.is_file() else None,
-                "components":cleaned,"note":"Only owned direct children and their reviewed endpoints checked; no process-tree/data cleanup guarantee."}
+                "components":cleaned,"note":"Only owned direct children, their reviewed endpoints and explicitly enabled fixture rows checked; no generic process-tree or business-data cleanup guarantee."}
         r.write_new(r.local_file(run,"runtime.cleanup.json"),result)
         # If partial startup succeeded but all started handles are confirmed stopped,
         # leave pending for explicit human inspection rather than guess.

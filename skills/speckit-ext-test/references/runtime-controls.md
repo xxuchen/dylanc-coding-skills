@@ -27,3 +27,8 @@ Reports recorded cleanup only. It cannot clean orphaned processes. After session
 ## Current boundary
 
 Initial adapter and direct process supervisor only. Real test data lifecycle, generic Java/Vue/Spring build/DB adapter, remote and multi-process cleanup, continuous identity monitoring, operation-level knowledge verification, maintain and historical defect feedback remain to be implemented and evaluated. Synthetic fixture reviews and local HTTP tests do not prove real host independence, actual project target safety, or Token/detection improvements.
+
+
+## Opt-in SQLite fixture ownership
+
+See [fixture-data.md](fixture-data.md). Dedicated existing test tables only. The supervised session creates one reviewed uniquely owned row after live identity checks, verifies ownership before and after native jobs, then removes only its exact row after owned processes stop. Unknown ownership or changed data remains blocked. Gate rechecks absence and journal evidence. No generic business-table cleanup.
