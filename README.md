@@ -8,8 +8,8 @@ Reusable engineering skills for AI coding agents, including Git workflows, SDD, 
 
 | Skill | Purpose / 用途 | Status |
 | --- | --- | --- |
-| [speckit-ext-git-finish](skills/speckit-ext-git-finish/SKILL.md) | Verified local commit, merge and branch cleanup / 开发收尾：提交、合并、回归验证、删除临时分支 | v0.1.2 — tree-aware verification reuse, client validation pending |
-| [speckit-ext-test](skills/speckit-ext-test/SKILL.md) | Spec-driven manual acceptance, real runtime tests and evidence gates / 手动触发规格驱动测试与验收 | v0.4.1-dev — opt-in post-test manual handoff; client validation pending |
+| [speckit-ext-git-finish](skills/speckit-ext-git-finish/SKILL.md) | Verified local commit, merge and branch cleanup / 开发收尾：提交、合并、回归验证、删除临时分支 | v0.1.3 — evidence bridge and scope/index safety, client validation pending |
+| [speckit-ext-test](skills/speckit-ext-test/SKILL.md) | Spec-driven manual acceptance, real runtime tests and evidence gates / 手动触发规格驱动测试与验收 | v0.4.2-dev — read-only Git finish evidence bridge; client validation pending |
 
 | [speckit-ext-manual](skills/speckit-ext-manual/SKILL.md) | Customer operation manuals / 客户操作手册生成与增量更新 | v0.1.0-dev — acceptance incomplete |
 
@@ -125,7 +125,7 @@ Git does not reliably remember a feature's originating branch forever; the skill
 5. Compare Git Tree SHAs and verification inputs / 合并后比较 Tree SHA：相同且有效输入等价时复用结果，变化时重新执行受影响的必需构建和测试。
 6. Safely delete the temporary local branch and clean up eligible worktrees / 安全删除临时分支，按权限清理 Worktree。
 
-Verification reuse never bypasses repository-mandated fresh runs, unresolved failures or missing evidence. Identical tracked trees alone do not establish equivalent test environments, dependencies, ignored files or branch-dependent build inputs. Uncertain impact requires the full applicable checks. Reports distinguish executed checks from reused evidence. The optional test skill remains independent; its PASS must be traceable to the same tested snapshot and applicable gates to be reused.
+Verification reuse never bypasses repository-mandated fresh runs, unresolved failures or missing evidence. Identical tracked trees alone do not establish equivalent test environments, dependencies, ignored files or branch-dependent build inputs. Uncertain impact requires the full applicable checks. Reports distinguish executed checks from reused evidence. The optional test skill remains independent; upgrade both skills to use the read-only reuse-check bridge (test v0.4.2-dev, finish v0.1.3). It checks original strict PASS evidence against current committed working content with a separate HEAD-independent fingerprint. REUSE_CANDIDATE is only evidence eligibility; current coverage, environment and policy still need review. Older or invalid evidence falls back to fresh checks. Finish reviews the complete introduced commit history and rejects hidden index flags/sparse or ambiguous states before merge.
 
 验证复用：同树且相关输入一致才跳过重复构建；环境、分支相关构建参数变化或项目要求重测时仍须执行。树不同则按影响范围重测，无法确定范围时执行全部必需检查。不会修改测试 Skill 的质量门禁。
 
