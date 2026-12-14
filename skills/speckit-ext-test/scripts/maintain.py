@@ -44,6 +44,7 @@ def checks(model,features):
 
 def inventory(root,run,target,roots):
     """Read project once; full details remain local. No state promotion or mutation."""
+    r.require(not (run/"freeze.json").exists(),"inventory requires unfrozen run")
     model=model_at(root)
     active={i for i,f in model["features"].items() if f["lifecycle"]!="RETIRED"}
     selected=active if target=="all" else k.refs([target],active,True)
@@ -228,8 +229,11 @@ def review_record(root,run,plan,seal,jobs,gate,review):
             if status=="PASS" and all(states.get(x)=="VERIFIED_IN_RUN" for x in asset["feature_ids"]):
                 actual="VALID_IN_RUN"
         asset_states[aid]=actual
+    maintenance_status="PRODUCT_FAILURE" if any(x["classification"]=="PRODUCT_DEFECT" for x in issues) else (
+        "VERIFIED_SCOPE" if states and all(x=="VERIFIED_IN_RUN" for x in states.values()) and gate["status"]=="PASS" else "INCOMPLETE")
     return {"schema_version":1,"workspace":r.identity(root),"snapshot":seal["snapshot"],
             "catalog_sha256":contract["catalog_sha256"],"run_id":run.name,"gate_status":gate["status"],
+            "maintenance_status":maintenance_status,
             "features":states,"assets":asset_states,"checks":check_rows,"issues":issues,"proof":proof,
             "status":"RECORDED_HISTORICAL_EVIDENCE",
             "note":"Verified in the named run only. Current reuse needs actual source/identity review and fresh execution."}
@@ -243,7 +247,7 @@ def record(root,run):
     r.require(all(r.digest(r.local_file(run,name))==sha for name,sha in value["proof"].items()),"maintenance evidence changed")
     path=r.local_file(run,"maintenance.result.json")
     r.write_new(path,value)
-    return {"status":value["status"],"gate_status":value["gate_status"],
+    return {"status":value["status"],"gate_status":value["gate_status"],"maintenance_status":value["maintenance_status"],
             "features":dict(Counter(value["features"].values())),"assets":dict(Counter(value["assets"].values())),
             "issues":dict(Counter(x["classification"] for x in value["issues"])),"record":path.name,
             "sha256":r.digest(path),"note":value["note"]}
@@ -280,14 +284,18 @@ def history(root,target,limit,offset):
                     original=r.read_json(r.local_file(run,"gate.json"))
                     r.require(review["gate_sha256"]==r.digest(run/"gate.json") and original["status"]==value["gate_status"],
                               "historical review or gate mismatch")
-                    r.require({x["id"] for x in value["issues"]}=={x["id"] for x in review["issues"]},
-                              "historical issue projection mismatch")
+                    expected_issues=[{key:row[key] for key in ("id","classification","feature_ids","asset_ids","job","case","evidence","evidence_sha256")} for row in review["issues"]]
+                    for row in expected_issues:
+                        row["feature_ids"]=sorted(row["feature_ids"])
+                        row["asset_ids"]=sorted(row["asset_ids"])
+                    r.require(value["issues"]==expected_issues,"historical issue projection mismatch")
                 if target!="all" and target not in value["features"] and target not in value["assets"]:
                     if not any(x["id"]==target for x in value["issues"]):
                         continue
                 status="SOURCE_MATCH_REVIEW_REQUIRED" if value["snapshot"]==snap and value["catalog_sha256"]==current else "STALE"
                 rows.append({"run_id":run.name,"state":status,"gate_status":value["gate_status"],
-                             "features":value["features"],"assets":value["assets"],"issues":value["issues"],
+                             "features":value["features"] if status!="STALE" else {i:"STALE" for i in value["features"]},
+                             "assets":value["assets"] if status!="STALE" else {i:"STALE" for i in value["assets"]},"issues":value["issues"],
                              "record_sha256":r.digest(p)})
             except (OSError,ValueError,TypeError,KeyError,AttributeError):
                 unknown+=1
