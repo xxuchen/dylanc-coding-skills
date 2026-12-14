@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Observed connection targets for reviewed in-process Python native jobs.
+"""Observed target evidence for reviewed Python, Playwright and single-JVM jobs.
 
 CPython audit events show actual attempted socket and SQLite connections.
 This is an integrity aid for trusted test code, not a sandbox or proof of
@@ -263,7 +263,7 @@ def command(job,run,policy):
         r.require(not recording.exists(),"stale JFR evidence")
         settings=policy["settings"]
         r.require("," not in settings and "," not in str(recording),"unsupported JFR path contains comma")
-        return [policy["java"],"-XX:StartFlightRecording=settings="+settings+",filename="+str(recording)+",dumponexit=true,maxsize=32m",
+        return [policy["java"],"-XX:StartFlightRecording=settings="+settings+",filename="+str(recording)+",dumponexit=true",
                 *job["argv"][1:]]
     return [job["argv"][0],str(Path(__file__).resolve()),str(path),
             json.dumps(policy,separators=(",",":")),*job["argv"][1:]]

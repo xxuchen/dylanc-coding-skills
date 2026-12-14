@@ -385,7 +385,7 @@ def execute(root, run, job, seal):
             runtime_usage.capture(target_policy,run,key)
             artifacts[target_path.name] = digest(target_path)
             runtime_usage.validate(target_policy, target_path)
-        except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError, zipfile.BadZipFile):
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError, zipfile.BadZipFile, ET.ParseError):
             target_error = True
     knowledge_unchanged = True
     try:
@@ -474,7 +474,7 @@ def gate(root, run, plan, jobs, seal):
                         if r["artifacts"].get(raw.name)!=digest(raw):
                             raise ValueError("native JFR recording missing or changed")
                     runtime_usage.validate(policy,path)
-                except (OSError,ValueError,KeyError,TypeError,AttributeError,subprocess.SubprocessError,zipfile.BadZipFile):
+                except (OSError,ValueError,KeyError,TypeError,AttributeError,subprocess.SubprocessError,zipfile.BadZipFile,ET.ParseError):
                     blocked.append(key+": runtime target usage evidence missing or inconsistent")
                     if not failed:
                         statuses[key]="BLOCKED"
