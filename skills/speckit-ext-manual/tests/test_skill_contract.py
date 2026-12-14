@@ -52,6 +52,12 @@ class ManualSkillContractTests(unittest.TestCase):
                          "delivery_review.py", "workflow_run.py"):
             self.assertNotIn(obsolete, skill)
 
+    def test_readme_explains_legacy_project_artifact_handling(self):
+        readme = self.read("README.md")
+        self.assertIn(".specify/manual/", readme)
+        self.assertIn("不会自动迁移或删除", readme)
+        self.assertIn("不安装或触发 Hook", readme)
+
     def test_legacy_lifecycle_tooling_is_removed_from_skill_package(self):
         self.assertFalse((SKILL_DIR / "scripts").exists())
         self.assertFalse((SKILL_DIR / "assets").exists())
