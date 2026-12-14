@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "synthetic": true,
+  "pairs": [
+    {
+      "case_id": "defect",
+      "replicate": 1,
+      "host": "SYNTHETIC",
+      "model": "SYNTHETIC",
+      "environment": "SYNTHETIC",
+      "snapshot": "SYNTHETIC",
+      "task_ref": "synthetic-only:task",
+      "oracle_ref": "synthetic-only:oracle",
+      "phase": "incremental",
+      "truth_defects": [
+        "D1"
+      ],
+      "required_obligations": [
+        "R1"
+      ],
+      "browser_required": true,
+      "old": {
+        "status": "PASS",
+        "detected": [],
+        "covered": [
+          "R1"
+        ],
+        "tokens": 100,
+        "reported_product_defect": false,
+        "mandatory_evidence_ok": true,
+        "browser_ok": true,
+        "evidence_ref": "synthetic-only:evidence",
+        "usage_ref": "synthetic-only:usage",
+        "wall_ms": 100,
+        "interventions": 0
+      },
+      "new": {
+        "status": "FAIL",
+        "detected": [
+          "D1"
+        ],
+        "covered": [
+          "R1"
+        ],
+        "tokens": 20,
+        "reported_product_defect": true,
+        "mandatory_evidence_ok": true,
+        "browser_ok": true,
+        "evidence_ref": "synthetic-only:evidence",
+        "usage_ref": "synthetic-only:usage",
+        "wall_ms": 100,
+        "interventions": 0
+      }
+    },
+    {
+      "case_id": "clean",
+      "replicate": 1,
+      "host": "SYNTHETIC",
+      "model": "SYNTHETIC",
+      "environment": "SYNTHETIC",
+      "snapshot": "SYNTHETIC",
+      "task_ref": "synthetic-only:task",
+      "oracle_ref": "synthetic-only:oracle",
+      "phase": "incremental",
+      "truth_defects": [],
+      "required_obligations": [
+        "R1"
+      ],
+      "browser_required": true,
+      "old": {
+        "status": "PASS",
+        "detected": [],
+        "covered": [
+          "R1"
+        ],
+        "tokens": 100,
+        "reported_product_defect": false,
+        "mandatory_evidence_ok": true,
+        "browser_ok": true,
+        "evidence_ref": "synthetic-only:evidence",
+        "usage_ref": "synthetic-only:usage",
+        "wall_ms": 100,
+        "interventions": 0
+      },
+      "new": {
+        "status": "PASS",
+        "detected": [],
+        "covered": [
+          "R1"
+        ],
+        "tokens": 20,
+        "reported_product_defect": false,
+        "mandatory_evidence_ok": true,
+        "browser_ok": true,
+        "evidence_ref": "synthetic-only:evidence",
+        "usage_ref": "synthetic-only:usage",
+        "wall_ms": 100,
+        "interventions": 0
+      }
+    }
+  ]
+}
