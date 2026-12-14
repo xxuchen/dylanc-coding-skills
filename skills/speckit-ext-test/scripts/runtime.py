@@ -14,6 +14,7 @@ import uuid
 import knowledge as k
 import reconcile as r
 import fixture_data
+import runtime_assets
 
 CONFIG=".specify/verification/config.json"
 KINDS={"frontend","backend","database","worker","cli"}
@@ -48,7 +49,7 @@ def contract(root,run,plan):
         r.require(not configured.get("runtime_identity_required"),
                   "managed acceptance requires runtime identity binding")
         return None
-    k.fields(spec,("schema_version","config_sha256","components","review","review_sha256","external_segments"),("data_fixture",))
+    k.fields(spec,("schema_version","config_sha256","components","review","review_sha256","external_segments"),("data_fixture","build_checks",))
     r.require(spec["schema_version"]==1,"unsupported runtime contract")
     r.require(config_path.resolve()==config_path and r.digest(config_path)==spec["config_sha256"],"runtime config drift")
     env=configured.get("environment",{})
@@ -121,6 +122,8 @@ def contract(root,run,plan):
     if "data_fixture" in spec:
         r.require(any("launch" in c for c in components),"owned data requires supervised foreground session")
         bound["data_fixture"]=fixture_data.validate(root,run,spec["data_fixture"],configured,components)
+    if "build_checks" in spec:
+        bound["build_checks"]=runtime_assets.validate(root,spec["build_checks"])
     return bound
 
 def observe(bound,run=None,only=None):
@@ -153,13 +156,18 @@ def observe(bound,run=None,only=None):
         observations[c["id"]]={"identity_sha256":canonical(c["expected"]),"challenge_sha256":r.sha(nonce.encode())}
         if "launch" in c:
             observations[c["id"]]["pid"]=data["pid"]
-    return {"status":"IDENTITY_MATCH","contract_sha256":bound["contract_sha256"],"components":observations}
+    result={"status":"IDENTITY_MATCH","contract_sha256":bound["contract_sha256"],"components":observations}
+    if "build_checks" in bound and only is None:
+        result["build_checks"]=runtime_assets.observe(bound["build_checks"])
+    return result
 
 def validate_observations(bound,before,after):
     seen=set()
     for item in (before,after):
         r.require(isinstance(item,dict) and item.get("status")=="IDENTITY_MATCH" and
                   item.get("contract_sha256")==bound["contract_sha256"],"runtime evidence mismatch")
+        if "build_checks" in bound:
+            runtime_assets.validate_observation(bound["build_checks"],item.get("build_checks"))
         values=item["components"]
         r.require(set(values)=={c["id"] for c in bound["components"]},"missing runtime component")
         for c in bound["components"]:

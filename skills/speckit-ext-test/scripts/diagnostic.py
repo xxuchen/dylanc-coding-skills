@@ -16,7 +16,7 @@ ONLY="diagnostic attempt is not fresh acceptance"
 def normalized(value,run):
     if isinstance(value,str):
         # Only rewrite exact origin/attempt local directory in reviewed argv/artifact paths.
-        return value.replace(str(run),"$RUN").replace(run.as_posix(),"$RUN")
+        return value.replace(str(run).replace("\\","\\\\"),"$RUN").replace(str(run),"$RUN").replace(run.as_posix(),"$RUN")
     if isinstance(value,list):
         return [normalized(x,run) for x in value]
     if isinstance(value,dict):
@@ -50,7 +50,7 @@ def comparable(plan,run):
                 launch["argv"]=[("$INSTANCE" if arg==instance else arg) for arg in launch["argv"]]
                 row["launch"]=launch
             comps.append(row)
-        value["runtime"]={"config_sha256":rt["config_sha256"],"components":comps,"external_segments":rt["external_segments"]}
+        value["runtime"]={"config_sha256":rt["config_sha256"],"components":comps,"external_segments":rt["external_segments"],"build_checks":rt.get("build_checks")}
     return normalized(value,run)
 
 
@@ -69,6 +69,14 @@ def evidence(root,origin):
     verify.check_design(root,origin,seal)
     for name,sha in gate["input_hashes"].items():
         r.require(r.digest(r.local_file(origin,name))==sha,"original evidence changed")
+    for job in plan["jobs"]:
+        name=job["id"]+".result.json"
+        path=r.local_file(origin,name)
+        if path.is_file():
+            r.require(gate["input_hashes"].get(name)==r.digest(path),"original job identity drift")
+            record=r.read_json(path)
+            for artifact,sha in record["artifacts"].items():
+                r.require(r.digest(r.local_file(origin,artifact))==sha,"original raw evidence changed")
     return plan,seal,gate
 
 
@@ -89,6 +97,16 @@ def request(root,origin):
     r.require(proof!=path and proof.stat().st_size>0 and r.digest(proof)==req["evidence_sha256"],
               "diagnostic review evidence missing")
     r.require(req["original_gate_sha256"]==r.digest(origin/"gate.json"),"original gate changed")
+    # Once an attempt has been frozen, do not accept rewritten requests with
+    # additional IDs. This is an integrity guard, not resistance to malicious
+    # arbitrary deletion/rewriting of local evidence.
+    for prior in (root/r.RUNS).glob("*/freeze.json"):
+        if prior.parent.is_symlink():
+            raise ValueError("redirected diagnostic history")
+        old=r.read_json(prior).get("diagnostic_binding")
+        if old and old["origin_run"]==origin.name:
+            r.require(old["request_sha256"]==r.digest(path) and prior.parent.name in ids,
+                      "diagnostic request changed after an attempt")
     return req
 
 
