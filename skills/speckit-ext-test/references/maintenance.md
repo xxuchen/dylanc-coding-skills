@@ -33,3 +33,7 @@ Local immutable run results; checks proof hashes. Matching snapshot can be recal
 ## Limits
 
 This is an initial maintenance loop: explicit mode, audited inventory, native/evidence bound operation checks, local historical states and shared reviewed defect mapping. No assertion-semantic proof for arbitrary frameworks, authenticated reviewer identity, complete dynamic discovery, full FRESH/VALID cache certification, large catalog migration, automatic history-to-catalog approval, generic data cleanup or production/remote runtime support. Correct/reflect lessons should be encoded as actual regression tests/rules after independent review. Keep older tool setup, native suites and strict quality gates. Actual Coding Agent behavior and cost remain to be evaluated.
+
+## Stage 4.1 exact-snapshot knowledge projection
+
+Use `maintain.py trust --root . --run-id <maintenance-run> --target <exact-feature-id-or-asset-id-or-all>`. Bounded read-only results; explicit origin only. Recalculate recorded maintenance, original strict gate, actual sources, review and all bound evidence. FRESH/VALID mean evidence supports knowledge/asset on the exact bound source/config snapshot, not a current execution or proof of live environment. Changed snapshot/catalog -> STALE; corrupt, unresolved, unavailable or unverified evidence -> UNVERIFIED. Retired records excluded. Even unrelated source changes remain conservative STALE until reviewed impact can establish a valid cross-snapshot proof. Never persist these as new approval or skip current execution.

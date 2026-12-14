@@ -37,3 +37,9 @@ render and summary re-evaluate the recorded gate without modifying evidence; sta
 Complete the user-facing report using actual business findings, actual values/expected differences, runtime provenance, external boundaries, browser mode, semantic reviewer findings, risks and cleanup. Raw logs, traces, generated local reports can contain sensitive content; keep under ignored runs, redact separately before sharing and never change hashed originals. The generated report is a projection, not full independent semantic review or new acceptance.
 
 If helper is unavailable or reports BLOCKED, preserve actual failure, investigate locally, use the legacy report flow where appropriate; do not claim a current PASS from stale evidence. Token savings need actual host measurements.
+
+## Stage 4.1 design fragments and plan assembly
+
+`design_docs.py reuse --root . --origin-run <prior-managed-run> --run-id <fresh-run>` reads the current explicit plan and prior captured passing managed design. It writes a new local design.reuse.json with reusable candidate fragments, prior provenance and remaining obligation cases; requires same worktree, matching asset/native identity, exact case obligations and source digests, and intact original artifacts. Unrelated file changes may preserve a candidate but never grant current approval. Inspect current authoritative rules, unknown impact and candidate inventory; independently review a new matrix and execute every current mandatory job. Never copy prior approval.
+
+`design_docs.py assemble --root . --run-id <fresh-run>` derives requirements/scenarios/regressions from test-matrix.json and explicit plan.base.json fields, rejects conflicting mappings, and creates plan.json exclusively. Supply all existing applicable quality/runtime/scope inputs; complete actual scope/design approvals before freeze. No auto approval, no guessed native mapping, no replacement of existing files. Existing manual workflow remains valid.

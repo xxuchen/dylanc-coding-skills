@@ -348,10 +348,10 @@
       "task": "T03",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "6e8cb321fd3acd669e44b33abe187c9b1e5850bb : skills/speckit-ext-test/scripts/knowledge.py; skills/speckit-ext-test/references/project-knowledge.md; skills/speckit-ext-test/tests/test_knowledge.py",
-      "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -p test_knowledge.py -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49292752382 (首批程序子项证据，非完整FR验收); https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49293044500 (in_progress/pending)",
-      "remaining_risk": "分别提供知识、资产、运行状态；阶段2只返回UNVERIFIED/STALE/CONFLICT、UNREVIEWED及NOT_RUN，不授予FRESH/VALID。"
+      "implementation_ref": "1c806c712143639a56eed8c8a9244a5ab4606fc7 : skills/speckit-ext-test/scripts/maintain.py; design_docs.py; tests/test_maintain.py; test_design_reuse.py",
+      "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49322684312 (candidate CI; not full FR acceptance)",
+      "remaining_risk": "新增指定run的FRESH/VALID可信投影，复算原维护和门禁；仅完全相同快照，跨变更局部可信证明未完成。"
     },
     {
       "id": "FR-026",
@@ -362,10 +362,10 @@
       "task": "T03",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "66dbb5077ef04190658ba394c2960605446dbe44 : skills/speckit-ext-test/scripts/scope_contract.py; assets.py; reconcile.py; knowledge.py; asset_batch.py; scan_index.py",
+      "implementation_ref": "1c806c712143639a56eed8c8a9244a5ab4606fc7 : skills/speckit-ext-test/scripts/maintain.py; design_docs.py; tests/test_maintain.py; test_design_reuse.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49299296326 (首批阶段3.1全6组CI成功，14项整改测试；扩展候选CI待查，非完整FR验收)",
-      "remaining_risk": "按功能ID/名称/别名、需求ID/规则键、源码路径、测试ID/原生用例检索，明确单跳、分页和省略；局部检索实际Token收益待测。；阶段3.1增加范围契约、实际变更审核、逐断言映射、历史定位、工作区恢复及辅助缓存；真实独立Agent、实际语义、规模与完整FR验收仍待验证。"
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49322684312 (candidate CI; not full FR acceptance)",
+      "remaining_risk": "指定历史运行和功能/资产的有限投影及按原生资产局部设计提取；仍全目录校验，实际大项目性能待验。"
     },
     {
       "id": "FR-027",
@@ -390,10 +390,10 @@
       "task": "T03",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "267987378463a69f976e8b1b2a1a1f972fd4c38e : skills/speckit-ext-test/scripts/maintain.py; knowledge.py; scope_contract.py; runtime_session.py; verify.py; tests/test_maintain.py",
+      "implementation_ref": "1c806c712143639a56eed8c8a9244a5ab4606fc7 : skills/speckit-ext-test/scripts/maintain.py; design_docs.py; tests/test_maintain.py; test_design_reuse.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49310005330 (Linux Python3.10/3.12 200项Skill及29项评测自测通过，10项维护自测及1项Windows安全分支反例；Windows实际修复与真实native维护以该CI实际状态为准，非完整FR验收)",
-      "remaining_risk": "实际维护操作、入口、数据等逐项绑定原生用例、运行身份、原始证据和独立审查；真实各业务适配仍待验。"
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49322684312 (candidate CI; not full FR acceptance)",
+      "remaining_risk": "基于实际维护记录的可信状态复算；真实三宿主和完整动态功能仍待验证。"
     },
     {
       "id": "FR-029",
@@ -1034,10 +1034,10 @@
       "task": "T08",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "267987378463a69f976e8b1b2a1a1f972fd4c38e : skills/speckit-ext-test/scripts/maintain.py; knowledge.py; scope_contract.py; runtime_session.py; verify.py; tests/test_maintain.py",
+      "implementation_ref": "1c806c712143639a56eed8c8a9244a5ab4606fc7 : skills/speckit-ext-test/scripts/maintain.py; design_docs.py; tests/test_maintain.py; test_design_reuse.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49310005330 (Linux Python3.10/3.12 200项Skill及29项评测自测通过，10项维护自测及1项Windows安全分支反例；Windows实际修复与真实native维护以该CI实际状态为准，非完整FR验收)",
-      "remaining_risk": "维护验证索引可查询同源历史但每次执行当前真实用例；独立评审复用策略和真实Token待测。"
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49322684312 (candidate CI; not full FR acceptance)",
+      "remaining_risk": "按义务、原生资产及源码指纹提取旧设计候选，显示新用例待补；真实独立设计复用和Token收益未验。"
     },
     {
       "id": "FR-075",
@@ -1272,10 +1272,10 @@
       "task": "T10",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "267987378463a69f976e8b1b2a1a1f972fd4c38e : skills/speckit-ext-test/scripts/maintain.py; knowledge.py; scope_contract.py; runtime_session.py; verify.py; tests/test_maintain.py",
+      "implementation_ref": "1c806c712143639a56eed8c8a9244a5ab4606fc7 : skills/speckit-ext-test/scripts/maintain.py; design_docs.py; tests/test_maintain.py; test_design_reuse.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49310005330 (Linux Python3.10/3.12 200项Skill及29项评测自测通过，10项维护自测及1项Windows安全分支反例；Windows实际修复与真实native维护以该CI实际状态为准，非完整FR验收)",
-      "remaining_risk": "历史操作证据可复核，变更后STALE，不替代当轮执行；真实Token待评测。"
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49322684312 (candidate CI; not full FR acceptance)",
+      "remaining_risk": "指定运行可信状态与未变局部设计候选，历史不替代当前运行；真实增量复用总成本未验。"
     },
     {
       "id": "FR-092",
@@ -1286,10 +1286,10 @@
       "task": "T10",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "66dbb5077ef04190658ba394c2960605446dbe44 : skills/speckit-ext-test/scripts/scope_contract.py; assets.py; reconcile.py; knowledge.py; asset_batch.py; scan_index.py",
+      "implementation_ref": "1c806c712143639a56eed8c8a9244a5ab4606fc7 : skills/speckit-ext-test/scripts/maintain.py; design_docs.py; tests/test_maintain.py; test_design_reuse.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49299296326 (首批阶段3.1全6组CI成功，14项整改测试；扩展候选CI待查，非完整FR验收)",
-      "remaining_risk": "分页变化/影响索引，保留未知及精确来源；真实上下文消耗待测。；阶段3.1增加范围契约、实际变更审核、逐断言映射、历史定位、工作区恢复及辅助缓存；真实独立Agent、实际语义、规模与完整FR验收仍待验证。"
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49322684312 (candidate CI; not full FR acceptance)",
+      "remaining_risk": "设计候选输出计数和待补映射，保留本地完整资料；大项目检索及实际模型消耗未验证。"
     },
     {
       "id": "FR-093",
@@ -1314,10 +1314,10 @@
       "task": "T10",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "66dbb5077ef04190658ba394c2960605446dbe44 : skills/speckit-ext-test/scripts/scope_contract.py; assets.py; reconcile.py; knowledge.py; asset_batch.py; scan_index.py",
+      "implementation_ref": "1c806c712143639a56eed8c8a9244a5ab4606fc7 : skills/speckit-ext-test/scripts/maintain.py; design_docs.py; tests/test_maintain.py; test_design_reuse.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49299296326 (首批阶段3.1全6组CI成功，14项整改测试；扩展候选CI待查，非完整FR验收)",
-      "remaining_risk": "矩阵映射、文档投影及统计已实现；真实独立评审与运行数据质量仍待实测。；阶段3.1增加范围契约、实际变更审核、逐断言映射、历史定位、工作区恢复及辅助缓存；真实独立Agent、实际语义、规模与完整FR验收仍待验证。"
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49322684312 (candidate CI; not full FR acceptance)",
+      "remaining_risk": "从单一matrix派生plan三类映射，拒绝冲突与覆盖；scope/runtime/quality审核材料仍需进一步收敛。"
     },
     {
       "id": "FR-095",
@@ -1370,10 +1370,10 @@
       "task": "T11",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "267987378463a69f976e8b1b2a1a1f972fd4c38e : skills/speckit-ext-test/scripts/maintain.py; knowledge.py; scope_contract.py; runtime_session.py; verify.py; tests/test_maintain.py",
+      "implementation_ref": "1c806c712143639a56eed8c8a9244a5ab4606fc7 : skills/speckit-ext-test/scripts/maintain.py; design_docs.py; tests/test_maintain.py; test_design_reuse.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49310005330 (Linux Python3.10/3.12 200项Skill及29项评测自测通过，10项维护自测及1项Windows安全分支反例；Windows实际修复与真实native维护以该CI实际状态为准，非完整FR验收)",
-      "remaining_risk": "maintain入口、索引审计、实际操作映射、维护record及history候选；完整新增/退役动态业务和真实宿主仍待验。"
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49322684312 (candidate CI; not full FR acceptance)",
+      "remaining_risk": "维护可显式查询FRESH/VALID，不自动后台运行；跨变更维护和实际项目迁移未完成。"
     },
     {
       "id": "FR-099",
@@ -1440,10 +1440,10 @@
       "task": "T11",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "267987378463a69f976e8b1b2a1a1f972fd4c38e : skills/speckit-ext-test/scripts/maintain.py; knowledge.py; scope_contract.py; runtime_session.py; verify.py; tests/test_maintain.py",
+      "implementation_ref": "1c806c712143639a56eed8c8a9244a5ab4606fc7 : skills/speckit-ext-test/scripts/maintain.py; design_docs.py; tests/test_maintain.py; test_design_reuse.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49310005330 (Linux Python3.10/3.12 200项Skill及29项评测自测通过，10项维护自测及1项Windows安全分支反例；Windows实际修复与真实native维护以该CI实际状态为准，非完整FR验收)",
-      "remaining_risk": "只读history及现有查询，历史不能作为当前PASS；manual/git-finish真实集成未验。"
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49322684312 (candidate CI; not full FR acceptance)",
+      "remaining_risk": "新增只读可信投影及设计候选；git-finish/manual真实联动仍未验。"
     },
     {
       "id": "FR-104",
@@ -1608,10 +1608,10 @@
       "task": "T00/T12",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "01e49d13ddabe6a947d7b018c7a63e3313284edd : skills/speckit-ext-test/scripts/verify.py; runtime.py; runtime_usage.py; reconcile.py; knowledge.py; scope_contract.py; diagnostic.py; assets.py; tests/test_stage41.py",
+      "implementation_ref": "1c806c712143639a56eed8c8a9244a5ab4606fc7 : skills/speckit-ext-test/scripts/maintain.py; design_docs.py; tests/test_maintain.py; test_design_reuse.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49320723054 (Linux Python3.10/3.12 231 Skill+29 evaluation self-tests; 12 stage4.1 regression tests; other jobs actual status; not full FR acceptance)",
-      "remaining_risk": "12 stage4.1 new targeted tests on Linux plus prior 219 and 29 evaluation tests. Full latest Windows/real CI and actual three hosts/FR acceptance not yet fully verified."
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49322684312 (candidate CI; not full FR acceptance)",
+      "remaining_risk": "上一轮CI全6组已通过。本轮新增10项候选测试，CI 49322684312待完成；完整FR及三宿主仍未验。"
     },
     {
       "id": "FR-116",
