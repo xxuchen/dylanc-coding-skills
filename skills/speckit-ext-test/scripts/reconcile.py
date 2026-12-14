@@ -59,7 +59,7 @@ def head(root):
 
 def safe_path(root,name):
     # Internal catalog/config may be bound; raw evidence, cache and secrets are excluded.
-    if name in (CATALOG,".specify/verification/config.json"):
+    if name in (CATALOG,".specify/verification/config.json", ".specify/verification/feature-index.json"):
         p=root/name
         require(p.resolve()==p,"redirected internal path")
         return p
