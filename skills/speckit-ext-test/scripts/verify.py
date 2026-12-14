@@ -16,6 +16,7 @@ import plan_review
 import assets
 import runtime
 import sqlite3
+import zipfile
 import fixture_data
 import diagnostic
 import runtime_usage
@@ -221,7 +222,8 @@ def plan_jobs(plan, run, root):
         jobs[key] = job
     if not jobs:
         raise ValueError("empty job plan")
-    if any(safe(run, runtime_usage.filename(key)) in used for key in jobs):
+    if any(safe(run, name) in used for key in jobs for name in
+           (runtime_usage.filename(key),runtime_usage.recording_name(key))):
         raise ValueError("runtime target observation filename is reserved")
     for group in ("requirements", "scenarios", "regressions"):
         mapping = plan[group]
@@ -377,9 +379,13 @@ def execute(root, run, job, seal):
     target_error = False
     if target_path is not None:
         try:
+            if target_policy["adapter"]=="java-jfr":
+                recording=safe(run,runtime_usage.recording_name(key))
+                artifacts[recording.name]=digest(recording)
+            runtime_usage.capture(target_policy,run,key)
             artifacts[target_path.name] = digest(target_path)
             runtime_usage.validate(target_policy, target_path)
-        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError, zipfile.BadZipFile):
             target_error = True
     knowledge_unchanged = True
     try:
@@ -427,13 +433,6 @@ def gate(root, run, plan, jobs, seal):
             if job.get("junit"):
                 expected.add(job["junit"])
             expected.update(job.get("artifacts", []))
-            if seal.get("runtime_binding") is not None:
-                name = runtime_usage.filename(key)
-                path = safe(run, name)
-                if r.get("runtime_usage_error") is not False or r["artifacts"].get(name) != digest(path):
-                    raise ValueError("runtime target usage evidence missing or inconsistent")
-                runtime_usage.validate(seal["runtime_binding"]["job_targets"][key], path)
-                expected.add(name)
             if type(r["exit_code"]) is int and r["exit_code"] != 0:
                 failures.append(key + ": nonzero exit")
             if not expected.issubset(r["artifacts"]):
@@ -461,6 +460,24 @@ def gate(root, run, plan, jobs, seal):
                 statuses[key] = "FAIL" if failed else "PASS"
             if failed:
                 failures.append(key + ": command or native test failed")
+            if seal.get("runtime_binding") is not None:
+                # Preserve an actual native failure even when target evidence
+                # is incomplete; missing target evidence can never yield PASS.
+                try:
+                    policy=seal["runtime_binding"]["job_targets"][key]
+                    name=runtime_usage.filename(key)
+                    path=safe(run,name)
+                    if r.get("runtime_usage_error") is not False or r["artifacts"].get(name)!=digest(path):
+                        raise ValueError("runtime target usage evidence missing or inconsistent")
+                    if policy["adapter"]=="java-jfr":
+                        raw=safe(run,runtime_usage.recording_name(key))
+                        if r["artifacts"].get(raw.name)!=digest(raw):
+                            raise ValueError("native JFR recording missing or changed")
+                    runtime_usage.validate(policy,path)
+                except (OSError,ValueError,KeyError,TypeError,AttributeError,subprocess.SubprocessError,zipfile.BadZipFile):
+                    blocked.append(key+": runtime target usage evidence missing or inconsistent")
+                    if not failed:
+                        statuses[key]="BLOCKED"
             if statuses[key] == "PASS":
                 passed_raw_artifacts.update({name: r["artifacts"][name] for name in job.get("artifacts", [])})
         except (OSError, ValueError, KeyError, TypeError, ET.ParseError) as e:

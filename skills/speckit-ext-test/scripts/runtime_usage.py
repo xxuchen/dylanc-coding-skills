@@ -13,6 +13,10 @@ from pathlib import Path
 import runpy
 import sys
 import traceback
+import subprocess
+import tempfile
+import zipfile
+import browser_gate
 import urllib.parse
 
 import knowledge as k
@@ -36,9 +40,17 @@ def contract(root,plan,spec):
               "runtime target use requires an explicit supported adapter for every job")
     out={}
     for key,row in rows.items():
-        k.fields(row,("adapter","job_sha256","http","sqlite"))
+        k.fields(row,("adapter","job_sha256","http","sqlite"),("tcp",))
         job=jobs[key]
         argv=job["argv"]
+        r.require(row["job_sha256"]==canonical(job),"runtime target review not bound to exact job")
+        if row["adapter"]=="playwright-trace":
+            out[key]=browser_contract(plan,job,row,components)
+            continue
+        if row["adapter"]=="java-jfr":
+            out[key]=java_contract(job,row,components)
+            continue
+        r.require("tcp" not in row,"unsupported Python TCP mapping")
         r.require(row["adapter"]=="python-audit" and len(argv)>=3 and
                   Path(argv[0]).is_absolute() and Path(argv[0]).resolve()==Path(sys.executable).resolve() and
                   argv[1] in {"-c","-m"},"unsupported runtime target adapter; actual native evidence required")
@@ -67,6 +79,175 @@ def contract(root,plan,spec):
     return out
 
 
+def peer(host,port):
+    address=ipaddress.ip_address(host)
+    if isinstance(address,ipaddress.IPv6Address) and address.ipv4_mapped:
+        address=address.ipv4_mapped
+    r.require(address.is_loopback and type(port) is int and 1<=port<=65535,
+              "only reviewed loopback peer supported")
+    return [str(address),port]
+
+
+def origin(url):
+    scheme,host,port,_=browser_gate.endpoint(url)
+    r.require(scheme=="http","only reviewed local HTTP supported")
+    return peer(host,port)
+
+
+def browser_contract(plan,job,row,components):
+    r.require(row["sqlite"]=={} and "tcp" not in row and plan["browser"]["required"],
+              "browser trace adapter cannot prove direct DB or nonbrowser work")
+    ids=k.refs(row["http"],set(components),True)
+    r.require(all(components[x]["kind"] in {"frontend","backend"} for x in ids),
+              "browser targets must be frontend/backend")
+    sockets={cid:origin(components[cid]["url"]) for cid in ids}
+    entries=[x for x in plan["browser"]["cases"] if x["job"]==job["id"]]
+    r.require(entries and job.get("junit"),"browser trace adapter requires native mapped cases")
+    all_cases={x["case"] for group in ("requirements","scenarios","regressions")
+               for refs in plan[group].values() for x in refs if x["job"]==job["id"]}
+    r.require(all_cases<={x["case"] for x in entries},"nonbrowser native cases require separate adapter/job")
+    required=set()
+    for item in entries:
+        for role,url in [("frontend",item["page_url"])]+[("backend",a["url"]) for a in item["api_requests"]]:
+            matching={cid for cid in ids if components[cid]["kind"]==role and sockets[cid]==origin(url)}
+            r.require(len(matching)==1,"browser case endpoint lacks unique reviewed role/peer")
+            required.update(matching)
+    r.require(required==ids,"declared browser target not covered by actual case plan")
+    return {"adapter":"playwright-trace","job_sha256":row["job_sha256"],"http":sockets,
+            "sqlite":{},"cases":entries,"junit":job["junit"],
+            "roles":{i:components[i]["kind"] for i in ids},
+            "helper_sha256":r.digest(Path(__file__).resolve()),
+            "browser_helper_sha256":r.digest(Path(browser_gate.__file__).resolve())}
+
+
+def java_contract(job,row,components):
+    r.require(row["sqlite"]=={},"JFR cannot prove local SQLite file identity")
+    argv=job["argv"]
+    exe=Path(argv[0])
+    r.require(exe.is_absolute() and exe.is_file() and exe.name.lower() in {"java","java.exe"},
+              "JFR requires actual absolute Java executable; no Maven/Gradle launcher")
+    exe=exe.resolve()
+    jfr=exe.parent/("jfr.exe" if os.name=="nt" else "jfr")
+    r.require(jfr.is_file(),"JDK with JFR CLI required")
+    # Refuse alternative JVM recording configuration, agents, and argument
+    # files. Trusted single-JVM project tests only; no subprocess observation.
+    r.require(len(argv)>1 and not any(a.startswith(("@","-XX:StartFlightRecording","-XX:FlightRecorderOptions",
+                                                   "-javaagent","-agentlib","-agentpath","-XX:-FlightRecorder"))
+                                       for a in argv[1:]),"unsupported JVM recording/argument override")
+    r.require(not any(os.environ.get(x) for x in ("JAVA_TOOL_OPTIONS","JDK_JAVA_OPTIONS","_JAVA_OPTIONS")),
+              "unreviewed inherited JVM options")
+    ids=k.refs(row["http"],set(components))
+    sockets={}
+    for cid in ids:
+        r.require(components[cid]["kind"] in {"frontend","backend","worker","cli"},"invalid Java HTTP component")
+        sockets[cid]=origin(components[cid]["url"])
+    tcp=row.get("tcp",{})
+    r.require(isinstance(tcp,dict) and set(tcp)<=set(components) and not set(tcp)&set(ids),
+              "invalid Java TCP target")
+    for cid,value in tcp.items():
+        r.require(components[cid]["kind"]=="database" and isinstance(value,list) and len(value)==2,
+                  "explicit database TCP peer required")
+        sockets[cid]=peer(*value)
+    r.require(sockets and len({tuple(v) for v in sockets.values()})==len(sockets),"missing or ambiguous Java peers")
+    settings=Path(__file__).resolve().parent.parent/"assets"/"runtime-sockets.jfc"
+    return {"adapter":"java-jfr","job_sha256":row["job_sha256"],"http":sockets,"sqlite":{},
+            "java":str(exe),"java_sha256":r.digest(exe),"jfr":str(jfr),"jfr_sha256":r.digest(jfr),
+            "settings":str(settings),"settings_sha256":r.digest(settings),
+            "helper_sha256":r.digest(Path(__file__).resolve())}
+
+
+def browser_counts(policy,run):
+    import verify
+    native=verify.parse_junit(r.local_file(run,policy["junit"]))
+    r.require(set(native)=={x["case"] for x in policy["cases"]},"unobserved or missing native browser testcase")
+    counts={}
+    for item in policy["cases"]:
+        trace=r.local_file(run,item["trace"])
+        # Validate successful full browser interaction when native PASS; failed
+        # cases still need the available network evidence for diagnosis.
+        if native[item["case"]]=="PASS":
+            browser_gate.inspect_trace(trace,item)
+        with zipfile.ZipFile(trace) as archive:
+            r.require(len(archive.infolist())<=50000,"browser trace archive too large")
+            records=[]
+            for event in browser_gate.trace_records(archive,".network"):
+                if event.get("type")!="resource-snapshot":
+                    continue
+                snap=event["snapshot"]
+                request=snap["request"]
+                response=snap["response"]
+                url=request.get("url","")
+                if not url.startswith(("http://","https://")):
+                    continue
+                target=origin(url)
+                r.require(target in policy["http"].values(),"unreviewed browser network origin")
+                r.require(not snap.get("_wasFulfilled") and not response.get("_fromServiceWorker")
+                          and not response.get("fromServiceWorker"),"simulated or intercepted browser response")
+                # A browser request URL is not proof of the connected peer.
+                # Require actual server address + port for evidence used here.
+                try:
+                    connected=peer(snap["serverIPAddress"],snap["_serverPort"])
+                except (KeyError,TypeError,ValueError):
+                    continue
+                r.require(connected==target,"browser response peer differs from reviewed target")
+                records.append((request.get("method"),browser_gate.endpoint(url),response.get("status")))
+            expected=[("frontend","GET",item["page_url"],None)]
+            expected.extend(("backend",x["method"],x["url"],x["status"]) for x in item["api_requests"])
+            for role,method,url,status in expected:
+                cid=next(x for x,y in policy["http"].items() if y==origin(url) and policy["roles"][x]==role)
+                matches=[x for x in records if x[0]==method and x[1]==browser_gate.endpoint(url)
+                         and type(x[2]) is int and (200<=x[2]<400 if status is None else x[2]==status)]
+                r.require(matches,"browser case lacks actual peer and planned response evidence")
+                counts[cid]=counts.get(cid,0)+len(matches)
+    return counts
+
+
+def recording_name(job_id):
+    return job_id+".target.jfr"
+
+
+def java_counts(policy,run,key):
+    path=r.local_file(run,recording_name(key))
+    r.require(0<path.stat().st_size<=32*1024*1024,"missing or oversized native JFR")
+    tool=Path(policy["jfr"])
+    r.require(r.digest(tool)==policy["jfr_sha256"],"JFR CLI changed")
+    # Filter native recording through the reviewed JDK CLI, no self-reported
+    # target JSON from the test. Bound parser output and retain binary evidence.
+    with tempfile.TemporaryFile() as output:
+        proc=subprocess.run([str(tool),"print","--json","--events","jdk.SocketRead,jdk.SocketWrite",str(path)],
+                            stdout=output,stderr=subprocess.DEVNULL,stdin=subprocess.DEVNULL,timeout=60,check=False)
+        r.require(proc.returncode==0 and output.tell()<=32*1024*1024,"native JFR decoding failed or oversized")
+        output.seek(0)
+        data=json.load(output)
+    reads={}; writes={}
+    for event in data["recording"]["events"]:
+        values=event["values"]
+        kind=event["type"]
+        size=values["bytesRead"] if kind=="jdk.SocketRead" else values["bytesWritten"]
+        if size<=0:
+            continue
+        target=peer(values["address"],values["port"])
+        ids=[cid for cid,x in policy["http"].items() if x==target]
+        r.require(len(ids)==1,"unreviewed Java socket peer")
+        counts=reads if kind=="jdk.SocketRead" else writes
+        counts[ids[0]]=counts.get(ids[0],0)+1
+    r.require(set(reads)==set(writes)==set(policy["http"]),"Java peer lacks observed positive read and write")
+    return {cid:reads[cid]+writes[cid] for cid in reads}
+
+
+def capture(policy,run,key):
+    if policy["adapter"]=="python-audit":
+        return
+    if policy["adapter"]=="playwright-trace":
+        counts=browser_counts(policy,run)
+    elif policy["adapter"]=="java-jfr":
+        counts=java_counts(policy,run,key)
+    else:
+        raise ValueError("unknown target adapter")
+    r.write_new(r.local_file(run,filename(key)),{"schema_version":1,"policy_sha256":canonical(policy),
+                "observed":counts,"violations":[]})
+
+
 def filename(job_id):
     return job_id+".target-usage.json"
 
@@ -75,6 +256,15 @@ def command(job,run,policy):
     path=r.local_file(run,filename(job["id"]))
     r.require(not path.exists(),"stale runtime target observation")
     r.require(policy["job_sha256"]==canonical(job),"runtime target command changed")
+    if policy["adapter"]=="playwright-trace":
+        return job["argv"]
+    if policy["adapter"]=="java-jfr":
+        recording=r.local_file(run,recording_name(job["id"]))
+        r.require(not recording.exists(),"stale JFR evidence")
+        settings=policy["settings"]
+        r.require("," not in settings and "," not in str(recording),"unsupported JFR path contains comma")
+        return [policy["java"],"-XX:StartFlightRecording=settings="+settings+",filename="+str(recording)+",dumponexit=true,maxsize=32m",
+                *job["argv"][1:]]
     return [job["argv"][0],str(Path(__file__).resolve()),str(path),
             json.dumps(policy,separators=(",",":")),*job["argv"][1:]]
 
@@ -90,6 +280,11 @@ def validate(policy,path):
     r.require(isinstance(counts,dict) and set(counts)==expected and
               all(type(v) is int and v>0 for v in counts.values()),
               "runtime target use lacks actual connection observations")
+    if policy["adapter"]=="playwright-trace":
+        r.require(counts==browser_counts(policy,path.parent),"browser target projection differs from native trace")
+    elif policy["adapter"]=="java-jfr":
+        key=path.name.removesuffix(".target-usage.json")
+        r.require(counts==java_counts(policy,path.parent,key),"Java target projection differs from native recording")
     return True
 
 
