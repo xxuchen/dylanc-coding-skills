@@ -350,7 +350,7 @@
       "verification_status": "NOT_RUN",
       "implementation_ref": "1c806c712143639a56eed8c8a9244a5ab4606fc7 : skills/speckit-ext-test/scripts/maintain.py; design_docs.py; tests/test_maintain.py; test_design_reuse.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49322684312 (candidate CI; not full FR acceptance)",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49322684312 (Linux Python3.10/3.12 each 241 Skill + 29 evaluation tests passed, including all 10 new tests; Linux real application passed; other jobs see CI; not full FR acceptance)",
       "remaining_risk": "新增指定run的FRESH/VALID可信投影，复算原维护和门禁；仅完全相同快照，跨变更局部可信证明未完成。"
     },
     {
@@ -364,7 +364,7 @@
       "verification_status": "NOT_RUN",
       "implementation_ref": "1c806c712143639a56eed8c8a9244a5ab4606fc7 : skills/speckit-ext-test/scripts/maintain.py; design_docs.py; tests/test_maintain.py; test_design_reuse.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49322684312 (candidate CI; not full FR acceptance)",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49322684312 (Linux Python3.10/3.12 each 241 Skill + 29 evaluation tests passed, including all 10 new tests; Linux real application passed; other jobs see CI; not full FR acceptance)",
       "remaining_risk": "指定历史运行和功能/资产的有限投影及按原生资产局部设计提取；仍全目录校验，实际大项目性能待验。"
     },
     {
@@ -392,7 +392,7 @@
       "verification_status": "NOT_RUN",
       "implementation_ref": "1c806c712143639a56eed8c8a9244a5ab4606fc7 : skills/speckit-ext-test/scripts/maintain.py; design_docs.py; tests/test_maintain.py; test_design_reuse.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49322684312 (candidate CI; not full FR acceptance)",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49322684312 (Linux Python3.10/3.12 each 241 Skill + 29 evaluation tests passed, including all 10 new tests; Linux real application passed; other jobs see CI; not full FR acceptance)",
       "remaining_risk": "基于实际维护记录的可信状态复算；真实三宿主和完整动态功能仍待验证。"
     },
     {
@@ -1036,7 +1036,7 @@
       "verification_status": "NOT_RUN",
       "implementation_ref": "1c806c712143639a56eed8c8a9244a5ab4606fc7 : skills/speckit-ext-test/scripts/maintain.py; design_docs.py; tests/test_maintain.py; test_design_reuse.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49322684312 (candidate CI; not full FR acceptance)",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49322684312 (Linux Python3.10/3.12 each 241 Skill + 29 evaluation tests passed, including all 10 new tests; Linux real application passed; other jobs see CI; not full FR acceptance)",
       "remaining_risk": "按义务、原生资产及源码指纹提取旧设计候选，显示新用例待补；真实独立设计复用和Token收益未验。"
     },
     {
@@ -1274,7 +1274,7 @@
       "verification_status": "NOT_RUN",
       "implementation_ref": "1c806c712143639a56eed8c8a9244a5ab4606fc7 : skills/speckit-ext-test/scripts/maintain.py; design_docs.py; tests/test_maintain.py; test_design_reuse.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49322684312 (candidate CI; not full FR acceptance)",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49322684312 (Linux Python3.10/3.12 each 241 Skill + 29 evaluation tests passed, including all 10 new tests; Linux real application passed; other jobs see CI; not full FR acceptance)",
       "remaining_risk": "指定运行可信状态与未变局部设计候选，历史不替代当前运行；真实增量复用总成本未验。"
     },
     {
@@ -1288,7 +1288,7 @@
       "verification_status": "NOT_RUN",
       "implementation_ref": "1c806c712143639a56eed8c8a9244a5ab4606fc7 : skills/speckit-ext-test/scripts/maintain.py; design_docs.py; tests/test_maintain.py; test_design_reuse.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49322684312 (candidate CI; not full FR acceptance)",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49322684312 (Linux Python3.10/3.12 each 241 Skill + 29 evaluation tests passed, including all 10 new tests; Linux real application passed; other jobs see CI; not full FR acceptance)",
       "remaining_risk": "设计候选输出计数和待补映射，保留本地完整资料；大项目检索及实际模型消耗未验证。"
     },
     {
@@ -1316,7 +1316,7 @@
       "verification_status": "NOT_RUN",
       "implementation_ref": "1c806c712143639a56eed8c8a9244a5ab4606fc7 : skills/speckit-ext-test/scripts/maintain.py; design_docs.py; tests/test_maintain.py; test_design_reuse.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49322684312 (candidate CI; not full FR acceptance)",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49322684312 (Linux Python3.10/3.12 each 241 Skill + 29 evaluation tests passed, including all 10 new tests; Linux real application passed; other jobs see CI; not full FR acceptance)",
       "remaining_risk": "从单一matrix派生plan三类映射，拒绝冲突与覆盖；scope/runtime/quality审核材料仍需进一步收敛。"
     },
     {
@@ -1372,7 +1372,7 @@
       "verification_status": "NOT_RUN",
       "implementation_ref": "1c806c712143639a56eed8c8a9244a5ab4606fc7 : skills/speckit-ext-test/scripts/maintain.py; design_docs.py; tests/test_maintain.py; test_design_reuse.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49322684312 (candidate CI; not full FR acceptance)",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49322684312 (Linux Python3.10/3.12 each 241 Skill + 29 evaluation tests passed, including all 10 new tests; Linux real application passed; other jobs see CI; not full FR acceptance)",
       "remaining_risk": "维护可显式查询FRESH/VALID，不自动后台运行；跨变更维护和实际项目迁移未完成。"
     },
     {
@@ -1442,7 +1442,7 @@
       "verification_status": "NOT_RUN",
       "implementation_ref": "1c806c712143639a56eed8c8a9244a5ab4606fc7 : skills/speckit-ext-test/scripts/maintain.py; design_docs.py; tests/test_maintain.py; test_design_reuse.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49322684312 (candidate CI; not full FR acceptance)",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49322684312 (Linux Python3.10/3.12 each 241 Skill + 29 evaluation tests passed, including all 10 new tests; Linux real application passed; other jobs see CI; not full FR acceptance)",
       "remaining_risk": "新增只读可信投影及设计候选；git-finish/manual真实联动仍未验。"
     },
     {
@@ -1610,8 +1610,8 @@
       "verification_status": "NOT_RUN",
       "implementation_ref": "1c806c712143639a56eed8c8a9244a5ab4606fc7 : skills/speckit-ext-test/scripts/maintain.py; design_docs.py; tests/test_maintain.py; test_design_reuse.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49322684312 (candidate CI; not full FR acceptance)",
-      "remaining_risk": "上一轮CI全6组已通过。本轮新增10项候选测试，CI 49322684312待完成；完整FR及三宿主仍未验。"
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49322684312 (Linux Python3.10/3.12 each 241 Skill + 29 evaluation tests passed, including all 10 new tests; Linux real application passed; other jobs see CI; not full FR acceptance)",
+      "remaining_risk": "前一轮6/6成功；本轮Linux 241+29与实际应用任务通过。Windows以实际CI为准；三宿主及完整FR仍未验。"
     },
     {
       "id": "FR-116",
