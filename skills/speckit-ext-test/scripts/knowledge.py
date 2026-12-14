@@ -207,7 +207,11 @@ def validate(root,data):
             require(any(sources[x]["kind"] in AUTHORITY for x in basis),"approved obligation needs authority source")
             checked_source(r["approval_ref"],sources,{"approval","contract"})
             checked_source(r["review_ref"],sources,{"review"})
+            approval,review=sources[r["approval_ref"]],sources[r["review_ref"]]
             require(r["approval_ref"]!=r["review_ref"],"review and approval must be distinct")
+            require((root/approval["path"])!=(root/review["path"]) or
+                    approval["end_line"]<review["start_line"] or review["end_line"]<approval["start_line"],
+                    "approval and review locators must not overlap")
         else:
             for key,kind in (("approval_ref",{"approval","contract"}),("review_ref",{"review"})):
                 if r[key] is not None:
@@ -228,6 +232,9 @@ def validate(root,data):
                 if r["state"] not in {"DRAFT","CONFLICT"}:
                     require(reqs[target]["state"] not in {"DRAFT","CONFLICT"},
                             "approved replacement cannot rely on unapproved target")
+                if r["state"]=="CURRENT":
+                    require(reqs[target]["state"] in {"CURRENT","RETIRED"},
+                            "current rule cannot replace a future pending rule")
             if rel["kind"]!="conflicts":
                 req_graph[k].add(target)
         if any(rel["kind"]=="retires" for rel in r["relations"]):
@@ -484,6 +491,24 @@ def query(model,target,limit,offset):
             "note":"Advisory index only. No match does not mean no impact. Inspect full records and actual sources when incomplete."}
 
 
+def record(model,kind,target,limit,offset):
+    """Expand one record only; every array can be paged independently by repeated offset."""
+    require(kind in {"sources","requirements","features","edges","assets"},"invalid record kind")
+    target=ident(target)
+    require(target in model[kind],"unknown record")
+    def bounded(value):
+        if isinstance(value,list):
+            return page(value,limit,offset)
+        if isinstance(value,dict):
+            return {key:bounded(val) for key,val in value.items()}
+        return value
+    states={"sources":"source_states","requirements":"requirement_states","features":"feature_states",
+            "edges":"edge_states","assets":"asset_states"}
+    return {"status":"REVIEW_REQUIRED","kind":kind,"id":target,"record":bounded(model[kind][target]),
+            "state":model[states[kind]][target],"coverage":"UNKNOWN",
+            "note":"Advisory metadata, not current run evidence. Resolve cited source IDs separately."}
+
+
 def audit(root,model,spec_roots,limit,offset):
     all_rows=[]
     # One scan, and indexed path/kind comparisons; no repeated full traversal.
@@ -565,7 +590,7 @@ def summary(model):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument("action",choices=("scan","fingerprint","validate","query","effective","audit"))
+    p.add_argument("action",choices=("scan","fingerprint","validate","query","record","effective","audit"))
     p.add_argument("--root",default=".")
     p.add_argument("--candidate",default=CATALOG)
     p.add_argument("--spec-root",action="append")
@@ -573,6 +598,7 @@ def main():
     p.add_argument("--start-line",type=int)
     p.add_argument("--end-line",type=int)
     p.add_argument("--target")
+    p.add_argument("--kind",choices=("sources","requirements","features","edges","assets"))
     p.add_argument("--scope")
     p.add_argument("--view",choices=("current","target"),default="target")
     p.add_argument("--limit",type=int,default=10)
@@ -591,6 +617,8 @@ def main():
                 result=summary(model)
             elif args.action=="query":
                 result=query(model,args.target,args.limit,args.offset)
+            elif args.action=="record":
+                result=record(model,args.kind,args.target,args.limit,args.offset)
             elif args.action=="effective":
                 result=effective(model,label(args.scope,128),args.view)
                 for key in ("effective_candidates","unresolved_candidates","suppressed","problems"):

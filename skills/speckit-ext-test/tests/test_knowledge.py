@@ -90,6 +90,26 @@ class KnowledgeTests(unittest.TestCase):
         self.r3["approval_ref"]=None
         with self.assertRaises(ValueError): self.model()
 
+    def test_approval_review_overlap_rejected(self):
+        self.sources[4]=self.src("V","review","decisions/approval.md",1)
+        with self.assertRaises(ValueError): self.model()
+
+    def test_current_cannot_replace_pending_target(self):
+        self.r3["relations"]=[]
+        self.r1["relations"]=[{"kind":"supersedes","target":"R3"}]
+        with self.assertRaises(ValueError): self.model()
+
+    def test_record_expansion_paged(self):
+        self.f["details"]["operations"]=["step "+str(i) for i in range(25)]
+        d=k.record(self.model(),"features","F1",10,10)
+        ops=d["record"]["details"]["operations"]
+        self.assertEqual(ops["items"][0],"step 10")
+        self.assertEqual(ops["next_offset"],20)
+        self.assertEqual(d["state"],"UNVERIFIED")
+
+    def test_record_missing_rejected(self):
+        with self.assertRaises(ValueError): k.record(self.model(),"features","missing",10,0)
+
     def test_task_is_not_authority(self):
         self.sources[2]["kind"]="task"
         with self.assertRaises(ValueError): self.model()
