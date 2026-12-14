@@ -36,6 +36,18 @@ class ReuseTests(unittest.TestCase):
         self.assertFalse((self.run/"test-matrix.json").exists())
         self.assertFalse((self.run/"freeze.json").exists())
 
+    def test_unrelated_new_file_can_reuse_candidate_not_gate(self):
+        self.f.put("unrelated.txt","another feature changed\n")
+        result=self.candidate()
+        self.assertEqual(result["reusable"],1,result)
+        self.assertEqual(result["runtime_status"],"NOT_RUN")
+
+    def test_new_case_is_explicitly_remaining(self):
+        self.plan["scenarios"]["new-case"]=[{"job":"api","case":"Demo::new"}]
+        result=self.candidate()
+        self.assertEqual(result["reusable"],1,result)
+        self.assertEqual(result["remaining_obligation_cases"],1)
+
     def test_changed_authority_never_reused(self):
         self.f.put("spec.md","FR: quote amount is 200\n")
         result=self.candidate()

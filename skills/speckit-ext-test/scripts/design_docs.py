@@ -164,7 +164,7 @@ def prior_design(root,origin):
               gate["design_sha256"]==seal["design_sha256"] and gate["design_source_sha256"]==seal["design_source_sha256"],
               "prior approved passing design evidence required")
     binding=seal.get("knowledge_binding")
-    r.require(binding is not None and binding["workspace"]==r.identity(root),
+    r.require(binding is not None and gate.get("knowledge_binding")==binding and binding["workspace"]==r.identity(root),
               "prior design requires same-worktree managed knowledge binding")
     for name,sha in {**gate["input_hashes"],**seal["design_sha256"]}.items():
         r.require(r.digest(r.local_file(origin,name))==sha,"prior design/evidence changed")
@@ -188,6 +188,7 @@ def reuse_candidates(root,origin,run,plan):
     """Extract scoped historical design fragments, never approval or a new matrix."""
     r.require(origin!=run and not (run/"freeze.json").exists() and not (run/"gate.json").exists(),
               "reuse requires a distinct unfrozen destination")
+    r.require(r.read_json(r.local_file(run,"plan.json"))==plan,"current plan differs from disk")
     old,seal,matrix=prior_design(root,origin)
     model=k.validate(root,k.read_catalog(root,k.CATALOG))
     old_binding=seal["knowledge_binding"]
@@ -198,6 +199,8 @@ def reuse_candidates(root,origin,run,plan):
     original_assets=old.get("asset_execution",{})
     sources=plan_review.index(matrix["sources"],"source")
     old_cases=plan_review.index(matrix["cases"],"case")
+    old_jobs={j["id"]:j for j in old["jobs"]}
+    current_jobs={j["id"]:j for j in plan["jobs"]}
     selected={}
     missing=[]
     for aid,entry in sorted(assets.items()):
@@ -212,6 +215,10 @@ def reuse_candidates(root,origin,run,plan):
         if len(matches)!=1:
             missing.append({"asset":aid,"reason":"no unique historical case"});continue
         case=matches[0]
+        if (entry["job"] not in current_jobs or not current_jobs[entry["job"]].get("junit") or
+                entry["job"] not in old_jobs or not old_jobs[entry["job"]].get("junit") or
+                verify.parse_junit(r.local_file(origin,old_jobs[entry["job"]]["junit"])).get(entry["case"])!="PASS"):
+            missing.append({"asset":aid,"reason":"native case evidence missing"});continue
         old_obligations={(x["group"],x["id"]) for x in matrix["coverage"] if case["id"] in x["case_ids"]}
         current_obligations={(g,q) for g in plan_review.GROUPS for q,refs in plan[g].items()
                              if pair in {plan_review.ref(x) for x in refs}}
@@ -250,15 +257,23 @@ def reuse_candidates(root,origin,run,plan):
         # that the current designer may need to redisposition.
         selected[aid]={"case":case,"obligations":[{"group":g,"id":q} for g,q in sorted(old_obligations)],
                        "sources":[sources[x] for x in sorted(basis)],"candidate_leads":candidates}
+    selected_pairs={plan_review.ref(x["case"]) for x in selected.values()}
+    remaining=[]
+    for group in plan_review.GROUPS:
+        for key,rows in sorted(plan[group].items()):
+            for row in rows:
+                if plan_review.ref(row) not in selected_pairs:
+                    remaining.append({"group":group,"id":key,"job":row["job"],"case":row["case"]})
     out={"schema_version":1,"status":"REVIEW_REQUIRED","runtime_status":"NOT_RUN","origin_run":origin.name,
          "origin_gate_sha256":r.digest(origin/"gate.json"),"origin_matrix_sha256":r.digest(origin/"test-matrix.json"),
          "current_catalog_sha256":r.catalog_hash(root),"current_plan_sha256":r.digest(run/"plan.json"),
-         "reusable_candidates":selected,"missing":missing,
+         "reusable_candidates":selected,"missing":missing,"remaining_obligation_cases":remaining,
          "note":"Historical design fragments only. Review current authority, new candidates, impact, runtime and every obligation; create fresh independent review and execute current native tests."}
     path=r.local_file(run,"design.reuse.json")
     r.write_new(path,out)
     return {"status":"REVIEW_REQUIRED","runtime_status":"NOT_RUN","reusable":len(selected),
-            "not_reused":len(missing),"missing":k.page(missing,20,0),"file":path.name,"sha256":r.digest(path)}
+            "not_reused":len(missing),"remaining_obligation_cases":len(remaining),
+            "missing":k.page(missing,20,0),"file":path.name,"sha256":r.digest(path)}
 
 
 def assemble(root,run):
