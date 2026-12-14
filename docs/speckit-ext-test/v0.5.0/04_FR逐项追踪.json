@@ -432,10 +432,10 @@
       "task": "T04",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "66dbb5077ef04190658ba394c2960605446dbe44 : skills/speckit-ext-test/scripts/scope_contract.py; assets.py; reconcile.py; knowledge.py; asset_batch.py; scan_index.py",
+      "implementation_ref": "01e49d13ddabe6a947d7b018c7a63e3313284edd : skills/speckit-ext-test/scripts/verify.py; runtime.py; runtime_usage.py; reconcile.py; knowledge.py; scope_contract.py; diagnostic.py; assets.py; tests/test_stage41.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49299296326 (首批阶段3.1全6组CI成功，14项整改测试；扩展候选CI待查，非完整FR验收)",
-      "remaining_risk": "文件级快照覆盖Git可见字节与显式非敏感忽略输入；运行时实际配置、外部契约与秘密安全身份待阶段4。；阶段3.1增加范围契约、实际变更审核、逐断言映射、历史定位、工作区恢复及辅助缓存；真实独立Agent、实际语义、规模与完整FR验收仍待验证。"
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49320723054 (Linux Python3.10/3.12 231 Skill+29 evaluation self-tests; 12 stage4.1 regression tests; other jobs actual status; not full FR acceptance)",
+      "remaining_risk": "C08 linked input fails closed; safe reviewed symlink target adapter and ignored environment discovery still open."
     },
     {
       "id": "FR-032",
@@ -516,10 +516,10 @@
       "task": "T04",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "66dbb5077ef04190658ba394c2960605446dbe44 : skills/speckit-ext-test/scripts/scope_contract.py; assets.py; reconcile.py; knowledge.py; asset_batch.py; scan_index.py",
+      "implementation_ref": "01e49d13ddabe6a947d7b018c7a63e3313284edd : skills/speckit-ext-test/scripts/verify.py; runtime.py; runtime_usage.py; reconcile.py; knowledge.py; scope_contract.py; diagnostic.py; assets.py; tests/test_stage41.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49299296326 (首批阶段3.1全6组CI成功，14项整改测试；扩展候选CI待查，非完整FR验收)",
-      "remaining_risk": "知识目录/相关来源/额外输入/评审/同步记录绑定freeze/run/gate/reuse-check；忽略文件漂移反例通过Linux。；阶段3.1增加范围契约、实际变更审核、逐断言映射、历史定位、工作区恢复及辅助缓存；真实独立Agent、实际语义、规模与完整FR验收仍待验证。"
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49320723054 (Linux Python3.10/3.12 231 Skill+29 evaluation self-tests; 12 stage4.1 regression tests; other jobs actual status; not full FR acceptance)",
+      "remaining_risk": "C08 actual snapshot/reuse rejects redirected inputs; noncooperating concurrent changes and full runtime inputs still require review."
     },
     {
       "id": "FR-038",
@@ -544,10 +544,10 @@
       "task": "T05",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "66dbb5077ef04190658ba394c2960605446dbe44 : skills/speckit-ext-test/scripts/scope_contract.py; assets.py; reconcile.py; knowledge.py; asset_batch.py; scan_index.py",
+      "implementation_ref": "01e49d13ddabe6a947d7b018c7a63e3313284edd : skills/speckit-ext-test/scripts/verify.py; runtime.py; runtime_usage.py; reconcile.py; knowledge.py; scope_contract.py; diagnostic.py; assets.py; tests/test_stage41.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49299296326 (首批阶段3.1全6组CI成功，14项整改测试；扩展候选CI待查，非完整FR验收)",
-      "remaining_risk": "Git层次差异与功能映射/需求/资产/依赖双向传播；动态关系须独立检查。；阶段3.1增加范围契约、实际变更审核、逐断言映射、历史定位、工作区恢复及辅助缓存；真实独立Agent、实际语义、规模与完整FR验收仍待验证。"
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49320723054 (Linux Python3.10/3.12 231 Skill+29 evaluation self-tests; 12 stage4.1 regression tests; other jobs actual status; not full FR acceptance)",
+      "remaining_risk": "C05 prevents deletion/retargeting prior stable edges and closes ordinary/defect relationships; legitimate reviewed edge retirement and dynamic discovery still open."
     },
     {
       "id": "FR-040",
@@ -628,10 +628,10 @@
       "task": "T05",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "267987378463a69f976e8b1b2a1a1f972fd4c38e : skills/speckit-ext-test/scripts/maintain.py; knowledge.py; scope_contract.py; runtime_session.py; verify.py; tests/test_maintain.py",
+      "implementation_ref": "01e49d13ddabe6a947d7b018c7a63e3313284edd : skills/speckit-ext-test/scripts/verify.py; runtime.py; runtime_usage.py; reconcile.py; knowledge.py; scope_contract.py; diagnostic.py; assets.py; tests/test_stage41.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49310005330 (Linux Python3.10/3.12 200项Skill及29项评测自测通过，10项维护自测及1项Windows安全分支反例；Windows实际修复与真实native维护以该CI实际状态为准，非完整FR验收)",
-      "remaining_risk": "历史缺陷源、功能及active回归资产显式索引，scope contract自动要求defect:<id>映射；真实项目迁移及范围评测待验。"
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49320723054 (Linux Python3.10/3.12 231 Skill+29 evaluation self-tests; 12 stage4.1 regression tests; other jobs actual status; not full FR acceptance)",
+      "remaining_risk": "Known defect scope and ordinary dependency closure now combined; complete real dependency evidence still open."
     },
     {
       "id": "FR-046",
@@ -684,10 +684,10 @@
       "task": "T06",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "66dbb5077ef04190658ba394c2960605446dbe44 : skills/speckit-ext-test/scripts/scope_contract.py; assets.py; reconcile.py; knowledge.py; asset_batch.py; scan_index.py",
+      "implementation_ref": "01e49d13ddabe6a947d7b018c7a63e3313284edd : skills/speckit-ext-test/scripts/verify.py; runtime.py; runtime_usage.py; reconcile.py; knowledge.py; scope_contract.py; diagnostic.py; assets.py; tests/test_stage41.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49299296326 (首批阶段3.1全6组CI成功，14项整改测试；扩展候选CI待查，非完整FR验收)",
-      "remaining_risk": "driver_only保护精确原断言片段并保留原义务；任意语言语义及绕过检测仍需独立review。；阶段3.1增加范围契约、实际变更审核、逐断言映射、历史定位、工作区恢复及辅助缓存；真实独立Agent、实际语义、规模与完整FR验收仍待验证。"
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49320723054 (Linux Python3.10/3.12 231 Skill+29 evaluation self-tests; 12 stage4.1 regression tests; other jobs actual status; not full FR acceptance)",
+      "remaining_risk": "C03 obvious constant-dead guard now rejected; arbitrary-language actual assertion reachability/sensitivity and semantic review still open."
     },
     {
       "id": "FR-050",
@@ -726,10 +726,10 @@
       "task": "T06",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "66dbb5077ef04190658ba394c2960605446dbe44 : skills/speckit-ext-test/scripts/scope_contract.py; assets.py; reconcile.py; knowledge.py; asset_batch.py; scan_index.py",
+      "implementation_ref": "01e49d13ddabe6a947d7b018c7a63e3313284edd : skills/speckit-ext-test/scripts/verify.py; runtime.py; runtime_usage.py; reconcile.py; knowledge.py; scope_contract.py; diagnostic.py; assets.py; tests/test_stage41.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49299296326 (首批阶段3.1全6组CI成功，14项整改测试；扩展候选CI待查，非完整FR验收)",
-      "remaining_risk": "保留历史需求/功能/资产ID，记录变更前后hash及义务；完整合并、退役、等价替代机制未完成。；阶段3.1增加范围契约、实际变更审核、逐断言映射、历史定位、工作区恢复及辅助缓存；真实独立Agent、实际语义、规模与完整FR验收仍待验证。"
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49320723054 (Linux Python3.10/3.12 231 Skill+29 evaluation self-tests; 12 stage4.1 regression tests; other jobs actual status; not full FR acceptance)",
+      "remaining_risk": "C04 explicit active replacement or retired scope required; original coverage retained. Equivalence and approved obligation transitions require actual review and runtime tests."
     },
     {
       "id": "FR-053",
@@ -740,10 +740,10 @@
       "task": "T06",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "66dbb5077ef04190658ba394c2960605446dbe44 : skills/speckit-ext-test/scripts/scope_contract.py; assets.py; reconcile.py; knowledge.py; asset_batch.py; scan_index.py",
+      "implementation_ref": "01e49d13ddabe6a947d7b018c7a63e3313284edd : skills/speckit-ext-test/scripts/verify.py; runtime.py; runtime_usage.py; reconcile.py; knowledge.py; scope_contract.py; diagnostic.py; assets.py; tests/test_stage41.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49299296326 (首批阶段3.1全6组CI成功，14项整改测试；扩展候选CI待查，非完整FR验收)",
-      "remaining_risk": "候选review绑定请求和文件；精确断言片段反例通过Linux，实际独立review和缺陷注入未完成。；阶段3.1增加范围契约、实际变更审核、逐断言映射、历史定位、工作区恢复及辅助缓存；真实独立Agent、实际语义、规模与完整FR验收仍待验证。"
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49320723054 (Linux Python3.10/3.12 231 Skill+29 evaluation self-tests; 12 stage4.1 regression tests; other jobs actual status; not full FR acceptance)",
+      "remaining_risk": "C03 targeted reverse regression passes; semantic reachability and real reviewer independence not guaranteed."
     },
     {
       "id": "FR-054",
@@ -768,10 +768,10 @@
       "task": "T06",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "66dbb5077ef04190658ba394c2960605446dbe44 : skills/speckit-ext-test/scripts/scope_contract.py; assets.py; reconcile.py; knowledge.py; asset_batch.py; scan_index.py",
+      "implementation_ref": "01e49d13ddabe6a947d7b018c7a63e3313284edd : skills/speckit-ext-test/scripts/verify.py; runtime.py; runtime_usage.py; reconcile.py; knowledge.py; scope_contract.py; diagnostic.py; assets.py; tests/test_stage41.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49299296326 (首批阶段3.1全6组CI成功，14项整改测试；扩展候选CI待查，非完整FR验收)",
-      "remaining_risk": "拒绝候选skip/only等启发式指标、驱动断言变化、重复应用；保留pending和失败证据；任意语义弱化需人工/Agent审查。；阶段3.1增加范围契约、实际变更审核、逐断言映射、历史定位、工作区恢复及辅助缓存；真实独立Agent、实际语义、规模与完整FR验收仍待验证。"
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49320723054 (Linux Python3.10/3.12 231 Skill+29 evaluation self-tests; 12 stage4.1 regression tests; other jobs actual status; not full FR acceptance)",
+      "remaining_risk": "Original failure protection retained; targeted constant-dead and retirement guards added. Arbitrary weakening remains semantic review."
     },
     {
       "id": "FR-056",
@@ -838,10 +838,10 @@
       "task": "T07",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "420a56d2edfe7866f72a86e4a2129b70923175b9 : skills/speckit-ext-test/scripts/fixture_data.py; diagnostic.py; runtime_assets.py; runtime.py; verify.py",
+      "implementation_ref": "01e49d13ddabe6a947d7b018c7a63e3313284edd : skills/speckit-ext-test/scripts/verify.py; runtime.py; runtime_usage.py; reconcile.py; knowledge.py; scope_contract.py; diagnostic.py; assets.py; tests/test_stage41.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49311856331 (Linux 209 Skill+29评测自测及真实应用维护通过；诊断/构建候选尚未实测，非完整FR验收)",
-      "remaining_risk": "实际Java/Vue候选发现及补充构建证据；完整项目实际适配和独立身份验证待完成。"
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49320723054 (Linux Python3.10/3.12 231 Skill+29 evaluation self-tests; 12 stage4.1 regression tests; other jobs actual status; not full FR acceptance)",
+      "remaining_risk": "Actual socket/SQLite attempted target evidence added for supported CPython jobs; generic Java/Vue and indirect target adaptation not complete."
     },
     {
       "id": "FR-061",
@@ -866,10 +866,10 @@
       "task": "T07",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "420a56d2edfe7866f72a86e4a2129b70923175b9 : skills/speckit-ext-test/scripts/fixture_data.py; diagnostic.py; runtime_assets.py; runtime.py; verify.py",
+      "implementation_ref": "01e49d13ddabe6a947d7b018c7a63e3313284edd : skills/speckit-ext-test/scripts/verify.py; runtime.py; runtime_usage.py; reconcile.py; knowledge.py; scope_contract.py; diagnostic.py; assets.py; tests/test_stage41.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49311856331 (Linux 209 Skill+29评测自测及真实应用维护通过；诊断/构建候选尚未实测，非完整FR验收)",
-      "remaining_risk": "可选实际服务静态资源字节及JAR/运行版本匹配，仍需实际进程/配置/数据库和业务身份复核。"
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49320723054 (Linux Python3.10/3.12 231 Skill+29 evaluation self-tests; 12 stage4.1 regression tests; other jobs actual status; not full FR acceptance)",
+      "remaining_risk": "C01 managed service identity required; C06 actual wrong SQLite/no connection reverse cases blocked in CPython. Non-Python runtime-bound jobs BLOCKED until actual adapter; not a universal identity guarantee."
     },
     {
       "id": "FR-063",
@@ -892,12 +892,12 @@
       "requirement": "继续要求本地支持时可见 Playwright 浏览器，CI/headless 明确原因；真实交互、断言和本轮证据。",
       "acceptance": "只访问 about:blank、静态页面加载、截图或 mock 路由的测试不满足浏览器门禁。",
       "task": "T07",
-      "implementation_status": "NOT_ASSESSED_FOR_V050",
+      "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": null,
-      "test_command": null,
-      "evidence_ref": null,
-      "remaining_risk": null
+      "implementation_ref": "01e49d13ddabe6a947d7b018c7a63e3313284edd : skills/speckit-ext-test/scripts/verify.py; runtime.py; runtime_usage.py; reconcile.py; knowledge.py; scope_contract.py; diagnostic.py; assets.py; tests/test_stage41.py",
+      "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49320723054 (Linux Python3.10/3.12 231 Skill+29 evaluation self-tests; 12 stage4.1 regression tests; other jobs actual status; not full FR acceptance)",
+      "remaining_risk": "Original legacy browser gates retained. Managed Node/Playwright actual target adapter remains missing; no complete compatibility claimed."
     },
     {
       "id": "FR-065",
@@ -950,10 +950,10 @@
       "task": "T07",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "24a089c82e0014e0c8785d1daa19b71c9005204d : skills/speckit-ext-test/scripts/fixture_data.py; runtime.py; runtime_session.py; verify.py; tests/test_fixture_data.py",
+      "implementation_ref": "01e49d13ddabe6a947d7b018c7a63e3313284edd : skills/speckit-ext-test/scripts/verify.py; runtime.py; runtime_usage.py; reconcile.py; knowledge.py; scope_contract.py; diagnostic.py; assets.py; tests/test_stage41.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "候选CI待核查；前版CI49310005330 Linux实际维护正负例通过、Windows维护fixture字节基线失败",
-      "remaining_risk": "新增显式SQLite专用表归属、同一行精准清理及证据门禁；不支持任意业务表、共享远程DB、跨表清理、通用进程树或自动孤儿恢复；真实CI及完整FR验收待完成。"
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49320723054 (Linux Python3.10/3.12 231 Skill+29 evaluation self-tests; 12 stage4.1 regression tests; other jobs actual status; not full FR acceptance)",
+      "remaining_risk": "C08 redirected input fail-closed; CPython target observer is not sandbox. Complete privacy and permissions remain open."
     },
     {
       "id": "FR-069",
@@ -964,10 +964,10 @@
       "task": "T07",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "420a56d2edfe7866f72a86e4a2129b70923175b9 : skills/speckit-ext-test/scripts/fixture_data.py; diagnostic.py; runtime_assets.py; runtime.py; verify.py",
+      "implementation_ref": "01e49d13ddabe6a947d7b018c7a63e3313284edd : skills/speckit-ext-test/scripts/verify.py; runtime.py; runtime_usage.py; reconcile.py; knowledge.py; scope_contract.py; diagnostic.py; assets.py; tests/test_stage41.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49311856331 (Linux 209 Skill+29评测自测及真实应用维护通过；诊断/构建候选尚未实测，非完整FR验收)",
-      "remaining_risk": "显式最多2次独立诊断尝试，原FAIL不改写，尝试成功不产生PASS；真实稳定性根因及跨宿主待验。"
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49320723054 (Linux Python3.10/3.12 231 Skill+29 evaluation self-tests; 12 stage4.1 regression tests; other jobs actual status; not full FR acceptance)",
+      "remaining_risk": "C07 original bound input digests and quality policy compared; full managed diagnostic and hidden environment drift remain open."
     },
     {
       "id": "FR-070",
@@ -1104,10 +1104,10 @@
       "task": "T09",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "267987378463a69f976e8b1b2a1a1f972fd4c38e : skills/speckit-ext-test/scripts/maintain.py; knowledge.py; scope_contract.py; runtime_session.py; verify.py; tests/test_maintain.py",
+      "implementation_ref": "01e49d13ddabe6a947d7b018c7a63e3313284edd : skills/speckit-ext-test/scripts/verify.py; runtime.py; runtime_usage.py; reconcile.py; knowledge.py; scope_contract.py; diagnostic.py; assets.py; tests/test_stage41.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49310005330 (Linux Python3.10/3.12 200项Skill及29项评测自测通过，10项维护自测及1项Windows安全分支反例；Windows实际修复与真实native维护以该CI实际状态为准，非完整FR验收)",
-      "remaining_risk": "维护契约纳入freeze/run/gate，缺失原生与操作证据阻塞。"
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49320723054 (Linux Python3.10/3.12 231 Skill+29 evaluation self-tests; 12 stage4.1 regression tests; other jobs actual status; not full FR acceptance)",
+      "remaining_risk": "Quality policy and runtime target contract integrated with frozen original runner; full actual project acceptance pending."
     },
     {
       "id": "FR-080",
@@ -1144,12 +1144,12 @@
       "requirement": "保留既有严格指标及审批约束：需求/场景/回归/mandatory jobs 100%；适用时变更行≥90%、分支≥85%、核心变异≥80%；阻塞缺陷和未解决高危/严重安全缺陷为0。",
       "acceptance": "覆盖不足、未知分母、缺原始指标或事后改阈值时 FAIL/BLOCKED；仅批准的冻结前政策可调整适用阈值。",
       "task": "T09",
-      "implementation_status": "NOT_ASSESSED_FOR_V050",
+      "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": null,
-      "test_command": null,
-      "evidence_ref": null,
-      "remaining_risk": null
+      "implementation_ref": "01e49d13ddabe6a947d7b018c7a63e3313284edd : skills/speckit-ext-test/scripts/verify.py; runtime.py; runtime_usage.py; reconcile.py; knowledge.py; scope_contract.py; diagnostic.py; assets.py; tests/test_stage41.py",
+      "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49320723054 (Linux Python3.10/3.12 231 Skill+29 evaluation self-tests; 12 stage4.1 regression tests; other jobs actual status; not full FR acceptance)",
+      "remaining_risk": "C02 canonical quality floors and managed omissions require pre-freeze explicit approval; legacy applicability and actual authority/metric denominator require semantic review."
     },
     {
       "id": "FR-083",
@@ -1188,10 +1188,10 @@
       "task": "T09",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "420a56d2edfe7866f72a86e4a2129b70923175b9 : skills/speckit-ext-test/scripts/fixture_data.py; diagnostic.py; runtime_assets.py; runtime.py; verify.py",
+      "implementation_ref": "01e49d13ddabe6a947d7b018c7a63e3313284edd : skills/speckit-ext-test/scripts/verify.py; runtime.py; runtime_usage.py; reconcile.py; knowledge.py; scope_contract.py; diagnostic.py; assets.py; tests/test_stage41.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49311856331 (Linux 209 Skill+29评测自测及真实应用维护通过；诊断/构建候选尚未实测，非完整FR验收)",
-      "remaining_risk": "运行证据补充实际构建文件匹配及诊断历史校验；任意代码伪造、实际部署完整性仍需独立审核。"
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49320723054 (Linux Python3.10/3.12 231 Skill+29 evaluation self-tests; 12 stage4.1 regression tests; other jobs actual status; not full FR acceptance)",
+      "remaining_risk": "C06/C08 actual Python attempted target and redirected input protection; general native/indirect identity and nonmalicious evidence boundary still open."
     },
     {
       "id": "FR-086",
@@ -1202,10 +1202,10 @@
       "task": "T09",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "420a56d2edfe7866f72a86e4a2129b70923175b9 : skills/speckit-ext-test/scripts/fixture_data.py; diagnostic.py; runtime_assets.py; runtime.py; verify.py",
+      "implementation_ref": "01e49d13ddabe6a947d7b018c7a63e3313284edd : skills/speckit-ext-test/scripts/verify.py; runtime.py; runtime_usage.py; reconcile.py; knowledge.py; scope_contract.py; diagnostic.py; assets.py; tests/test_stage41.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49311856331 (Linux 209 Skill+29评测自测及真实应用维护通过；诊断/构建候选尚未实测，非完整FR验收)",
-      "remaining_risk": "数据清理与诊断结果纳入原门禁；缺少证据阻塞，真实业务验收仍待。"
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49320723054 (Linux Python3.10/3.12 231 Skill+29 evaluation self-tests; 12 stage4.1 regression tests; other jobs actual status; not full FR acceptance)",
+      "remaining_risk": "C01/C02/C06 targeted reverse tests block false evidence in covered mechanisms; real independent semantic/host evaluation remains pending."
     },
     {
       "id": "FR-087",
@@ -1342,10 +1342,10 @@
       "task": "T10",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "07ef0ce55dd162e3b33a5558668a8f8fd5ec9a9a : skills/speckit-ext-test/SKILL.md",
+      "implementation_ref": "01e49d13ddabe6a947d7b018c7a63e3313284edd : skills/speckit-ext-test/scripts/verify.py; runtime.py; runtime_usage.py; reconcile.py; knowledge.py; scope_contract.py; diagnostic.py; assets.py; tests/test_stage41.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49288295302 (首批候选完整 CI); https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49288716181 (修正版 CI，状态单独核查)",
-      "remaining_risk": "明确未知范围扩展及质量优先；低预算真实宿主反例待测。"
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49320723054 (Linux Python3.10/3.12 231 Skill+29 evaluation self-tests; 12 stage4.1 regression tests; other jobs actual status; not full FR acceptance)",
+      "remaining_risk": "Named floors and omissions protected; real budget/quality equivalence and actual Token objectives not evaluated."
     },
     {
       "id": "FR-097",
@@ -1608,10 +1608,10 @@
       "task": "T00/T12",
       "implementation_status": "PARTIAL",
       "verification_status": "NOT_RUN",
-      "implementation_ref": "420a56d2edfe7866f72a86e4a2129b70923175b9 : skills/speckit-ext-test/scripts/fixture_data.py; diagnostic.py; runtime_assets.py; runtime.py; verify.py",
+      "implementation_ref": "01e49d13ddabe6a947d7b018c7a63e3313284edd : skills/speckit-ext-test/scripts/verify.py; runtime.py; runtime_usage.py; reconcile.py; knowledge.py; scope_contract.py; diagnostic.py; assets.py; tests/test_stage41.py",
       "test_command": "python -m unittest discover -s skills/speckit-ext-test/tests -v",
-      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49311856331 (Linux 209 Skill+29评测自测及真实应用维护通过；诊断/构建候选尚未实测，非完整FR验收)",
-      "remaining_risk": "数据归属候选CI Linux 209+29及真实维护正负例通过；新诊断/构建证据候选CI待核查，Windows和三Agent未完成验收。"
+      "evidence_ref": "https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49320723054 (Linux Python3.10/3.12 231 Skill+29 evaluation self-tests; 12 stage4.1 regression tests; other jobs actual status; not full FR acceptance)",
+      "remaining_risk": "12 stage4.1 new targeted tests on Linux plus prior 219 and 29 evaluation tests. Full latest Windows/real CI and actual three hosts/FR acceptance not yet fully verified."
     },
     {
       "id": "FR-116",

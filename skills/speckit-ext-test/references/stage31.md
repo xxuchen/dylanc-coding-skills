@@ -28,3 +28,7 @@ scan_index.py refresh --root . --run-id <id> [--spec-root <path>] reads actual s
 ## Validation boundary
 
 Stage 3.1 does not introduce the stage-4 runtime identity/operation proof or maintain closed loop. True host-independent review, real project completeness, runtime process/database identity, unsupported languages, noncooperating concurrent changes, large-catalog partitioning, benchmark Token and detection targets remain open until actual verification. Do not lower any original gates.
+
+## Stage 4.1: lifecycle and reachability guards
+
+Preserve stable dependency edge IDs and endpoints/kind. Deletion/retargeting is blocked pending a reviewed dependency retirement protocol; retain conservative regression. Scope expansion closes both defect-linked and ordinary dependency relations. Active asset retirement requires fully retired feature/obligation scope or explicit retirement={replacement_asset_ids,review_ref,reason}; replacements must be active and retain original obligation and live feature coverage, with reviewed source locator. Historical dispositions cannot silently change. Structural coverage is not semantic equivalence; independently prove equivalent/stronger executable tests before publication and fresh native run. Candidate synchronization rejects added obvious constant-dead if/while guards; this is not arbitrary-language reachability proof. High-risk assertion changes still require actual native sensitivity/negative control and independent review. No silent weaken, skip or arbitrary retirement.
