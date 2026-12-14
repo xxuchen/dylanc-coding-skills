@@ -34,4 +34,4 @@ Claims are stored in .specify/manual/post-test. A lock inside the existing verif
 
 ## Acceptance
 
-The helper regression covers disabled/excluded scopes, unknown target, non-PASS, duplicate/in-progress claims, reviewed no-impact and missing format manifests. The pinned v0.4.0 real browser fixture is extended to exercise the same dispatch helper against genuine test gate output. Actual automatic Agent continuation in Codex, Antigravity and Grok Build, and a real business project with the compatible companion Skill remain to be executed. Both PRs are development previews, not released versions.
+The helper regression covers disabled/excluded scopes, unknown target, non-PASS, duplicate/in-progress claims, reviewed no-impact and missing format manifests. The pinned v0.4.0 real browser fixture is extended to exercise the same dispatch helper against genuine test gate output. Both development-preview changes are merged to main; actual automatic Agent continuation in Codex, Antigravity and Grok Build, and a real business project with the compatible Skills remain to be executed.
