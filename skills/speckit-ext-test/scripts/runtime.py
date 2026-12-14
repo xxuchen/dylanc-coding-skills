@@ -35,7 +35,7 @@ def contract(root,run,plan):
     config_path=root/CONFIG
     configured=r.read_json(config_path) if config_path.is_file() else {}
     if spec is None:
-        r.require(not configured.get("runtime_identity_required") and not plan.get("knowledge_binding"),
+        r.require(not configured.get("runtime_identity_required"),
                   "managed acceptance requires runtime identity binding")
         return None
     k.fields(spec,("schema_version","config_sha256","components","review","review_sha256","external_segments"))
@@ -83,7 +83,8 @@ def contract(root,run,plan):
         r.require(expected["config"]==spec["config_sha256"],"effective config identity mismatch")
     if plan.get("browser",{}).get("required"):
         r.require({"frontend","backend"}<=kinds,"Web identity requires frontend and backend")
-        base=plan["browser"]["base_url"]
+        base=plan["browser"].get("base_url")
+        r.require(isinstance(base,str),"reviewed browser base URL missing")
         u=urllib.parse.urlsplit(base)
         r.require(any(c["kind"]=="frontend" and urllib.parse.urlsplit(c["url"]).netloc==u.netloc for c in components),"browser target identity mismatch")
     if env.get("database_identity"):
@@ -108,6 +109,22 @@ def observe(bound):
         r.require({a:b for a,b in data.items() if a!="challenge"}==c["expected"],"actual runtime identity mismatch")
         observations[c["id"]]={"identity_sha256":canonical(c["expected"]),"challenge_sha256":r.sha(nonce.encode())}
     return {"status":"IDENTITY_MATCH","contract_sha256":bound["contract_sha256"],"components":observations}
+
+def validate_observations(bound,before,after):
+    seen=set()
+    for item in (before,after):
+        r.require(isinstance(item,dict) and item.get("status")=="IDENTITY_MATCH" and
+                  item.get("contract_sha256")==bound["contract_sha256"],"runtime evidence mismatch")
+        values=item["components"]
+        r.require(set(values)=={c["id"] for c in bound["components"]},"missing runtime component")
+        for c in bound["components"]:
+            record=values[c["id"]]
+            challenge=record["challenge_sha256"]
+            r.require(record["identity_sha256"]==canonical(c["expected"]) and
+                      isinstance(challenge,str) and k.HASH.fullmatch(challenge) and challenge not in seen,
+                      "runtime observation mismatch or reused challenge")
+            seen.add(challenge)
+
 
 def check(root,run,plan):
     bound=contract(root,run,plan)

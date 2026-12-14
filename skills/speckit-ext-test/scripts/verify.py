@@ -14,6 +14,7 @@ import xml.etree.ElementTree as ET
 import browser_gate
 import plan_review
 import assets
+import runtime
 
 RUNS = ".specify/verification/runs"
 CHECKS = ("independent_design", "independent_review", "scope_complete",
@@ -236,7 +237,15 @@ def frozen(root, run):
         raise ValueError("plan or source changed; create a fresh run")
     check_design(root, run, seal)
     check_knowledge(root, run, seal)
+    check_runtime_contract(root, run, seal)
     return seal
+
+
+def check_runtime_contract(root, run, seal):
+    bound = runtime.contract(root, run, read(run / "plan.json"))
+    if bound != seal.get("runtime_binding"):
+        raise ValueError("runtime contract changed; create fresh run")
+    return bound
 
 
 def check_knowledge(root, run, seal):
@@ -270,6 +279,7 @@ def execute(root, run, job, seal):
     start = stamp()
     reuse_before = content_snapshot(root) if seal.get("reuse_content") else None
     check_knowledge(root, run, seal)
+    live_before = runtime.observe(check_runtime_contract(root, run, seal))
     code, problem = None, None
     with log.open("xb") as output:
         try:
@@ -294,10 +304,17 @@ def execute(root, run, job, seal):
                    "artifacts": artifacts, "source_unchanged": snapshot(root) == seal["snapshot"],
                    "reuse_unchanged": bool(reuse_before and reuse_before == seal.get("reuse_content")
                                            and content_snapshot(root) == reuse_before)}
+    if seal.get("runtime_binding") is not None:
+        value["runtime_before"] = live_before
+        try:
+            value["runtime_after"] = runtime.observe(check_runtime_contract(root, run, seal))
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            value["runtime_after"] = None
+            value["runtime_error"] = "identity unavailable or changed"
     if seal.get("knowledge_binding") is not None:
         value["knowledge_unchanged"] = knowledge_unchanged
     write(record, value)
-    return 0 if code == 0 and not problem and knowledge_unchanged else 1
+    return 0 if code == 0 and not problem and knowledge_unchanged and not value.get("runtime_error") else 1
 
 
 def gate(root, run, plan, jobs, seal):
@@ -328,6 +345,11 @@ def gate(root, run, plan, jobs, seal):
                     raise ValueError("artifact changed: " + name)
             if r["execution_error"] or type(r["exit_code"]) is not int:
                 raise ValueError("execution incomplete")
+            if seal.get("runtime_binding") is not None:
+                try:
+                    runtime.validate_observations(seal["runtime_binding"], r.get("runtime_before"), r.get("runtime_after"))
+                except (ValueError, KeyError, TypeError, AttributeError):
+                    blocked.append(key + ": runtime identity evidence missing or inconsistent")
             failed = r["exit_code"] != 0
             if job.get("junit"):
                 parsed = parse_junit(safe(run, job["junit"]))
@@ -413,6 +435,8 @@ def gate(root, run, plan, jobs, seal):
             "evaluated_at": stamp()}
     if seal.get("knowledge_binding") is not None:
         result["knowledge_binding"] = seal["knowledge_binding"]
+    if seal.get("runtime_binding") is not None:
+        result["runtime_identity"] = "RECORDED_MATCH" if seal.get("runtime_binding") is not None and not any("runtime identity" in x for x in blocked) and counts["jobs"]["passed"] == counts["jobs"]["total"] else "UNVERIFIED"
     return result
 
 
@@ -474,6 +498,8 @@ def main():
             raise ValueError("run already frozen")
         design_hashes, source_hashes, design_summary = plan_review.validate(root, run, plan, safe, digest)
         bound = assets.binding(root, run, plan)
+        runtime_bound = runtime.contract(root, run, plan)
+        runtime.observe(runtime_bound)
         seal = {"snapshot": snapshot(root),
                                     "reuse_content": content_snapshot(root),
                                     "plan_sha256": digest(run / "plan.json"), "frozen_at": stamp(),
@@ -481,6 +507,10 @@ def main():
                                     "test_design": design_summary}
         if bound is not None:
             seal["knowledge_binding"] = bound
+        if runtime_bound is not None:
+            seal["runtime_binding"] = runtime_bound
+        if runtime.contract(root, run, plan) != runtime_bound:
+            raise ValueError("runtime inputs changed during freeze")
         if assets.binding(root, run, plan) != bound or snapshot(root) != seal["snapshot"]:
             raise ValueError("inputs changed during freeze")
         write(run / "freeze.json", seal)
