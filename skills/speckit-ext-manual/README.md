@@ -99,6 +99,16 @@ npx skills update speckit-ext-manual -g
 
 项目级安装使用安装器支持的项目范围参数。不同 Agent 客户端应通过各自的 Skill 选择/调用机制使用；不假设所有客户端都支持相同快捷命令。
 
+## 从旧版升级
+
+旧版预览曾使用 `.specify/manual/config.json`、章节注册表、内部证据目录和 Spec Kit Extension。0.2.0-dev 已移除这些运行机制：
+
+- 新版不读取旧版配置、证据 JSON 或章节注册表。
+- 已有 `docs/manuals/` Markdown 手册会被读取并作为更新基础。
+- 旧项目中的 `.specify/manual/` 文件会原样保留；Skill 不会自动迁移或删除。
+- 如果项目以前安装过 manual Extension/Hook，需要单独检查并停用旧配置；新版不安装或触发 Hook。
+- speckit-ext-test 不再自动衔接手册生成；需要手册时单独调用 speckit-ext-manual。
+
 ## 能力边界
 
 本 Skill 聚焦操作手册生成与更新，不负责：
