@@ -31,6 +31,24 @@ class Stage41Tests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"managed service"):
             runtime.contract(f.root,f.run,plan)
 
+    def test_core_plan_keeps_quality_policy(self):
+        f=self.fixture(fv.GateTests,"test_pass")
+        plan=copy.deepcopy(f.plan)
+        plan["core_workflow"]=True
+        plan["metrics"]={}
+        with self.assertRaisesRegex(ValueError,"missing managed metric"):
+            verify.quality_binding(f.root,f.run_dir,plan)
+        plan["metrics"]={name:{"minimum":floor} for name,floor in verify.METRIC_FLOORS.items()}
+        self.assertIsNone(verify.quality_binding(f.root,f.run_dir,plan))
+
+    def test_core_web_requires_runtime_evidence(self):
+        f=self.fixture(fv.GateTests,"test_pass")
+        plan=copy.deepcopy(f.plan)
+        plan["core_workflow"]=True
+        plan["browser"]={"required":True}
+        with self.assertRaisesRegex(ValueError,"core Web acceptance"):
+            runtime.contract(f.root,f.run_dir,plan)
+
     def test_c02_lower_floor_without_approval_blocks(self):
         f=self.fixture(fv.GateTests,"test_pass")
         f.plan["metrics"]={"changed_line":{"minimum":0}}

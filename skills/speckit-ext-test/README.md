@@ -2,7 +2,7 @@
 
 Spec-driven automated acceptance / 规格驱动自动化验收
 
-Version 0.5.0-dev — development candidate: reusable project knowledge and native test designs, incremental verification, original browser-first and independent quality gates. Actual three-host and real-project evaluation remain pending. This branch is not a formal release.
+Version 0.5.0-dev — core-workflow convergence candidate: lightweight feature/source/test reuse, directed impact candidates, native execution, original browser-first and independent quality gates. Actual three-host and real-project evaluation remain pending. This branch is not a formal release.
 
 ## Install and invoke
 
@@ -28,7 +28,7 @@ In the project, explicitly invoke:
 
 `init` inventories manifests, reuses installed tools, adds only required compatible test dependencies with the native project package manager, reuses the existing non-production development configuration/services and performs actual availability checks. `doctor` is read-only and reports READY/BLOCKED with actionable missing components. It never installs dependencies. It may run reviewed read-only live probes against already running services; acceptance starts approved services before live readiness checks. Acceptance never silently installs tools. See [setup workflow](references/setup.md) for supported stacks, safety, migration and diagnostic commands.
 
-After readiness, init progressively records 3–5 real core features (fewer if appropriate) with explicit unknowns; no full catalog prerequisite. Later feature runs reuse applicable knowledge and tests. Explicit `maintain`, `maintain all` or `maintain <feature-id>` validates and maintains reviewed knowledge; see [maintenance](references/maintenance.md). FRESH/VALID do not replace a fresh acceptance run. Managed service acceptance prefers existing native project commands and reviewed actual evidence; specialized instrumentation is optional unless required by approved project policy. See [runtime controls](references/runtime-controls.md).
+After readiness, reuse or record a few useful feature paths, current Spec locators and native tests in the optional [lightweight feature index](references/core-workflow.md). Later runs inspect only relevant records, changed sources and dependency leads. Explicit `maintain` / `maintain all` / `maintain <feature-id>` uses the same actual verification workflow, without mandatory catalog publication, asset transactions or separate trust projection in new projects. Existing managed catalog/configured strict runtime policies retain their compatible path. Source matching never certifies current acceptance.
 
 Both init and doctor report the complete tool checklist first (requirement level, actual installation status, version/evidence, and action), then project status. Init publishes a preliminary checklist before changing dependencies or configuration, and refreshes it in the final response. See [reporting contract](references/tool-report.md) and [tool catalog](assets/tool-catalog.json). Local tool readiness is separate from real application readiness.
 
@@ -69,4 +69,4 @@ New strict PASS runs include an optional HEAD-independent content identity. The 
 
 ## Development and evaluation boundary
 
-See [development delivery and installation](../../docs/speckit-ext-test/v0.5.0/25_候选版本安装升级与开发交付.md) and [phase-5 protocol](../../docs/speckit-ext-test/v0.5.0/24_阶段5评测启动与验收清单.md). Original 116 requirements remain unchanged; the 80% Token reduction and 95% missed-defect reduction are unmeasured until independent real paired evaluations. No automatic release, migration of frozen evidence or hidden-truth disclosure.
+See [development delivery and installation](../../docs/speckit-ext-test/v0.5.0/25_候选版本安装升级与开发交付.md) and [phase-5 protocol](../../docs/speckit-ext-test/v0.5.0/24_阶段5评测启动与验收清单.md). The original 116 requirements remain a historical traceability baseline. The user-approved scope is now the 12 core capabilities and unchanged original quality/measurement goals; see the latest convergence record in the development archive. The 80% Token reduction and 95% missed-defect reduction remain unmeasured until independent real paired evaluations. No automatic release, migration of frozen evidence or hidden-truth disclosure.

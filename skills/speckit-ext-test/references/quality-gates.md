@@ -45,3 +45,7 @@ Canonical metric names: changed_line (90), changed_branch (85), core_mutation (8
 ## Managed same-content commit reuse
 
 External reuse-check may accept a descendant commit with identical reviewed content and unchanged fixed comparison baseline only when actual mandatory scope, obligations, asset mapping, Git change paths and all nontransient scope facts match the original reviewed facts. Only HEAD/index transition and Git change layer bookkeeping may differ; new uncertainty blocks. Bound ignored inputs and original evidence still checked; no diagnostic reuse. This exception is confined to read-only REUSE_CANDIDATE, never freeze/run/gate or current PASS. Consumer still confirms environment and current required scope.
+
+## Core workflow
+
+New lightweight workflow plans declare `core_workflow: true`. This uses the same canonical metric floors and explicit omission/exception policy as managed plans, even without a catalog. Web plans in this workflow require the existing reviewed runtime evidence contract (prefer native). This marker does not introduce a new approval file or bypass any original gate. Existing historical plans retain compatibility and explicit stricter project policies remain effective.

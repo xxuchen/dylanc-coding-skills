@@ -128,6 +128,8 @@ def main():
     p.add_argument("--target")
     p.add_argument("--base")
     p.add_argument("--path", action="append")
+    p.add_argument("--limit", type=int, default=20)
+    p.add_argument("--offset", type=int, default=0)
     args = p.parse_args()
     try:
         root = k.project(args.root)
@@ -137,6 +139,8 @@ def main():
         else:
             k.require(bool(args.target), "supply exact target or all")
             value = query(root, args.target, args.base)
+            for key in ("records", "unmapped_paths"):
+                value[key] = k.page(value[key], args.limit, args.offset)
         print(json.dumps(value, ensure_ascii=True, indent=2))
         return 0
     except (OSError, ValueError, TypeError, KeyError, AttributeError, subprocess.SubprocessError) as exc:

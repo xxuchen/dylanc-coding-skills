@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "features": [
+    {
+      "id": "example",
+      "name": "Replace with actual feature",
+      "sources": {
+        "specs/example/spec.md": "0000000000000000000000000000000000000000000000000000000000000000",
+        "src/example.py": "0000000000000000000000000000000000000000000000000000000000000000",
+        "tests/test_example.py": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "tests": [
+        "tests/test_example.py"
+      ],
+      "depends_on": [],
+      "notes": "Shape only; replace with actual locators and fingerprints.",
+      "unknowns": [
+        "Example has no verified sources or execution."
+      ]
+    }
+  ]
+}

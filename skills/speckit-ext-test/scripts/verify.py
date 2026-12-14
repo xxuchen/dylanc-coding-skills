@@ -166,7 +166,10 @@ def quality_binding(root, run, plan):
     lowered = {name: {"default": floor, "minimum": metrics[name]["minimum"]}
                for name, floor in METRIC_FLOORS.items()
                if name in metrics and metrics[name]["minimum"] < floor}
-    managed = plan.get("knowledge_binding") is not None or plan.get("runtime_binding") is not None
+    if "core_workflow" in plan and plan["core_workflow"] is not True:
+        raise ValueError("core_workflow marker must be true")
+    managed = (plan.get("knowledge_binding") is not None or plan.get("runtime_binding") is not None
+               or plan.get("core_workflow") is True)
     missing = set(METRIC_FLOORS) - set(metrics) if managed else set()
     policy = plan.get("quality_policy")
     if not lowered and not missing and policy is None:
