@@ -9,7 +9,7 @@ From the repository root, with Python 3.10+ and Git:
     python -m unittest discover -s ci/speckit-ext-test/evaluations -v
     python ci/speckit-ext-test/evaluations/score.py ci/speckit-ext-test/evaluations/sample_results.json
 
-The sample is synthetic and cannot establish release readiness. The existing Skill CI and runtime fixtures remain mandatory.
+The sample uses score-input schema v2 and is synthetic; it cannot establish release readiness. Every scored pair must carry the `capture_pair_id` and `capture_pair_ref` produced by the pairing check. The existing Skill CI and runtime fixtures remain mandatory.
 
 ## Capture a baseline
 
@@ -30,14 +30,14 @@ the pinned commit and the new arm must be a distinct candidate.
 
     python ci/speckit-ext-test/evaluations/pairing.py --old $OldManifest --new $NewManifest --output $PairManifest
 
-The output status is `MATCHED_CAPTURE_ONLY`. It proves that the recorded
+The output status is `MATCHED_CAPTURE_ONLY`. Copy its `pair_id` into the score row as `capture_pair_id`, and retain a resolvable `capture_pair_ref` to this pair manifest. The scorer rejects missing or duplicate pair IDs. It proves that the recorded
 capture fields agree; it does not prove that the host loaded the recorded Skill,
 that sessions/memory/cache/tools were isolated, or that the task and evidence
 are authentic. Those checks remain the independent evaluator's responsibility.
 The pair record never authorizes release. A mismatch exits nonzero and writes no
 output. Run the pairing regression tests with the evaluation test suite.
 
-## Token evidence
+## Score input schema v2\n\nEach row must include unique `capture_pair_id` and a resolvable `capture_pair_ref` pointing to the corresponding `MATCHED_CAPTURE_ONLY` manifest. The scorer checks presence and uniqueness; an independent evaluator must verify that the referenced file exists, its digest is retained, and its pair ID matches the score row. This preserves the evidence chain without pretending the scorer can authenticate local files. Older schema-v1 score files must be reviewed and migrated before use; do not silently treat them as v2.\n\n## Token evidence
 
 Normalize native host exports to a JSON ledger (the host-specific export and normalization must be reviewed; no guessed field mapping). Include schema_version=1, complete (boolean), review_ref, expected_call_ids (unique call IDs including child agents/retries) and events. Each event has call_id, session_id, input_tokens, output_tokens, raw_ref (relative file inside evidence directory), raw_sha256. Input/output counts must already include their respective cache/reasoning subcounts without double counting. If a host cannot provide complete usage, set complete=false and preserve evidence of that limitation. Keep raw logs local and sanitized according to project policy.
 
