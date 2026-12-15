@@ -106,7 +106,7 @@ class FeatureIndexTests(unittest.TestCase):
         size = 1500
         for i in range(size):
             rows[str(i)] = {"depends_on": [str(i + 1)] if i + 1 < size else ["0"]}
-        self.assertEqual(f.dependency_cycles(rows), [["0"] + [str(i) for i in range(1, size)]])
+        self.assertEqual(f.dependency_cycles(rows), [sorted(str(i) for i in range(size))])
 
     def test_all_and_unsafe_source(self):
         self.assertEqual(len(self.query("all")["regression_candidates"]), 5)
