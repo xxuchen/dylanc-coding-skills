@@ -46,8 +46,9 @@ class Stage41Tests(unittest.TestCase):
         plan=copy.deepcopy(f.plan)
         plan["core_workflow"]=True
         plan["browser"]={"required":True}
+        # Match the canonical project/run paths supplied by the production CLI.
         with self.assertRaisesRegex(ValueError,"core Web acceptance"):
-            runtime.contract(f.root,f.run_dir,plan)
+            runtime.contract(f.root.resolve(),f.run_dir.resolve(),plan)
 
     def test_c02_lower_floor_without_approval_blocks(self):
         f=self.fixture(fv.GateTests,"test_pass")
