@@ -110,6 +110,22 @@ class Stage41Tests(unittest.TestCase):
         self.assertEqual(result["status"],"PUBLISHED_UNVERIFIED")
         self.assertEqual(f.model()["assets"]["TC2"]["lifecycle"] if "lifecycle" in new else "ACTIVE","ACTIVE")
 
+    def test_c04_replacement_cannot_drop_one_retired_obligation(self):
+        f=self.fixture(f3.Stage3Tests,"test_bound_gate_positive")
+        old=f.data["assets"][0]
+        new=copy.deepcopy(old)
+        new.update(id="TC2",native_key="Demo::partial-replacement",
+                   requirement_ids=["R1"],assertion_refs=["T"],
+                   assertion_obligations={"T":["R1"]})
+        f.data["assets"].append(new)
+        f.data["features"][0]["asset_ids"].append("TC2")
+        old.update(lifecycle="RETIRED",retirement={"replacement_asset_ids":["TC2"],
+                   "review_ref":"V","reason":"synthetic partial replacement"})
+        expected=f.publication()
+        with self.assertRaisesRegex(ValueError,"replacement assets omit retired asset obligation"):
+            f3.r.publish(f.root,f.run,"catalog.candidate.json","catalog.review.json",expected)
+        self.assertNotEqual(f3.r.catalog_hash(f.root),f3.r.digest(f.run/"catalog.candidate.json"))
+
     def test_c05_dependency_deletion_blocks(self):
         f=self.fixture(f3.Stage3Tests,"test_bound_gate_positive")
         f.data["edges"]=[]
