@@ -48,6 +48,7 @@ class DeliveryTests(unittest.TestCase):
         skill=(source/"SKILL.md").read_text(encoding="utf-8")
         core=(source/"references"/"core-workflow.md").read_text(encoding="utf-8")
         self.assertIn("New lightweight projects",skill)
+        self.assertIn("bare `maintain` is equivalent to `maintain all`",skill)
         self.assertIn("Do not invoke `scripts/maintain.py`",skill)
         self.assertIn("maintain all",core)
         self.assertIn("legacy managed-catalog maintenance contract",core)
