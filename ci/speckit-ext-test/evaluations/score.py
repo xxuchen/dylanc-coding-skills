@@ -79,7 +79,7 @@ def validate(data):
             step_key = (*key[:3], row["replicate"], row["sequence"], row["step"])
             require(step_key not in sequence_steps, f"{label}: duplicate lifecycle step")
             sequence_steps.add(step_key)
-        require(row.get("phase") in PHASES, f"{label}: invalid phase")
+        require(isinstance(row.get("phase"), str) and row["phase"] in PHASES, f"{label}: invalid phase")
         defects = ids(row.get("truth_defects"), label+" truth")
         obligations = ids(row.get("required_obligations"), label+" obligations")
         require(type(row.get("browser_required")) is bool, f"{label}: browser applicability required")
@@ -90,7 +90,7 @@ def validate(data):
         for arm in ("old", "new"):
             r = row.get(arm)
             require(isinstance(r, dict), f"{label}/{arm}: arm record must be an object")
-            require(r.get("status") in STATUSES, f"{label}/{arm}: invalid status")
+            require(isinstance(r.get("status"), str) and r["status"] in STATUSES, f"{label}/{arm}: invalid status")
             if row["phase"] in ACCEPTANCE:
                 require(r["status"] in {"PASS", "FAIL", "BLOCKED", "NOT_RUN"}, f"{label}/{arm}: acceptance status required")
             require(ids(r.get("detected"), label+" detected") <= defects, f"{label}/{arm}: detected IDs must be independently matched to truth")

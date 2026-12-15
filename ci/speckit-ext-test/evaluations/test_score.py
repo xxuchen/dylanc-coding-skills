@@ -26,6 +26,16 @@ class Tests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "evaluation input must be an object"):
             score([])
 
+    def test_unhashable_phase_rejected_as_validation_error(self):
+        d=example(); d["pairs"][0]["phase"]=[]
+        with self.assertRaisesRegex(ValueError, "invalid phase"):
+            score(d)
+
+    def test_unhashable_status_rejected_as_validation_error(self):
+        d=example(); d["pairs"][0]["old"]["status"]=[]
+        with self.assertRaisesRegex(ValueError, "invalid status"):
+            score(d)
+
     def test_pair_must_be_object(self):
         d=example(); d["pairs"][0]=[]
         with self.assertRaisesRegex(ValueError, "pair must be an object"):
