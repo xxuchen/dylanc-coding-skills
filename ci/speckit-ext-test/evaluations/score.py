@@ -233,6 +233,8 @@ def paired_cluster_bootstrap(rows, draws=2000, seed=20261215):
     All repeated runs and related tasks within a cluster are resampled together.
     Never infer independence from case IDs. No pooled inference across strata.
     """
+    require(type(draws) is int and draws >= 100, "bootstrap draws must be an integer >= 100")
+    require(type(seed) is int, "bootstrap seed must be an integer")
     acceptance = [r for r in rows if r["phase"] in ACCEPTANCE]
     result = {"method": "paired_cluster_percentile_bootstrap",
               "status": "UNAVAILABLE", "draws": draws, "seed": seed,
