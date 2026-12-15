@@ -1,5 +1,9 @@
 import copy
+import hashlib
+import json
+import tempfile
 import unittest
+from pathlib import Path
 from score import paired_cluster_bootstrap, score, validate
 
 
@@ -12,17 +16,82 @@ def record(status, detected, covered, tokens, product=False, evidence=True, brow
 def example():
     def pair(id_, truth, old, new):
         return {"case_id":id_,"replicate":1,"host":"SYNTHETIC","model":"SYNTHETIC",
-                "environment":"SYNTHETIC","snapshot":"SYNTHETIC","task_ref":"synthetic-only:task",
+                "environment":"SYNTHETIC","host_version":"SYNTHETIC","snapshot":"SYNTHETIC","task_ref":"synthetic-only:task",
                 "oracle_ref":"synthetic-only:oracle","capture_pair_id":"synthetic-only:"+id_,
-                "capture_pair_ref":"synthetic-only:pair","phase":"incremental","truth_defects":truth,
+                "capture_pair_ref":"synthetic-only:pair","capture_pair_sha256":"f"*64,
+                "project_commit":"1"*40,"project_content_sha256":"c"*64,"task_sha256":"a"*64,
+                "phase":"incremental","truth_defects":truth,
                 "required_obligations":["R1"],"browser_required":True,"old":old,"new":new}
-    return {"schema_version":2,"synthetic":True,"pairs":[
+    return {"schema_version":3,"synthetic":True,"pairs":[
         pair("defect",["D1"],record("PASS",[],["R1"],100),record("FAIL",["D1"],["R1"],20,True)),
         pair("clean",[],record("PASS",[],["R1"],100),record("PASS",[],["R1"],20))]}
 
 
 class Tests(unittest.TestCase):
     def get(self,d): return score(d)["aggregate_descriptive"]
+    def real_data(self):
+        data=example()
+        data["synthetic"]=False
+        root=Path(tempfile.mkdtemp())
+        for row in data["pairs"]:
+            context={
+                "case_id":row["case_id"],"host":row["host"],
+                "host_version":row["host_version"],"model":row["model"],
+                "environment":row["environment"],"replicate":row["replicate"],
+                "project_commit":row["project_commit"],
+                "project_content_sha256":row["project_content_sha256"],
+                "task_sha256":row["task_sha256"],
+            }
+            manifest={"schema_version":1,"status":"MATCHED_CAPTURE_ONLY",
+                      "pair_id":row["capture_pair_id"],"context":context}
+            path=root/(row["case_id"]+".json")
+            raw=(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n").encode("utf-8")
+            path.write_bytes(raw)
+            row["capture_pair_ref"]=path.name
+            row["capture_pair_sha256"]=hashlib.sha256(raw).hexdigest()
+        self.addCleanup(lambda: __import__("shutil").rmtree(root, ignore_errors=True))
+        return data,root
+
+    def test_real_score_validates_pair_manifest_and_context(self):
+        data,root=self.real_data()
+        result=score(data,root)
+        self.assertFalse(result["synthetic"])
+        self.assertFalse(result["release_authorized"])
+
+    def test_real_score_requires_evidence_root(self):
+        data,_=self.real_data()
+        with self.assertRaisesRegex(ValueError,"evidence root required"):
+            score(data)
+
+    def test_real_score_rejects_pair_digest_mismatch(self):
+        data,root=self.real_data()
+        data["pairs"][0]["capture_pair_sha256"]="0"*64
+        with self.assertRaisesRegex(ValueError,"digest mismatch"):
+            score(data,root)
+
+    def test_real_score_rejects_pair_id_mismatch(self):
+        data,root=self.real_data()
+        manifest_path=root/data["pairs"][0]["capture_pair_ref"]
+        manifest=json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest["pair_id"]="wrong-pair"
+        raw=(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n").encode("utf-8")
+        manifest_path.write_bytes(raw)
+        data["pairs"][0]["capture_pair_sha256"]=hashlib.sha256(raw).hexdigest()
+        with self.assertRaisesRegex(ValueError,"capture pair ID mismatch"):
+            score(data,root)
+
+    def test_real_score_rejects_context_mismatch(self):
+        data,root=self.real_data()
+        data["pairs"][0]["host_version"]="different-version"
+        with self.assertRaisesRegex(ValueError,"context does not match"):
+            score(data,root)
+
+    def test_real_score_rejects_path_escape(self):
+        data,root=self.real_data()
+        data["pairs"][0]["capture_pair_ref"]="../outside.json"
+        with self.assertRaisesRegex(ValueError,"must stay inside"):
+            score(data,root)
+
     def test_evaluation_top_level_must_be_object(self):
         with self.assertRaisesRegex(ValueError, "evaluation input must be an object"):
             score([])
