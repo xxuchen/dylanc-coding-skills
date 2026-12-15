@@ -98,7 +98,11 @@ def validate_pair(old_path, new_path):
     return {
         "schema_version": 1,
         "status": "MATCHED_CAPTURE_ONLY",
-        "pair_id": canonical_sha(context),
+        "pair_id": canonical_sha({
+            "context": context,
+            "old_skill": {"commit": old["skill"]["commit"], "content_sha256": old["skill"]["content_sha256"]},
+            "new_skill": {"commit": new["skill"]["commit"], "content_sha256": new["skill"]["content_sha256"]},
+        }),
         "context": context,
         "old": {
             "skill_commit": old["skill"]["commit"],
