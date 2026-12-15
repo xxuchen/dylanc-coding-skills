@@ -110,6 +110,29 @@ class GateTests(unittest.TestCase):
         self.assertEqual(p.returncode,0,p.stderr)
         self.assertEqual(json.loads(p.stdout)["target"],"报价功能")
 
+    def test_legacy_frozen_plan_is_read_only_reuse_only(self):
+        self.reuse_fixture()
+        plan = json.loads((self.run_dir / "plan.json").read_text())
+        plan.pop("core_workflow")
+        self.put("plan.json", plan)
+        seal = json.loads((self.run_dir / "freeze.json").read_text())
+        seal.pop("workflow_mode", None)
+        seal["plan_sha256"] = verify.digest(self.run_dir / "plan.json")
+        self.put("freeze.json", seal)
+
+        original_gate = (self.run_dir / "gate.json").read_bytes()
+        reuse = self.call("reuse-check")
+        self.assertEqual(reuse.returncode, 0, reuse.stderr)
+        self.assertEqual(json.loads(reuse.stdout)["status"], "REUSE_CANDIDATE")
+        self.assertEqual((self.run_dir / "gate.json").read_bytes(), original_gate)
+
+        run = self.call("run")
+        self.assertEqual(run.returncode, 2, run.stdout + run.stderr)
+        self.assertIn("read-only reuse candidates", run.stderr)
+        gate = self.call("gate")
+        self.assertEqual(gate.returncode, 2, gate.stdout + gate.stderr)
+        self.assertIn("read-only reuse candidates", gate.stderr)
+
     def test_reuse_after_commit_same_content(self):
         self.reuse_fixture()
         original = (self.run_dir / "gate.json").read_bytes()
