@@ -2,11 +2,11 @@
 
 Spec-driven automated acceptance / 规格驱动自动化验收
 
-Version 0.5.0-dev — core-workflow convergence candidate: lightweight feature/source/test reuse, directed impact candidates, native execution, original browser-first and independent quality gates. Actual three-host and real-project evaluation remain pending. This branch is not a formal release.
+Version 0.5.0-dev — core-workflow convergence candidate: lightweight feature/source/test reuse, directed impact candidates, native execution, original browser-first and independent quality gates. Actual three-host and real-project evaluation remain pending. The v0.5.0-dev candidate is published on main; no formal release tag has been created. Real three-host and real-project evaluation remain pending.
 
 ## Install and invoke
 
-For the development candidate, use the reviewed pinned checkout and copy this whole directory into an isolated agent skill directory; see [candidate installation, upgrade and rollback](../../docs/speckit-ext-test/v0.5.0/25_候选版本安装升级与开发交付.md). The following ordinary installer command follows the repository default branch and must not be used to select an unreleased candidate:
+For reproducible trials, use the reviewed pinned checkout and copy this whole directory into an isolated agent skill directory; see [candidate installation, upgrade and rollback](../../docs/speckit-ext-test/v0.5.0/25_候选版本安装升级与开发交付.md). The repository default branch now contains v0.5.0-dev; the ordinary installer below resolves that branch head. Pin an exact commit for repeatable evaluation or rollback:
 
     npx skills add xxuchen/dylanc-coding-skills --skill speckit-ext-test -g -a codex antigravity
 

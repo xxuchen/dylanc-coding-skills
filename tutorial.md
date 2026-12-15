@@ -1,6 +1,6 @@
 # DylanC Coding Skills 安装与使用教程
 
-版本：speckit-ext-test v0.5.0-dev（开发候选，未正式发布） / speckit-ext-git-finish v0.1.3 / speckit-ext-manual v0.2.0-dev  
+版本：speckit-ext-test v0.5.0-dev（已合并 main；真实 Agent 验收及正式 tag 待完成） / speckit-ext-git-finish v0.1.5 / speckit-ext-manual v0.2.0-dev
 更新日期：2026-12-15  
 仓库：https://github.com/xxuchen/dylanc-coding-skills
 
@@ -31,7 +31,7 @@ npx skills add xxuchen/dylanc-coding-skills --list
 
 ## 2. 四种安装方式
 
-本分支的 v0.5.0-dev 仍是候选版本。下文普通 npx 命令跟随正式默认分支；试用候选及新旧评测须按[固定版本安装、升级与回滚指南](docs/speckit-ext-test/v0.5.0/25_候选版本安装升级与开发交付.md)隔离安装，避免覆盖正式 Skill。
+v0.5.0-dev 候选已合并至 main，普通 npx 安装将获取该候选版本。需要可复现的试点或新旧对照时，按[固定版本安装、升级与回滚指南](docs/speckit-ext-test/v0.5.0/25_候选版本安装升级与开发交付.md)固定 SHA 并隔离安装，避免与旧版冲突。
 
 以下命令安装至 Codex 和 Antigravity，Grok Build Agents Window 可发现共享目录。Grok Build Terminal UI 建议按第 3 节单独确认安装位置。安装时审查提示及目标路径。
 
@@ -222,63 +222,131 @@ $speckit-ext-test bug=excel-export-garbled
 
 示例场景及门禁为设计示范，实际测试范围取决于已确认的 Spec 和影响分析。
 
-## 5. speckit-ext-git-finish 使用教程
+## 5. speckit-ext-git-finish 使用教程（v0.1.5）
 
-### 5.1 基本使用
+### 5.1 两个命令，按需使用
 
-在已完成开发和验收的临时开发分支上执行：
+**用途：** 开发完成后，自动提交当前临时开发分支的代码，合并回创建该分支时所在的原始父分支，最后安全删除本地临时分支。
+
+在当前项目的 Coding Agent 对话框中输入命令。选择一种模式即可，无需重复调用。
+
+| 客户端 | 快速合并（默认） | 验证后合并 |
+| --- | --- | --- |
+| Codex | `$speckit-ext-git-finish` | `$speckit-ext-git-finish verify` |
+| Antigravity | `/speckit-ext-git-finish` | `/speckit-ext-git-finish verify` |
+| Grok Build | `/speckit-ext-git-finish` | `/speckit-ext-git-finish verify` |
+
+斜杠调用以实际客户端的 Skill 注册方式为准。仅支持无参数与 `verify` 两种形式，不支持 `fast`、`full` 或指定合并目标分支的参数。
+
+**升级注意：** 从 v0.1.4 起，无参数调用默认跳过业务及代码验证。希望继续使用旧版完整验证流程时，务必追加 `verify`。v0.1.5 在两种模式中增加本地文件防覆盖保护。
+
+**使用前提：** 已安装 Skill（见第 2、3 节），当前处于临时开发分支，Git 可用，原始父分支能够可靠识别。默认模式无需先运行测试 Skill、执行 init 或安装 Python。仅当 verify 模式使用相应测试工具或证据复用脚本时，才需要对应运行环境；证据复用脚本要求 Python 3.10+。Git 版本还需支持实际操作所需的保护参数及合并预览命令。
+
+### 5.2 模式一：快速合并（默认）
 
 ```text
 $speckit-ext-git-finish
 ```
 
-明确指定真实合并目标：
+**适用场景：** 自己已经确认开发成果，或只希望尽快完成 Git 收尾；当前分支包含多个需求、Bug 或其他修改，且希望一并提交合并。
+
+执行过程：
+
+1. 检查 Git 状态、当前临时分支和原始父分支。
+2. 在仓库根目录暂存全部跟踪文件的修改、删除，以及非忽略的未跟踪文件（包括之前已暂存的变更），自动生成 Commit 描述并提交。已提交且工作区干净时跳过 Commit。
+3. 检查本地未跟踪/忽略文件的覆盖风险，切换至原始父分支并合并当前开发分支。默认保留合并提交。
+4. 确认合并成功、源提交可达、工作区安全，使用普通 Git 分支删除命令安全删除临时分支。
+5. 输出提交、合并、分支删除结果，明确标记业务及代码验证未执行。
+
+**明确跳过：** Spec 检查、需求完成情况检查、代码及历史提交的需求范围审核、构建、Lint、单元测试、UI/API/数据库测试、测试证据复用、Tree SHA 验证比较和合并后回归。历史测试 FAIL/BLOCKED 或没有测试报告，本身不阻断快速合并。
+
+**提交范围：** 快速模式使用 `git add -A`。其他需求的修改会一并提交；未被跟踪的忽略文件不会被主动加入，但已经被 Git 跟踪的文件即使后来加入 .gitignore，其修改仍会提交。使用前应确保所有待提交变更均可进入 Git，敏感配置和测试原始证据得到妥善保护；已知禁止提交的路径或凭据会阻断操作。Git Hook 与仓库强制规则仍然生效，Hook 自身可能执行构建或测试，Skill 不会绕过这些约束。
+
+### 5.3 模式二：验证后合并
 
 ```text
-$speckit-ext-git-finish 将当前开发分支合并回 develop
+$speckit-ext-git-finish verify
 ```
 
-如实际父分支是 main，可将 develop 替换为 main。目标不明确时 Skill 会停止并要求确认；切勿猜测父分支。
+**适用场景：** 重要功能、关键 Bug、多人协作或需要质量保障的开发成果；希望验证当前代码及关联功能通过后再完成收尾。
 
-### 5.2 执行流程
+执行过程：
 
-1. 检查 Git 状态、特殊索引标记及完整分支提交历史，确认源分支、父分支、变更范围。
-2. 核对 Spec 和验收条件，提交本次尚未提交的成果。
-3. 合并前对已提交的开发分支执行必需构建及测试一次；已有可证明同树、同有效输入且覆盖所需门禁的通过证据时可复用。
-4. 本地合并至确认的目标分支（默认保留合并提交）。
-5. 比较合并前后的 Git Tree SHA。相同且相关验证输入等价时复用结果，跳过重复构建和测试；不同时按差异执行受影响及其他必需的构建和回归测试。影响范围不明确时执行全部必需检查。
-6. 确认提交可达、验证通过、工作区干净且安全后删除本地临时分支。
-7. 输出前后 Commit SHA、Tree SHA、实际执行/复用的测试证据、分支及工作区状态。
+1. 检查 Git 状态及原始父分支，核对 Spec、验收条件和完整分支提交历史，审核变更范围。
+2. 精确提交当前需求相关变更，避免无关代码混入。
+3. 合并前执行适用的构建及测试；如有可靠且覆盖当前门禁的验证证据，可以复用，避免重复检查。
+4. 验证通过后，检查文件覆盖风险并合并回原始父分支。
+5. 比较合并前后 Git Tree SHA。代码树和相关验证输入一致时复用结果；发生变化时执行受影响及其他必需的构建和回归测试。影响范围不明确时执行全部适用检查。
+6. 所有必需验证及 Git 安全检查通过后，删除临时分支并输出验证结果。
 
-注意：Tree SHA 仅代表 Git 跟踪内容。环境、依赖、分支/Commit 相关构建参数变化或项目明确要求重新验证时，仍需执行对应检查。已有 speckit-ext-test PASS 只有在实际证据能对应当前树和必需验收范围时才可复用；FAIL/BLOCKED 不可作为通过依据。v0.1.3 配合测试 Skill v0.4.2-dev：自动尝试只读 reuse-check（独立于 HEAD 的内容指纹、原始门禁及证据完整性核验），成功仅代表候选复用；仍需确认构建/测试覆盖、环境、依赖与项目规则。旧证据或核验失败时重新执行必要检查。两项 Skill 均需升级；无需调整 Spec Kit 配置。
-
-### 5.3 实战示例：完成订单导出开发
-
-假设当前在 023-order-export 临时分支，已确认它来自 develop。
+可与测试 Skill 配合使用（两条命令分别执行）：
 
 ```text
 $speckit-ext-test spec=023-order-export
+$speckit-ext-git-finish verify
 ```
 
-验收 PASS 后执行：
+先确认测试 Skill 的实际验收结果为 PASS，再执行第二条命令。Spec ID 应替换为真实值。兼容的 speckit-ext-test v0.5.0-dev 及后续支持版本提供只读 `reuse-check`，通过原始门禁、证据完整性和独立于 HEAD 的内容指纹核验，辅助复用有效测试结果。仍需确认测试范围、构建覆盖、环境、依赖与项目规则；测试 PASS 不一定包含生产构建。旧证据、失效证据、缺失的必需检查或输入变化均需要重新验证。FAIL/BLOCKED 不可作为 verify 通过依据。
 
-```text
-$speckit-ext-git-finish 将当前分支合并回 develop
-```
+独立调用 verify 也可以执行 Git 收尾；并不强制事先调用 speckit-ext-test。如果必需验证无法执行或证据不足，停止而不继续合并。
 
-预期结果：订单导出代码和 Spec 保留在 Git 历史中，develop 包含合并结果，合并后测试通过后删除本地 023-order-export 分支。默认不推送远端。
+### 5.4 两种模式功能对比
 
-### 5.4 安全约束
+| 功能 | 默认快速合并 | verify 验证后合并 |
+| --- | --- | --- |
+| 自动识别父分支、Git 基础安全检查 | 执行 | 执行 |
+| Spec、需求完成情况、历史提交范围审核 | 跳过 | 执行 |
+| 自动生成 Commit 描述 | 执行 | 执行 |
+| 提交范围 | 全部跟踪变更及非忽略新增文件 | 本次需求相关变更 |
+| 构建、功能测试、关联回归 | 跳过 | 按需执行或复用 |
+| 历史测试证据核验 | 跳过 | 按需执行 |
+| 合并前本地文件防覆盖检查 | 执行 | 执行 |
+| 本地 Merge | 执行 | 验证通过后执行 |
+| 合并后业务验证 | 跳过 | 按需执行或复用 |
+| 删除本地临时分支 | Git 安全检查通过后执行 | 验证及 Git 安全检查通过后执行 |
+| Push、Pull、Fetch、创建 PR | 不执行 | 不执行 |
 
-| 操作 | 默认行为 |
+### 5.5 实际使用示例
+
+假设在 develop 分支使用 Spec Kit 创建了临时开发分支 023-order-export。
+
+- **快速收尾：** 完成开发后直接输入 `$speckit-ext-git-finish`。当前分支还有其他需求的修改时也会一并提交，无需先运行功能测试。
+- **验证收尾：** 完成开发后输入 `$speckit-ext-git-finish verify`。如已先运行测试 Skill 且通过，符合复用条件的证据可直接使用。
+
+两种模式成功后的 Git 状态一致：回到 develop，开发成果保留在 Git 历史中，本地 023-order-export 临时分支已删除；远程仓库尚未更新。此处 develop 仅用于举例，实际目标由 Skill 根据真实分支来源自动识别，无需在命令中指定。
+
+### 5.6 Git 安全保护与异常处理
+
+v0.1.5 增加了切换、合并前的本地文件防覆盖检查。即使普通 git status 显示干净，忽略文件也可能存在覆盖风险。Skill 检查未跟踪/忽略文件与即将写入路径的冲突，包括同名路径、文件与目录互换、大小写或名称等价冲突，以及分歧合并或目录重命名产生的新路径，并使用 `--no-overwrite-ignore` 作为第二层保护。需要时执行 Git 合并预览；仅检查 Git 路径安全，不进行业务验证或构建测试。无冲突的普通忽略文件可以保留。
+
+| 遇到的情况 | Skill 的处理 |
 | --- | --- |
-| 本地 Commit、Merge、合并前后测试 | 条件满足时自动执行 |
-| 删除本地临时分支 | 仅通过全部安全门禁后执行 |
-| Push、Pull、Fetch、创建 PR | 不执行 |
-| 删除远程分支、强制覆盖或重写历史 | 禁止 |
-| 自动解决合并冲突 | 禁止 |
+| 父分支无法可靠识别 | 停止，不猜测 main/develop，不修改 Git；核实实际分支来源后重试 |
+| 当前处于长期分支、游离 HEAD 或未完成的 Git 操作 | 停止，先处理 Git 状态 |
+| 本地忽略文件可能被覆盖 | 停止于冲突操作之前，保留原文件及源分支；用户安全处理冲突后重试 |
+| 合并冲突或 Git Hook 失败 | 停止并报告实际状态，不自动解决冲突或绕过 Hook |
+| verify 合并前验证失败 | 不合并，保留源分支，修复并重新验证 |
+| verify 合并后验证失败 | 保留源分支，报告已有本地合并及恢复信息，不自动回滚 |
+| Worktree 仍有本地文件或归属不明确 | 延后相关清理，不强制删除 |
 
-若发现无关变更、冲突、父分支不明确或必测项失败，停止后续操作。合并后测试失败时，本地目标分支可能已有合并提交；保留源分支，报告恢复信息。受保护分支、必须 PR/CI 等项目规则优先。仅在确认归属和授权后清理符合条件的 Worktree。
+两种模式均尊重项目强制审查、PR/CI 及分支保护要求，禁止强制删除分支、重写历史、自动丢弃本地文件。异常停止时此前成功创建的 Commit 或 Merge 可能仍然存在，应以实际报告为准。
+
+### 5.7 如何确认收尾完成
+
+查看 Agent 最终报告中的执行模式、源分支、父分支、Commit SHA、合并状态、分支删除状态、是否 Push。快速模式应明确显示业务及代码验证未执行；verify 模式应说明每项验证实际执行、复用或阻断的情况及依据。
+
+需要手动检查 Git 状态时，可在 PowerShell 7 执行以下只读命令：
+
+```powershell
+git branch --show-current
+git status
+git branch
+git log -5 --oneline
+```
+
+确认当前位于实际父分支、工作区符合预期、临时分支已删除、提交历史仍然保留。按照项目规范另行执行 Push 或发布流程。
+
+[Git Finish 完整执行规则（SKILL.md）](skills/speckit-ext-git-finish/SKILL.md)。本节描述 v0.1.5 的源码约定；实际 Coding Agent 端到端及 Windows 文件系统场景仍需项目试点验证。
 
 ## 6. 与 Spec Kit 配合使用
 
@@ -292,7 +360,7 @@ $speckit-ext-git-finish 将当前分支合并回 develop
 /speckit-tasks
 /speckit-implement
 $speckit-ext-test 订单导出功能
-$speckit-ext-git-finish 将当前分支合并回 develop
+$speckit-ext-git-finish verify
 ```
 
 ### 6.2 Bug 修复
@@ -302,10 +370,10 @@ $speckit-ext-git-finish 将当前分支合并回 develop
 /speckit-bug-fix slug=excel-export-garbled
 /speckit-bug-test slug=excel-export-garbled
 $speckit-ext-test bug=excel-export-garbled
-$speckit-ext-git-finish 将当前分支合并回 develop
+$speckit-ext-git-finish verify
 ```
 
-先根据项目需要执行 init；验收通过后才调用 Git 收尾。若验收 FAIL 或 BLOCKED，先处理问题。官方 Bug 扩展需要已安装，示例 slug 必须替换为真实值。两个自定义 Skill 无自动 Spec Kit Hook；主动调用，按需执行。完成本地收尾后，按项目规范执行 Push、PR、CI/CD 和发布。
+以上示例使用 verify 验证收尾；先根据项目需要执行 init，验收 FAIL 或 BLOCKED 时先处理问题。如仅需要 Git 快速收尾，可单独执行无参数命令（不执行业务/代码验证，仍遵守项目强制规则）。官方 Bug 扩展需要已安装，示例 slug 必须替换为真实值。两个自定义 Skill 无自动 Spec Kit Hook；主动调用，按需执行。完成本地收尾后，按项目规范执行 Push、PR、CI/CD 和发布。
 
 ## 7. 升级、卸载与日常速查
 
@@ -349,7 +417,7 @@ npx skills remove speckit-ext-test
 
 ## 8. 验证状态与官方参考
 
-测试 Skill v0.2.0 的 GitHub Actions 六个任务均通过；v0.4.0 的新增测试方案门禁、浏览器门禁、工具清单及开发环境复用机制需以最新 CI 和实际客户端验证结果为准。历史验证覆盖：Windows/Linux × Python 3.10/3.12 自测，以及 Windows/Linux 的真实 Chromium + HTTP + SQLite 示例工程和故障注入验证。真实 Coding Agent 的独立协作、复杂企业级项目、依赖自动初始化及各客户端完整安装仍需试点。Git 收尾 Skill 的实际客户端及复杂分支场景也需进一步验证。当前均为工程试点版本。
+speckit-ext-test v0.5.0-dev 的最新代码提交 8420007e 已通过 GitHub Actions 六项任务：Windows/Linux × Python 3.10/3.12 自测，以及 Windows/Linux 真实浏览器/API/DB受控应用夹具。该 CI 证明自动化代码及夹具通过，不代表真实用户项目或 Coding Agent 语义验收完成。Codex、Grok Build、Antigravity 的实际安装调用、真实非生产项目试点及新旧版本 Token/漏检配对评测仍待完成。speckit-ext-git-finish v0.1.5 已同步 main，真实客户端和复杂分支场景仍需试点。v0.5.0-dev 已在 main 提供，尚未创建正式 release tag。
 
 - [仓库源码](https://github.com/xxuchen/dylanc-coding-skills)
 - [云端验证记录](https://github.com/xxuchen/dylanc-coding-skills/actions/runs/48620063158)

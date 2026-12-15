@@ -8,8 +8,8 @@ Reusable engineering skills for AI coding agents, including Git workflows, SDD, 
 
 | Skill | Purpose / 用途 | Status |
 | --- | --- | --- |
-| [speckit-ext-git-finish](skills/speckit-ext-git-finish/SKILL.md) | Verified local commit, merge and branch cleanup / 开发收尾：提交、合并、回归验证、删除临时分支 | v0.1.3 — evidence bridge and scope/index safety, client validation pending |
-| [speckit-ext-test](skills/speckit-ext-test/SKILL.md) | Spec-driven manual acceptance, real runtime tests and evidence gates / 手动触发规格驱动测试与验收 | v0.5.0-dev — development candidate on this branch; formal release and real client evaluation pending |
+| [speckit-ext-git-finish](skills/speckit-ext-git-finish/SKILL.md) | Dual-mode local commit, merge and branch cleanup / 开发收尾：默认快速合并，可选验证合并 | v0.1.5 — ignored-file overwrite guard; client validation pending |
+| [speckit-ext-test](skills/speckit-ext-test/SKILL.md) | Spec-driven manual acceptance, real runtime tests and evidence gates / 手动触发规格驱动测试与验收 | v0.5.0-dev — published on main; real Agent evaluation and formal tag pending |
 | [speckit-ext-manual](skills/speckit-ext-manual/SKILL.md) | Current-feature customer operation manuals / 基于当前已实现功能生成客户操作手册 | v0.2.0-dev — simplified workflow; project acceptance pending |
 
 ## Customer manuals / 客户操作手册
@@ -101,44 +101,41 @@ Verify the skill source path. Do not invoke the finishing workflow just to check
 
 ## Usage / 使用
 
-After implementation or bug fixing, explicitly invoke the skill as shown above. A natural-language fallback across clients is:
+Invoke explicitly on the current temporary development branch:
 
 ```text
-Use the speckit-ext-git-finish skill to finish the current development branch.
+$speckit-ext-git-finish
+$speckit-ext-git-finish verify
 ```
 
-If the originating branch is not reliably known, specify it explicitly:
+Use the corresponding slash commands in Antigravity/Grok Build. Since v0.1.4, no argument means FAST: stage all tracked changes and non-ignored untracked files, commit if needed, merge to the original parent, safely delete the local temporary branch. No requirement/scope review, build, test, evidence reuse or post-merge regression. `verify` retains the v0.1.3 full validation flow. No target-branch argument is supported.
 
-```text
-使用 speckit-ext-git-finish skill 将当前开发分支收尾，合并回 develop。
-```
-
-Optional: after creating a feature branch, record its known parent locally (replace the examples with actual branch names):
+Both modes identify the actual original parent from reliable metadata or current session evidence. If that cannot be established, stop without mutation. Optional known-parent metadata can be recorded when creating a branch:
 
 ```bash
 git config --local branch.feature-example.dylanc-parent develop
 ```
 
-Git does not reliably remember a feature's originating branch forever; the skill stops and asks when evidence is missing. The setting is optional and is not automatically populated by Spec Kit.
+This records actual origin, not a merge destination override; Spec Kit does not automatically populate it. Never guess main or develop.
 
 ## Workflow / 工作流程
 
-1. Inspect Git state, confirm parent and change scope / 检查仓库状态、父分支与变更范围。
-2. Review acceptance criteria and commit scoped changes, if needed / 核对验收条件，按范围提交剩余变更。
-3. Verify the committed feature tree once, or reuse proven equivalent evidence / 合并前验证一次；已有同树、同有效输入的可靠证据可复用。
-4. Merge locally into the confirmed parent / 本地合并回确认后的父分支。
-5. Compare Git Tree SHAs and verification inputs / 合并后比较 Tree SHA：相同且有效输入等价时复用结果，变化时重新执行受影响的必需构建和测试。
-6. Safely delete the temporary local branch and clean up eligible worktrees / 安全删除临时分支，按权限清理 Worktree。
+| Step | Default FAST | verify |
+| --- | --- | --- |
+| Git safety and parent identification | Required | Required |
+| Commit scope | All tracked changes and non-ignored untracked files | Reviewed task scope |
+| Build, tests, Spec and history audit | Skipped | Required as applicable; reuse valid evidence |
+| Local merge | Required if not already merged | Required if not already merged |
+| Post-merge validation | Git safety checks only | Tree/input-aware required regression |
+| Safe local branch cleanup | After Git success | After verification and Git success |
 
-Verification reuse never bypasses repository-mandated fresh runs, unresolved failures or missing evidence. Identical tracked trees alone do not establish equivalent test environments, dependencies, ignored files or branch-dependent build inputs. Uncertain impact requires the full applicable checks. Reports distinguish executed checks from reused evidence. The optional test skill remains independent; upgrade both skills to use the read-only reuse-check bridge (test v0.4.2-dev or the reviewed v0.5.0-dev candidate, finish v0.1.3). It checks original strict PASS evidence against current committed working content with a separate HEAD-independent fingerprint. REUSE_CANDIDATE is only evidence eligibility; current coverage, environment and policy still need review. Older or invalid evidence falls back to fresh checks. Finish reviews the complete introduced commit history and rejects hidden index flags/sparse or ambiguous states before merge.
+FAST explicitly reports business/code verification NOT EXECUTED. All tracked modifications are included even if a file is now ignored; untracked ignored files are not added. Other requirements' changes are included. Mandatory repository policies and ordinary Git hooks still apply; do not bypass them. Stop on conflicts, unsafe worktrees, hidden index flags, ambiguous parent or failed commands. No automatic Pull, Push, remote deletion, forced cleanup or history rewriting. Since v0.1.5 both modes inspect local untracked/ignored paths before switch and merge, including file/directory collisions and prospective merge paths in divergent histories. Native --no-overwrite-ignore is a second safeguard. Stop on possible overwrite or uncertain preview; unrelated ignored files do not block normal operations. Worktree removal is deferred when local untracked/ignored paths remain. The guard is Git-only and does not run business verification.
 
-验证复用：同树且相关输入一致才跳过重复构建；环境、分支相关构建参数变化或项目要求重测时仍须执行。树不同则按影响范围重测，无法确定范围时执行全部必需检查。不会修改测试 Skill 的质量门禁。
-
-Default: no Pull, Push, remote branch deletion, forced cleanup, or history rewriting. Existing commits are preserved. A failed post-merge test may leave the merge on the local base; the skill stops and reports recovery information. Existing repository rules and required PR/CI reviews take precedence.
+VERIFY preserves the original strict scope, acceptance and evidence-reuse rules, including the optional read-only test bridge (speckit-ext-test v0.5.0-dev or later). REUSE_CANDIDATE is only evidence eligibility; coverage, environment and policy must also match. Changed trees/inputs require applicable fresh checks. Failed post-merge verification may leave a local merge; preserve the feature ref and report recovery details.
 
 ## Spec Kit integration / 与 Spec Kit 配合
 
-Keep the official Git extension for branch creation and optional stage commits. After implementing and verifying a feature or bug fix, invoke this skill explicitly. It commits remaining scoped changes if any; existing automatic commits do not need to be repeated. No Spec Kit extension or hook is required. The skill does not modify Spec Kit configuration or delete specifications.
+Keep the official Git extension for branch creation and optional stage commits. Both finish modes are independent, manually invoked and require no Spec Kit hook. After implementation, invoke the default for Git-only finish, or append `verify` for the existing quality-gated finish. Test and manual skills remain independent. Existing commits are preserved; no duplicate empty commit.
 
 ## Validation status / 验证状态
 
