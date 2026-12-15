@@ -19,6 +19,10 @@ def text(v):
     return isinstance(v, str) and bool(v.strip())
 
 
+def identity_key(value):
+    return " ".join(value.split()).casefold()
+
+
 def index(rows, label):
     require(isinstance(rows, list), label + " must be an array")
     out = {}
@@ -141,7 +145,7 @@ def validate(root, run, plan, safe, digest):
         require(review.get(key) is True, "review check missing/failed: " + key)
     require(type(review.get("open_blockers")) is int and review["open_blockers"] == 0, "unresolved design blockers")
     require(text(review.get("designer")) and text(review.get("reviewer")) and
-            review["designer"].strip().casefold() != review["reviewer"].strip().casefold()
+            identity_key(review["designer"]) != identity_key(review["reviewer"])
             and text(review.get("provenance")),
             "separate reviewer and provenance required")
     return hashes, source_hashes, {"sources": len(sources), "candidates": len(candidates),
