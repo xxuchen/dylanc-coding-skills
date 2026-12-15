@@ -2,6 +2,7 @@ import copy
 import json
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -127,6 +128,21 @@ class BaselineTests(unittest.TestCase):
         self.assertEqual(result["files"], 2)
         self.assertFalse(result["host_load_proven"])
         self.assertFalse(result["release_authorized"])
+
+    def test_verify_install_cli(self):
+        manifest, install = self.install_fixture()
+        manifest_path = self.root / "capture.json"
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        output = self.root / "install-check.json"
+        script = Path(__file__).resolve().parent / "baseline.py"
+        result = subprocess.run(
+            [sys.executable, str(script), "verify-install",
+             "--source-root", str(self.repo), "--install-root", str(install),
+             "--manifest", str(manifest_path), "--output", str(output)],
+            capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(output.read_text(encoding="utf-8"))["status"],
+                         "MATCHED_NOT_HOST_LOAD_PROVEN")
 
     def test_install_modified_file_rejected(self):
         manifest, install = self.install_fixture()
