@@ -18,7 +18,11 @@ Use a separate fresh detached checkout of the pinned old Skill, a fresh isolated
     git worktree add --detach $OldCheckout ad7790e5978661207e2986b7c0093c4012bac589
     python ci/speckit-ext-test/evaluations/baseline.py capture --arm old --skill-root $OldCheckout --project-root $ProjectCheckout --project-commit $ProjectCommit --host $HostName --host-version $HostVersion --model $Model --environment $EnvironmentId --case-id $CaseId --replicate 1 --task $TaskFile --output $Manifest
 
-The capture command rejects dirty checkouts, hidden index flags, untracked and ignored inputs in the captured scope, and unsupported tracked symlinks/submodules. It records the commit and actual tracked-byte digest. It does not install the Skill or establish which runtime the host loads. The independent evaluator must verify the installed Skill bytes against the manifest, environment identity, allowed operations and isolated state. Keep outputs outside the captured checkouts; use explicit project fixture setup after capture. Candidate capture uses --arm new and --skill-commit with the frozen candidate commit.
+The capture command rejects dirty checkouts, hidden index flags, untracked and ignored inputs in the captured scope, and unsupported tracked symlinks/submodules. It records the commit and actual tracked-byte digest. It does not install the Skill or establish which runtime the host loads. Verify the copied installation against the frozen manifest before running:
+
+    python ci/speckit-ext-test/evaluations/baseline.py verify-install --source-root $SkillCheckout --install-root $InstalledSkillDirectory --manifest $Manifest --output $InstallCheck
+
+The verifier compares the complete installed file set and bytes with the clean captured Git checkout. It rejects missing/extra files, symlinks and byte drift. `MATCHED_NOT_HOST_LOAD_PROVEN` confirms only the supplied directory bytes; the evaluator must still confirm the host actually discovers and loads that exact path, plus environment identity, allowed operations and isolated state. Keep outputs outside the captured checkouts; use explicit project fixture setup after capture. Candidate capture uses --arm new and --skill-commit with the frozen candidate commit.
 
 ## Token evidence
 
