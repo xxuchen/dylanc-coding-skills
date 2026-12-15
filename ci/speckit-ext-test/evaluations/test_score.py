@@ -93,7 +93,7 @@ class Tests(unittest.TestCase):
         manifest_path=root/data["pairs"][0]["capture_pair_ref"]
         manifest=json.loads(manifest_path.read_text(encoding="utf-8"))
         manifest["old"]["skill_commit"]="9"*40
-        raw=(json.dumps(manifest,ensure_ascii=False,indent=2)+"\\n").encode("utf-8")
+        raw=(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n").encode("utf-8")
         manifest_path.write_bytes(raw)
         data["pairs"][0]["capture_pair_sha256"]=hashlib.sha256(raw).hexdigest()
         with self.assertRaisesRegex(ValueError,"pinned old/new Skill commits"):
