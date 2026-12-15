@@ -57,6 +57,10 @@ class ReportTests(unittest.TestCase):
         fixture = test_verify.GateTests("test_pass")
         fixture.setUp()
         self.addCleanup(fixture.doCleanups)
+        # Git returns a canonical absolute root on Windows; use the same
+        # resolved path for the repository-root identity check.
+        fixture.root = fixture.root.resolve()
+        fixture.run_dir = fixture.root / ".specify/verification/runs/test"
         fixture.freeze()
         fixture.run_job()
         fixture.gate("PASS", 0)
