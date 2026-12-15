@@ -121,10 +121,11 @@ class Stage41Tests(unittest.TestCase):
         f.data["features"][0]["asset_ids"].append("TC2")
         old.update(lifecycle="RETIRED",retirement={"replacement_asset_ids":["TC2"],
                    "review_ref":"V","reason":"synthetic partial replacement"})
+        before=f3.r.catalog_hash(f.root)
         expected=f.publication()
         with self.assertRaisesRegex(ValueError,"replacement assets omit retired asset obligation"):
             f3.r.publish(f.root,f.run,"catalog.candidate.json","catalog.review.json",expected)
-        self.assertNotEqual(f3.r.catalog_hash(f.root),f3.r.digest(f.run/"catalog.candidate.json"))
+        self.assertEqual(f3.r.catalog_hash(f.root),before)
 
     def test_c05_dependency_deletion_blocks(self):
         f=self.fixture(f3.Stage3Tests,"test_bound_gate_positive")
