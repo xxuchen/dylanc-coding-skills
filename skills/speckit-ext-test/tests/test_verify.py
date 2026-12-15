@@ -1,4 +1,5 @@
 """Disposable Git repository smoke tests; no application or network required."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -23,20 +24,39 @@ class GateTests(unittest.TestCase):
         self.run_dir.mkdir(parents=True)
         self.report = self.run_dir / "api.xml"
         self.xml = '<testsuite tests="1"><testcase classname="Demo" name="works"/></testsuite>'
+        metric_data = {
+            "changed_line": {"numerator": 90, "denominator": 100, "evidence": "line.json"},
+            "changed_branch": {"numerator": 85, "denominator": 100, "evidence": "branch.json"},
+            "core_mutation": {"numerator": 80, "denominator": 100, "evidence": "mutation.json"},
+        }
+        writes = [
+            (self.report, self.xml),
+            (self.run_dir / "line.json", '{"fixture":"changed-line"}'),
+            (self.run_dir / "branch.json", '{"fixture":"changed-branch"}'),
+            (self.run_dir / "mutation.json", '{"fixture":"core-mutation"}'),
+            (self.run_dir / "coverage.xml", "<coverage lines='100'/>"),
+            (self.run_dir / "metrics.json", json.dumps(metric_data)),
+        ]
+        code = "from pathlib import Path; " + "; ".join(
+            "Path(" + repr(str(path)) + ").write_text(" + repr(value) + ", encoding='utf-8')"
+            for path, value in writes)
         self.job = {"id": "api", "cwd": ".", "timeout": 10, "junit": "api.xml",
-                    "argv": [sys.executable, "-c",
-                             "from pathlib import Path; Path(" + repr(str(self.report)) +
-                             ").write_text(" + repr(self.xml) + ", encoding='utf-8')"]}
+                    "artifacts": ["line.json", "branch.json", "mutation.json", "coverage.xml"],
+                    "argv": [sys.executable, "-c", code]}
         self.ref = [{"job": "api", "case": "Demo::works"}]
         self.plan = {"target": "fixture", "baseline": "fixture", "environment": "isolated",
+                     "core_workflow": True,
                      "requirements": {"FR": self.ref}, "scenarios": {"SC": self.ref},
-                     "regressions": {"REG": self.ref}, "jobs": [self.job], "metrics": {},
+                     "regressions": {"REG": self.ref}, "jobs": [self.job],
+                     "metrics": {name: {"minimum": floor} for name, floor in
+                                 (("changed_line", 90), ("changed_branch", 85), ("core_mutation", 80))},
                      "browser": {"required": False, "reason": "synthetic non-Web unit fixture"}}
         self.review = dict.fromkeys(("independent_design", "independent_review", "scope_complete",
                                      "assertions_valid", "environment_safe", "applicability_valid",
                                      "metrics_valid", "source_approved"), True)
         self.review.update(blocking_defects=0, high_security_defects=0,
-                           design_evidence="design.md", review_evidence="review.md")
+                           design_evidence="design.md", review_evidence="review.md",
+                           reviewer="fixture-final-reviewer", provenance="SYNTHETIC separate post-execution review fixture")
         for file in ("design.md", "review.md"):
             (self.run_dir / file).write_text("synthetic fixture only", encoding="utf-8")
         self.put("review.json", self.review)
@@ -91,6 +111,42 @@ class GateTests(unittest.TestCase):
                          capture_output=True,env=env)
         self.assertEqual(p.returncode,0,p.stderr)
         self.assertEqual(json.loads(p.stdout)["target"],"报价功能")
+
+    def test_legacy_frozen_plan_is_read_only_reuse_only(self):
+        self.reuse_fixture()
+        plan = json.loads((self.run_dir / "plan.json").read_text())
+        plan.pop("core_workflow")
+        self.put("plan.json", plan)
+        seal = json.loads((self.run_dir / "freeze.json").read_text())
+        seal.pop("workflow_mode", None)
+        seal["plan_sha256"] = hashlib.sha256((self.run_dir / "plan.json").read_bytes()).hexdigest()
+        self.put("freeze.json", seal)
+
+        # Model a genuinely pre-upgrade frozen run: its original gate was
+        # produced from this exact legacy plan and therefore carries its hash.
+        # Legacy job records also bind the legacy plan digest. Re-seal the
+        # synthetic historical record and update the gate's evidence hash.
+        record_path = self.run_dir / "api.result.json"
+        record = json.loads(record_path.read_text(encoding="utf-8"))
+        record["plan_sha256"] = seal["plan_sha256"]
+        record_path.write_text(json.dumps(record), encoding="utf-8")
+
+        original_gate_data = json.loads((self.run_dir / "gate.json").read_text(encoding="utf-8"))
+        original_gate_data["plan_sha256"] = seal["plan_sha256"]
+        original_gate_data["input_hashes"]["api.result.json"] = hashlib.sha256(record_path.read_bytes()).hexdigest()
+        self.put("gate.json", original_gate_data)
+        original_gate = (self.run_dir / "gate.json").read_bytes()
+        reuse = self.call("reuse-check")
+        self.assertEqual(reuse.returncode, 0, reuse.stderr)
+        self.assertEqual(json.loads(reuse.stdout)["status"], "REUSE_CANDIDATE")
+        self.assertEqual((self.run_dir / "gate.json").read_bytes(), original_gate)
+
+        run = self.call("run")
+        self.assertEqual(run.returncode, 2, run.stdout + run.stderr)
+        self.assertIn("read-only reuse candidates", run.stderr)
+        gate = self.call("gate")
+        self.assertEqual(gate.returncode, 2, gate.stdout + gate.stderr)
+        self.assertIn("read-only reuse candidates", gate.stderr)
 
     def test_reuse_after_commit_same_content(self):
         self.reuse_fixture()
@@ -205,6 +261,10 @@ class GateTests(unittest.TestCase):
     def test_same_reviewer(self):
         self.invalid_design(lambda m: m["review"].update(reviewer="fixture-designer"), "separate reviewer")
 
+    def test_same_reviewer_case_and_whitespace_variant(self):
+        self.invalid_design(lambda m: m["review"].update(reviewer="  FIXTURE-DESIGNER  "),
+                            "separate reviewer")
+
     def test_design_drift_blocks_execution(self):
         self.freeze()
         (self.run_dir / "test-plan.md").write_text("changed after freeze")
@@ -300,23 +360,61 @@ class GateTests(unittest.TestCase):
         self.run_job()
         self.gate("BLOCKED", 2)
 
-    def test_metric_not_captured(self):
-        self.plan["metrics"] = {"changed_line": {"minimum": 90}}
+    def test_final_reviewer_must_differ_from_designer(self):
         self.freeze()
         self.run_job()
-        (self.run_dir / "coverage.xml").write_text("unrecorded fixture")
-        self.put("metrics.json", {"changed_line": {"numerator": 10, "denominator": 10,
-                                                  "evidence": "coverage.xml"}})
+        self.review["reviewer"] = "  FIXTURE-DESIGNER "
+        self.put("review.json", self.review)
+        self.gate("BLOCKED", 2)
+        data = json.loads((self.run_dir / "gate.json").read_text())
+        self.assertTrue(any("distinct from test designer" in x for x in data["blocked"]))
+
+    def test_final_review_requires_reviewer_and_provenance(self):
+        self.freeze()
+        self.run_job()
+        self.review.pop("provenance")
+        self.put("review.json", self.review)
+        self.gate("BLOCKED", 2)
+        data = json.loads((self.run_dir / "gate.json").read_text())
+        self.assertTrue(any("identity and session provenance" in x for x in data["blocked"]))
+
+    def test_final_review_cannot_reuse_pre_execution_review_artifact(self):
+        self.freeze()
+        self.run_job()
+        self.review["review_evidence"] = "test-plan-review.md"
+        self.put("review.json", self.review)
+        self.gate("BLOCKED", 2)
+        data = json.loads((self.run_dir / "gate.json").read_text())
+        self.assertTrue(any("cannot reuse a pre-execution design artifact" in x for x in data["blocked"]))
+
+    def test_final_review_evidence_path_alias_cannot_reuse_design_evidence(self):
+        self.freeze()
+        self.run_job()
+        self.review["review_evidence"] = "./design.md"
+        self.put("review.json", self.review)
+        self.gate("BLOCKED", 2)
+        data = json.loads((self.run_dir / "gate.json").read_text())
+        self.assertTrue(any("design and review evidence must be separate" in x for x in data["blocked"]))
+
+    def test_metric_not_captured(self):
+        self.freeze()
+        self.run_job()
+        (self.run_dir / "unrecorded.xml").write_text("unrecorded fixture")
+        self.put("metrics.json", {
+            "changed_line": {"numerator": 90, "denominator": 100, "evidence": "unrecorded.xml"},
+            "changed_branch": {"numerator": 85, "denominator": 100, "evidence": "branch.json"},
+            "core_mutation": {"numerator": 80, "denominator": 100, "evidence": "mutation.json"},
+        })
         self.gate("BLOCKED", 2)
 
     def test_metric_threshold(self):
-        self.plan["metrics"] = {"changed_line": {"minimum": 90}}
-        self.job["artifacts"] = ["coverage.xml"]
-        self.job["argv"][-1] += "; Path(" + repr(str(self.run_dir / "coverage.xml")) + ").write_text('synthetic raw fixture')"
         self.freeze()
         self.run_job()
-        self.put("metrics.json", {"changed_line": {"numerator": 8, "denominator": 10,
-                                                  "evidence": "coverage.xml"}})
+        self.put("metrics.json", {
+            "changed_line": {"numerator": 8, "denominator": 10, "evidence": "coverage.xml"},
+            "changed_branch": {"numerator": 85, "denominator": 100, "evidence": "branch.json"},
+            "core_mutation": {"numerator": 80, "denominator": 100, "evidence": "mutation.json"},
+        })
         self.gate("FAIL", 1)
 
 

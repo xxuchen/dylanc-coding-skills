@@ -158,6 +158,44 @@ class Stage31Tests(unittest.TestCase):
         self.assertEqual((f.root/f.test).read_text(),f.old)
         self.assertTrue((f.run/result["record"]).is_file())
 
+    def test_recovery_preserves_unknown_user_bytes_and_pending_journal(self):
+        f=self.f
+        f.request(f.old.replace("'old'","'new'"))
+        with patch.object(self.r,"atomic_bytes",side_effect=OSError("synthetic disk failure")):
+            with self.assertRaises(OSError):
+                f.apply()
+        f.put(f.test,"user-owned edit\\n")
+        pending=f.run/"asset-pending-change1.json"
+        evidence=f.run/"recovery-evidence.md"
+        evidence.write_text("Synthetic inspected unexpected user bytes",encoding="utf-8")
+        self.r.write_new(f.run/"recovery.json",{"schema_version":1,"pending_sha256":self.r.digest(pending),
+            "observed_sha256":self.r.digest(f.root/f.test),"reviewer":"fixture","provenance":"synthetic independent review",
+            "decision":"APPROVED","reason":"unexpected bytes reviewed","evidence":evidence.name,
+            "evidence_sha256":self.r.digest(evidence)})
+        with self.assertRaisesRegex(ValueError,"unknown user modification"):
+            self.a.recover(f.root,f.run,"change1","recovery.json")
+        self.assertTrue(pending.exists())
+        self.assertEqual((f.root/f.test).read_text(), "user-owned edit\\n")
+
+    def test_recovery_rejects_tampered_review_evidence(self):
+        f=self.f
+        f.request(f.old.replace("'old'","'new'"))
+        with patch.object(self.r,"atomic_bytes",side_effect=OSError("synthetic disk failure")):
+            with self.assertRaises(OSError):
+                f.apply()
+        pending=f.run/"asset-pending-change1.json"
+        evidence=f.run/"recovery-evidence.md"
+        evidence.write_text("Synthetic inspected old bytes",encoding="utf-8")
+        self.r.write_new(f.run/"recovery.json",{"schema_version":1,"pending_sha256":self.r.digest(pending),
+            "observed_sha256":self.r.digest(f.root/f.test),"reviewer":"fixture","provenance":"synthetic independent review",
+            "decision":"APPROVED","reason":"old bytes confirmed","evidence":evidence.name,
+            "evidence_sha256":self.r.digest(evidence)})
+        evidence.write_text("tampered",encoding="utf-8")
+        with self.assertRaisesRegex(ValueError,"missing or changed independent review evidence"):
+            self.a.recover(f.root,f.run,"change1","recovery.json")
+        self.assertTrue(pending.exists())
+        self.assertEqual((f.root/f.test).read_text(),f.old)
+
 
 if __name__=="__main__":
     unittest.main()

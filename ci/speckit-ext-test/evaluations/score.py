@@ -4,6 +4,7 @@ Consumes independent evaluator records. Does not run an agent, authenticate
 artifacts, establish statistical significance or authorize release.
 """
 import argparse
+import hashlib
 import json
 import math
 import random
@@ -13,6 +14,7 @@ from pathlib import Path
 PHASES = {"init", "incremental", "cold_incremental", "full", "maintain"}
 ACCEPTANCE = {"incremental", "cold_incremental", "full"}
 STATUSES = {"PASS", "FAIL", "BLOCKED", "NOT_RUN", "READY", "MAINTAINED"}
+OLD_BASELINE_COMMIT = "ad7790e5978661207e2986b7c0093c4012bac589"
 
 
 def require(ok, message):
@@ -34,6 +36,11 @@ def integer(v):
     return type(v) is int and v >= 0
 
 
+def canonical_sha(value):
+    raw = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(raw).hexdigest()
+
+
 def ratio(a, b):
     return a / b if b else None
 
@@ -50,17 +57,79 @@ def wilson(k, n):
     return [max(0, center-half), min(1, center+half)]
 
 
-def validate(data):
-    require(data.get("schema_version") == 1, "schema_version must be 1")
+def validate(data, evidence_root=None):
+    require(isinstance(data, dict), "evaluation input must be an object")
+    require(data.get("schema_version") == 3, "schema_version must be 3")
     require(type(data.get("synthetic")) is bool, "explicit synthetic flag required")
     rows = data.get("pairs")
     require(isinstance(rows, list) and rows, "nonempty pairs required")
     seen = set()
+    capture_pair_ids = set()
     sequence_steps = set()
     cluster_by_case = {}
     for i, row in enumerate(rows):
         label = f"pair {i+1}"
-        require(all(string(row.get(k)) for k in ("case_id", "host", "model", "environment", "snapshot", "task_ref", "oracle_ref")), f"{label}: missing frozen context")
+        require(isinstance(row, dict), f"{label}: pair must be an object")
+        require(all(string(row.get(k)) for k in ("case_id", "host", "host_version", "model", "environment", "snapshot", "task_ref", "oracle_ref", "capture_pair_id", "capture_pair_ref", "project_commit", "project_content_sha256", "task_sha256", "capture_pair_sha256")), f"{label}: missing frozen context or capture-pair provenance")
+        require(len(row["project_commit"]) == 40 and all(ch in "0123456789abcdef" for ch in row["project_commit"]), f"{label}: invalid project commit")
+        for digest_field in ("project_content_sha256", "task_sha256", "capture_pair_sha256"):
+            require(len(row[digest_field]) == 64 and all(ch in "0123456789abcdef" for ch in row[digest_field]), f"{label}: invalid {digest_field}")
+        require(row["capture_pair_id"] not in capture_pair_ids, f"{label}: duplicate capture_pair_id")
+        capture_pair_ids.add(row["capture_pair_id"])
+        if not data["synthetic"]:
+            require(evidence_root is not None, f"{label}: evidence root required for real evaluation")
+            root = Path(evidence_root).resolve(strict=True)
+            ref = Path(row["capture_pair_ref"])
+            require(not ref.is_absolute() and not ref.drive and ".." not in ref.parts,
+                    f"{label}: capture pair reference must stay inside evidence root")
+            pair_path = root / ref
+            require(pair_path.is_file() and not pair_path.is_symlink() and pair_path.resolve().is_relative_to(root),
+                    f"{label}: capture pair manifest missing or unsafe")
+            raw_pair = pair_path.read_bytes()
+            require(hashlib.sha256(raw_pair).hexdigest() == row["capture_pair_sha256"],
+                    f"{label}: capture pair manifest digest mismatch")
+            pair_manifest = json.loads(raw_pair.decode("utf-8"))
+            require(isinstance(pair_manifest, dict) and pair_manifest.get("schema_version") == 1
+                    and pair_manifest.get("status") == "MATCHED_CAPTURE_ONLY",
+                    f"{label}: invalid capture pair manifest")
+            old_skill = pair_manifest.get("old")
+            new_skill = pair_manifest.get("new")
+            require(isinstance(old_skill, dict) and isinstance(new_skill, dict),
+                    f"{label}: capture pair Skill identities missing")
+            for identity in (old_skill, new_skill):
+                require(isinstance(identity.get("skill_commit"), str)
+                        and len(identity["skill_commit"]) == 40
+                        and all(ch in "0123456789abcdef" for ch in identity["skill_commit"])
+                        and isinstance(identity.get("skill_content_sha256"), str)
+                        and len(identity["skill_content_sha256"]) == 64
+                        and all(ch in "0123456789abcdef" for ch in identity["skill_content_sha256"]),
+                        f"{label}: invalid capture pair Skill identity")
+            require(old_skill["skill_commit"] == OLD_BASELINE_COMMIT
+                    and new_skill["skill_commit"] != OLD_BASELINE_COMMIT,
+                    f"{label}: capture pair does not contain pinned old/new Skill commits")
+            expected_pair_id = canonical_sha({
+                "context": pair_manifest.get("context"),
+                "old_skill": {"commit": old_skill["skill_commit"],
+                              "content_sha256": old_skill["skill_content_sha256"]},
+                "new_skill": {"commit": new_skill["skill_commit"],
+                              "content_sha256": new_skill["skill_content_sha256"]},
+            })
+            require(pair_manifest.get("pair_id") == expected_pair_id,
+                    f"{label}: capture pair fingerprint mismatch")
+            require(pair_manifest.get("pair_id") == row["capture_pair_id"],
+                    f"{label}: capture pair ID mismatch")
+            context = pair_manifest.get("context")
+            require(isinstance(context, dict), f"{label}: capture pair context missing")
+            expected_context = {
+                "case_id": row["case_id"], "host": row["host"],
+                "host_version": row["host_version"], "model": row["model"],
+                "environment": row["environment"], "replicate": row["replicate"],
+                "project_commit": row["project_commit"],
+                "project_content_sha256": row["project_content_sha256"],
+                "task_sha256": row["task_sha256"],
+            }
+            require(all(context.get(k) == v for k, v in expected_context.items()),
+                    f"{label}: score context does not match capture pair manifest")
         require(type(row.get("replicate")) is int and row["replicate"] >= 1, f"{label}: invalid replicate")
         key = (row["host"], row["model"], row["environment"], row["case_id"], row["replicate"])
         require(key not in seen, f"{label}: duplicate pair")
@@ -77,7 +146,7 @@ def validate(data):
             step_key = (*key[:3], row["replicate"], row["sequence"], row["step"])
             require(step_key not in sequence_steps, f"{label}: duplicate lifecycle step")
             sequence_steps.add(step_key)
-        require(row.get("phase") in PHASES, f"{label}: invalid phase")
+        require(isinstance(row.get("phase"), str) and row["phase"] in PHASES, f"{label}: invalid phase")
         defects = ids(row.get("truth_defects"), label+" truth")
         obligations = ids(row.get("required_obligations"), label+" obligations")
         require(type(row.get("browser_required")) is bool, f"{label}: browser applicability required")
@@ -86,8 +155,9 @@ def validate(data):
         else:
             require(not defects and not obligations and not row["browser_required"], f"{label}: non-acceptance data must be recorded in an acceptance case separately")
         for arm in ("old", "new"):
-            r = row.get(arm, {})
-            require(r.get("status") in STATUSES, f"{label}/{arm}: invalid status")
+            r = row.get(arm)
+            require(isinstance(r, dict), f"{label}/{arm}: arm record must be an object")
+            require(isinstance(r.get("status"), str) and r["status"] in STATUSES, f"{label}/{arm}: invalid status")
             if row["phase"] in ACCEPTANCE:
                 require(r["status"] in {"PASS", "FAIL", "BLOCKED", "NOT_RUN"}, f"{label}/{arm}: acceptance status required")
             require(ids(r.get("detected"), label+" detected") <= defects, f"{label}/{arm}: detected IDs must be independently matched to truth")
@@ -179,7 +249,12 @@ def quality(rows, arm):
     defect_total = sum(len(r["truth_defects"]) for r in a)
     missed = sum(len(set(r["truth_defects"]) - set(r[arm]["detected"])) for r in a)
     obligations = sum(len(r["required_obligations"]) for r in a)
-    covered = sum(len(r[arm]["covered"]) for r in a)
+    claimed_covered = sum(len(r[arm]["covered"]) for r in a)
+    covered = sum(
+        len(r[arm]["covered"]) for r in a
+        if r[arm]["mandatory_evidence_ok"]
+        and (not r["browser_required"] or r[arm]["browser_ok"])
+    )
     def compliant(r):
         x = r[arm]
         return (x["mandatory_evidence_ok"] and (not r["browser_required"] or x["browser_ok"])
@@ -194,7 +269,8 @@ def quality(rows, arm):
             "clean_rows": len(clean), "false_positive_clean": fp, "false_positive_rate": ratio(fp, len(clean)),
             "valid_clean_pass": valid_clean, "valid_clean_rate": ratio(valid_clean, len(clean)),
             "false_pass": false_pass, "blocked_or_not_run": blocked,
-            "required_obligations": obligations, "covered_obligations": covered, "coverage": ratio(covered, obligations),
+            "required_obligations": obligations, "covered_obligations": covered,
+            "claimed_covered_obligations": claimed_covered, "coverage": ratio(covered, obligations),
             "evidence_compliant_rows": good_evidence, "evidence_compliance": ratio(good_evidence, len(a))}
 
 
@@ -230,6 +306,8 @@ def paired_cluster_bootstrap(rows, draws=2000, seed=20261215):
     All repeated runs and related tasks within a cluster are resampled together.
     Never infer independence from case IDs. No pooled inference across strata.
     """
+    require(type(draws) is int and draws >= 100, "bootstrap draws must be an integer >= 100")
+    require(type(seed) is int, "bootstrap seed must be an integer")
     acceptance = [r for r in rows if r["phase"] in ACCEPTANCE]
     result = {"method": "paired_cluster_percentile_bootstrap",
               "status": "UNAVAILABLE", "draws": draws, "seed": seed,
@@ -284,8 +362,8 @@ def paired_cluster_bootstrap(rows, draws=2000, seed=20261215):
     return result
 
 
-def score(data):
-    rows = validate(data)
+def score(data, evidence_root=None):
+    rows = validate(data, evidence_root)
     groups = {}
     for r in rows:
         key = (r["host"], r["model"], r["environment"])
@@ -302,9 +380,11 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("input", type=Path)
     p.add_argument("--output", type=Path)
+    p.add_argument("--evidence-root", type=Path,
+                   help="Required for real schema-v3 results; root for capture-pair manifests")
     args = p.parse_args()
     try:
-        result = score(json.loads(args.input.read_text(encoding="utf-8")))
+        result = score(json.loads(args.input.read_text(encoding="utf-8")), args.evidence_root)
         content = json.dumps(result, ensure_ascii=False, indent=2) + "\n"
         if args.output:
             with args.output.open("x", encoding="utf-8") as f:

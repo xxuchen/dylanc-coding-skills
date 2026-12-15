@@ -11,5 +11,7 @@
   "high_security_defects": 0,
   "design_evidence": "design.md",
   "review_evidence": "review.md",
+  "reviewer": "",
+  "provenance": "",
   "browser_reviewed": false
 }

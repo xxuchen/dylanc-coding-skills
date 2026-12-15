@@ -38,7 +38,7 @@ Web projects must execute real Playwright current-feature, impacted regression, 
 
 ## Autonomous test design
 
-Before final execution, inventory and review candidate tests, keep/improve/replace/merge/exclude with rationale, generate additional tests, and independently review the complete plan. Four required files are frozen with the plan. See [test design review](references/test-design.md). Existing run plans must be regenerated; initialization config is unchanged.
+Before final execution, inventory and review candidate tests, keep/improve/replace/merge/exclude with rationale, generate additional tests, and independently review the complete plan. Four required files are frozen with the plan. See [test design review](references/test-design.md). Existing run plans must be regenerated for any new execution; initialization config is unchanged. An already-frozen legacy plan may only be inspected through read-only `reuse-check` when it already has an original PASS and matching content identity; it cannot be run or gated again. Legacy evidence without that identity requires fresh verification.
 
 ## Prerequisites and artifacts
 
@@ -69,4 +69,4 @@ New strict PASS runs include an optional HEAD-independent content identity. The 
 
 ## Development and evaluation boundary
 
-See [development delivery and installation](../../docs/speckit-ext-test/v0.5.0/25_候选版本安装升级与开发交付.md) and [phase-5 protocol](../../docs/speckit-ext-test/v0.5.0/24_阶段5评测启动与验收清单.md). The original 116 requirements remain a historical traceability baseline. The user-approved scope is now the 12 core capabilities and unchanged original quality/measurement goals; see the latest convergence record in the development archive. The 80% Token reduction and 95% missed-defect reduction remain unmeasured until independent real paired evaluations. No automatic release, migration of frozen evidence or hidden-truth disclosure.
+See [development delivery and installation](../../docs/speckit-ext-test/v0.5.0/25_候选版本安装升级与开发交付.md) and [phase-5 protocol](../../docs/speckit-ext-test/v0.5.0/24_阶段5评测启动与验收清单.md). The original 116 requirements remain a historical traceability baseline. The user-approved scope is now the 12 core capabilities and unchanged original quality/measurement goals; see [the unified six-stage baseline and release gates](../../docs/speckit-ext-test/v0.5.0/29_六阶段开发基线与发布门禁统一.md). The 80% Token reduction and 95% missed-defect reduction remain unmeasured until independent real paired evaluations. No automatic release, migration of frozen evidence or hidden-truth disclosure.

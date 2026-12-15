@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 3,
   "synthetic": true,
   "pairs": [
     {
@@ -50,7 +50,14 @@
         "usage_ref": "synthetic-only:usage",
         "wall_ms": 100,
         "interventions": 0
-      }
+      },
+      "capture_pair_id": "synthetic-only:pair-defect",
+      "capture_pair_ref": "synthetic-only:pair",
+      "host_version": "SYNTHETIC",
+      "project_commit": "1111111111111111111111111111111111111111",
+      "project_content_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "task_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "capture_pair_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
     },
     {
       "case_id": "clean",
@@ -96,7 +103,14 @@
         "usage_ref": "synthetic-only:usage",
         "wall_ms": 100,
         "interventions": 0
-      }
+      },
+      "capture_pair_id": "synthetic-only:pair-clean",
+      "capture_pair_ref": "synthetic-only:pair",
+      "host_version": "SYNTHETIC",
+      "project_commit": "1111111111111111111111111111111111111111",
+      "project_content_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "task_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "capture_pair_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
     }
   ]
 }

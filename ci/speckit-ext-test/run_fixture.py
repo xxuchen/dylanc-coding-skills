@@ -18,7 +18,7 @@ SKILL = HERE.parents[1] / "skills/speckit-ext-test"
 SETUP = SKILL / "scripts/setup.py"
 VERIFY = SKILL / "scripts/verify.py"
 sys.path.insert(0, str(SKILL / "tests"))
-from design_fixture import prepare_design
+from design_fixture import prepare_design, approve_fixture_quality
 CASES = {
     "healthy": ("none", "PASS", 0),
     "ui_defect": ("ui", "FAIL", 1),
@@ -109,7 +109,8 @@ def fixture(name, fault, expected, code, output):
             regression = ref("test_existing_order_regression") + ref("test_browser_related")
             exploratory = ref("test_browser_exploratory")
             plan = {"target": "CI synthetic fixture: " + name, "baseline": "fixture commit",
-                    "environment": "loopback development HTTP and SQLite reused for test checks", "requirements": {
+                    "environment": "loopback development HTTP and SQLite reused for test checks",
+                    "core_workflow": True, "requirements": {
                         "FR-001": ref("missing_case") if name == "missing_mapping" else browser,
                         "FR-002": api, "FR-003": invalid},
                     "scenarios": {"SC-001": browser, "SC-002": invalid + exploratory, "SC-003": regression},
@@ -148,6 +149,10 @@ def fixture(name, fault, expected, code, output):
             if name == "invalid_browser_trace":
                 # Passing JUnit must not override a missing planned response.
                 browser_cases[0]["api_requests"][0]["status"] = 202
+            # This application fixture validates execution/browser/DB gates,
+            # not coverage or mutation tooling. Record explicit synthetic
+            # inapplicability rather than silently omitting core metrics.
+            approve_fixture_quality(run, plan)
             put(run / "plan.json", plan)
             prepare_design(root, run, plan, "spec.md")
             review = dict.fromkeys(("independent_design", "independent_review", "scope_complete",
@@ -164,6 +169,15 @@ def fixture(name, fault, expected, code, output):
             if name != "missing_job":
                 command(root, VERIFY, "run", "--run-id", name, "--job", "e2e", env=env,
                         expected=1 if fault != "none" else 0)
+                # Simulate a distinct post-execution reviewer artifact. This is
+                # synthetic gate-mechanics evidence, not a real independent review.
+                (run / "final-review.md").write_text(
+                    "SYNTHETIC CI fixture only; post-execution review mechanics, no real reviewer claim.\\n",
+                    encoding="utf-8")
+                review.update(reviewer="fixture-final-reviewer",
+                              provenance="SYNTHETIC post-execution CI fixture only",
+                              review_evidence="final-review.md")
+                put(run / "review.json", review)
             command(root, VERIFY, "gate", "--run-id", name, env=env, expected=code)
             result = json.loads((run / "gate.json").read_text(encoding="utf-8"))
             assert result["status"] == expected, result

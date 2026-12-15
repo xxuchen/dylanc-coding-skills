@@ -64,6 +64,40 @@ def closure(rows, seeds, reverse=False):
     return seen
 
 
+
+def dependency_cycles(rows):
+    """Return deterministic cyclic dependency groups without recursion limits."""
+    graph = {key: set(row["depends_on"]) for key, row in rows.items()}
+    state = {}
+    cycles = set()
+
+    for start in sorted(graph):
+        if state.get(start, 0) != 0:
+            continue
+        path = [start]
+        positions = {start: 0}
+        state[start] = 1
+        pending = [(start, iter(sorted(graph[start])))]
+        while pending:
+            node, neighbors = pending[-1]
+            try:
+                neighbor = next(neighbors)
+            except StopIteration:
+                pending.pop()
+                path.pop()
+                positions.pop(node, None)
+                state[node] = 2
+                continue
+            status = state.get(neighbor, 0)
+            if status == 0:
+                state[neighbor] = 1
+                positions[neighbor] = len(path)
+                path.append(neighbor)
+                pending.append((neighbor, iter(sorted(graph[neighbor]))))
+            elif status == 1:
+                cycles.add(tuple(sorted(path[positions[neighbor]:])))
+    return [list(group) for group in sorted(cycles)]
+
 def query(root, target, base=None):
     rows = load(root)
     selected = set(rows) if target == "all" else {
@@ -74,6 +108,7 @@ def query(root, target, base=None):
     direct = {i for i, row in rows.items() if changed & set(row["sources"])}
     affected = closure(rows, direct, reverse=True)
     context = closure(rows, selected | affected)
+    cycles = [cycle for cycle in dependency_cycles(rows) if set(cycle) & context]
     hashes = {}
     result = []
     stale = set()
@@ -109,6 +144,8 @@ def query(root, target, base=None):
         unresolved.append("unmapped changes need actual classification")
     if any(r.CONTRACT.search(path) for path in changed):
         unresolved.append("shared contract/config/security/schema changes need broader review")
+    if cycles:
+        unresolved.append("cyclic feature dependencies require actual boundary review")
     if any(item["unknowns"] for item in result):
         unresolved.append("recorded unknown dependency or operation")
     return {"status": "REVIEW_REQUIRED", "coverage": "UNKNOWN",
@@ -116,7 +153,7 @@ def query(root, target, base=None):
             "direct_changes": sorted(direct), "regression_candidates": sorted(selected | affected),
             "context_only": sorted(context - selected - affected),
             "uninspected_candidates": sorted(affected - context),
-            "unmapped_paths": sorted(changed - mapped), "review_reasons": unresolved,
+            "dependency_cycles": cycles, "unmapped_paths": sorted(changed - mapped), "review_reasons": unresolved,
             "records": result,
             "note": "Advisory only. SOURCE_MATCH is a reusable reading lead, not approval, complete scope or PASS. Inspect actual Spec, new paths, dependencies and risks; broaden or block unresolved material impact. Always execute current tests."}
 
@@ -139,7 +176,7 @@ def main():
         else:
             k.require(bool(args.target), "supply exact target or all")
             value = query(root, args.target, args.base)
-            for key in ("records", "unmapped_paths"):
+            for key in ("records", "unmapped_paths", "dependency_cycles"):
                 value[key] = k.page(value[key], args.limit, args.offset)
         print(json.dumps(value, ensure_ascii=True, indent=2))
         return 0

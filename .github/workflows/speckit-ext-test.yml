@@ -81,3 +81,72 @@ jobs:
           path: ci-evidence/
           if-no-files-found: warn
           retention-days: 14
+
+  package:
+    name: Installable Skill package
+    needs: [self-test, runtime]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Build and verify versioned install package
+        env:
+          SOURCE_COMMIT: ${{ github.sha }}
+        run: |
+          python - <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+          from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
+
+          root = Path("skills/speckit-ext-test")
+          if not (root / "SKILL.md").is_file():
+              raise SystemExit("SKILL.md missing")
+          files = sorted(p for p in root.rglob("*") if p.is_file() and not p.is_symlink())
+          if any(p.is_symlink() for p in root.rglob("*")):
+              raise SystemExit("symlink in install package")
+          manifest = {
+              "name": "speckit-ext-test",
+              "version": "0.5.0-dev",
+              "source_commit": os.environ["SOURCE_COMMIT"],
+              "files": [
+                  {"path": p.relative_to(root).as_posix(),
+                   "sha256": hashlib.sha256(p.read_bytes()).hexdigest()}
+                  for p in files
+              ],
+          }
+          output = Path("dist/speckit-ext-test-v0.5.0-dev.zip")
+          output.parent.mkdir(parents=True, exist_ok=True)
+          with ZipFile(output, "w", compression=ZIP_DEFLATED, compresslevel=9) as archive:
+              for p in files:
+                  info = ZipInfo("speckit-ext-test/" + p.relative_to(root).as_posix(),
+                                 date_time=(2020, 1, 1, 0, 0, 0))
+                  info.compress_type = ZIP_DEFLATED
+                  info.external_attr = 0o100644 << 16
+                  archive.writestr(info, p.read_bytes())
+              info = ZipInfo("speckit-ext-test/BUILD-MANIFEST.json",
+                             date_time=(2020, 1, 1, 0, 0, 0))
+              info.compress_type = ZIP_DEFLATED
+              info.external_attr = 0o100644 << 16
+              archive.writestr(info, json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
+          with ZipFile(output) as archive:
+              if archive.testzip() is not None:
+                  raise SystemExit("package ZIP integrity check failed")
+              names = set(archive.namelist())
+              if "speckit-ext-test/SKILL.md" not in names:
+                  raise SystemExit("package does not contain SKILL.md")
+              if "speckit-ext-test/BUILD-MANIFEST.json" not in names:
+                  raise SystemExit("package manifest missing")
+          print(f"Package: {output}")
+          print(f"SHA256: {hashlib.sha256(output.read_bytes()).hexdigest()}")
+          print(f"Files: {len(files)}")
+          PY
+      - name: Upload installable Skill package
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: speckit-ext-test-v0.5.0-dev
+          path: dist/speckit-ext-test-v0.5.0-dev.zip
+          if-no-files-found: error
+          retention-days: 30

@@ -87,11 +87,94 @@ class FeatureIndexTests(unittest.TestCase):
         self.assertIn("quote.py", next(r for r in data["records"] if r["id"] == "quote")["changed_sources"])
         self.assertTrue(self.query("missing")["review_reasons"])
 
+
+    def test_dependency_cycle_is_reported_as_unresolved(self):
+        self.rows[0]["depends_on"] = ["shared"]
+        self.rows[3]["depends_on"] = ["quote"]
+        self.save()
+        data = self.query()
+        self.assertEqual(data["dependency_cycles"], [["quote", "shared"]])
+        self.assertTrue(any("cyclic feature dependencies" in x for x in data["review_reasons"]))
+        self.assertEqual(data["status"], "REVIEW_REQUIRED")
+
+    def test_acyclic_index_reports_no_dependency_cycles(self):
+        data = self.query()
+        self.assertEqual(data["dependency_cycles"], [])
+
+    def test_unrelated_dependency_cycle_does_not_pollute_target_review(self):
+        self.rows[0]["depends_on"] = ["shared"]
+        self.rows[3]["depends_on"] = ["quote"]
+        self.save()
+        data = self.query("tracking")
+        self.assertEqual(data["dependency_cycles"], [])
+        self.assertFalse(any("cyclic feature dependencies" in x for x in data["review_reasons"]))
+
+    def test_deep_dependency_graph_does_not_use_python_recursion(self):
+        rows = {}
+        size = 1500
+        for i in range(size):
+            rows[str(i)] = {"depends_on": [str(i + 1)] if i + 1 < size else ["0"]}
+        self.assertEqual(f.dependency_cycles(rows), [sorted(str(i) for i in range(size))])
+
+    def test_changed_consumer_does_not_mark_its_prerequisite_as_affected(self):
+        self.change("order.py")
+        data = self.query("order")
+        self.assertEqual(data["direct_changes"], ["order"])
+        self.assertEqual(data["regression_candidates"], ["order"])
+        states = {row["id"]: row["state"] for row in data["records"]}
+        self.assertEqual(states["order"], "REVIEW_CHANGED")
+        self.assertEqual(states["quote"], "SOURCE_MATCH")
+        self.assertEqual(states["shared"], "SOURCE_MATCH")
+
+    def test_ambiguous_feature_name_requires_review(self):
+        path = "quote_alt.py"
+        (self.root / path).write_text("alternate quote\\n", encoding="utf-8")
+        self.rows.append({"id": "quote-alt", "name": "quote", "sources": {
+            path: f.source_hash(self.root, path)}, "tests": [], "depends_on": []})
+        self.save()
+        data = self.query("quote")
+        self.assertEqual(data["selected"], ["quote", "quote-alt"])
+        self.assertTrue(any("ambiguous target" in x for x in data["review_reasons"]))
+        self.assertEqual(data["status"], "REVIEW_REQUIRED")
+
+    def test_unknown_dependency_reference_rejected(self):
+        self.rows[0]["depends_on"] = ["missing-feature"]
+        self.save()
+        with self.assertRaisesRegex(ValueError, "unknown/self dependency"):
+            self.query()
+
+    def test_disconnected_dependency_cycles_are_deterministic(self):
+        rows = {
+            "d": {"depends_on": ["c"]},
+            "c": {"depends_on": ["d"]},
+            "b": {"depends_on": ["a"]},
+            "a": {"depends_on": ["b"]},
+        }
+        self.assertEqual(f.dependency_cycles(rows), [["a", "b"], ["c", "d"]])
+
     def test_all_and_unsafe_source(self):
         self.assertEqual(len(self.query("all")["regression_candidates"]), 5)
         self.rows[0]["sources"]["../outside"] = "a" * 64
         self.save()
         with self.assertRaises(ValueError):
+            self.query()
+
+    def test_noncanonical_source_path_alias_is_rejected(self):
+        self.rows[0]["sources"]["./quote.py"] = self.rows[0]["sources"].pop("quote.py")
+        self.save()
+        with self.assertRaisesRegex(ValueError, "unsafe relative path"):
+            self.query()
+
+    def test_duplicate_dependency_edges_are_rejected(self):
+        self.rows[0]["depends_on"] = ["shared", "shared"]
+        self.save()
+        with self.assertRaisesRegex(ValueError, "invalid feature list: depends_on"):
+            self.query()
+
+    def test_invalid_notes_metadata_is_rejected(self):
+        self.rows[0]["notes"] = {"unexpected": "object"}
+        self.save()
+        with self.assertRaisesRegex(ValueError, "invalid bounded metadata"):
             self.query()
 
 

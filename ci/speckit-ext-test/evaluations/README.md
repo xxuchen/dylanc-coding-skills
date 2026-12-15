@@ -9,7 +9,7 @@ From the repository root, with Python 3.10+ and Git:
     python -m unittest discover -s ci/speckit-ext-test/evaluations -v
     python ci/speckit-ext-test/evaluations/score.py ci/speckit-ext-test/evaluations/sample_results.json
 
-The sample is synthetic and cannot establish release readiness. The existing Skill CI and runtime fixtures remain mandatory.
+The sample uses score-input schema v3 and is synthetic; it cannot establish release readiness. Every scored pair must carry the `capture_pair_id` and `capture_pair_ref` produced by the pairing check. The existing Skill CI and runtime fixtures remain mandatory.
 
 ## Capture a baseline
 
@@ -18,7 +18,45 @@ Use a separate fresh detached checkout of the pinned old Skill, a fresh isolated
     git worktree add --detach $OldCheckout ad7790e5978661207e2986b7c0093c4012bac589
     python ci/speckit-ext-test/evaluations/baseline.py capture --arm old --skill-root $OldCheckout --project-root $ProjectCheckout --project-commit $ProjectCommit --host $HostName --host-version $HostVersion --model $Model --environment $EnvironmentId --case-id $CaseId --replicate 1 --task $TaskFile --output $Manifest
 
-The capture command rejects dirty checkouts, hidden index flags, untracked and ignored inputs in the captured scope, and unsupported tracked symlinks/submodules. It records the commit and actual tracked-byte digest. It does not install the Skill or establish which runtime the host loads. The independent evaluator must verify the installed Skill bytes against the manifest, environment identity, allowed operations and isolated state. Keep outputs outside the captured checkouts; use explicit project fixture setup after capture. Candidate capture uses --arm new and --skill-commit with the frozen candidate commit.
+The capture command rejects dirty checkouts, hidden index flags, untracked and ignored inputs in the captured scope, and unsupported tracked symlinks/submodules. It records the commit and actual tracked-byte digest. It does not install the Skill or establish which runtime the host loads. Verify the copied installation against the frozen manifest before running:
+
+    python ci/speckit-ext-test/evaluations/baseline.py verify-install --source-root $SkillCheckout --install-root $InstalledSkillDirectory --manifest $Manifest --output $InstallCheck
+
+The verifier compares the complete installed file set and bytes with the clean captured Git checkout. It rejects missing/extra files, symlinks and byte drift. `MATCHED_NOT_HOST_LOAD_PROVEN` confirms only the supplied directory bytes; the evaluator must still confirm the host actually discovers and loads that exact path, plus environment identity, allowed operations and isolated state. Keep outputs outside the captured checkouts; use explicit project fixture setup after capture. Candidate capture uses --arm new and --skill-commit with the frozen candidate commit.
+
+
+## Verify old/new captures are a matched pair
+
+After creating one pre-run capture manifest for each arm, validate that the two
+runs use the same project commit and tracked-content digest, task digest,
+host/version, model, environment, case ID, and replicate. The old arm must be
+the pinned commit and the new arm must be a distinct candidate.
+
+    python ci/speckit-ext-test/evaluations/pairing.py --old $OldManifest --new $NewManifest --output $PairManifest
+
+The output status is `MATCHED_CAPTURE_ONLY`. Copy its `pair_id` into the score row as `capture_pair_id`, and retain a resolvable `capture_pair_ref` to this pair manifest. The scorer rejects missing or duplicate pair IDs. For real score files, it also validates the pair-manifest file, SHA-256 and captured context under `--evidence-root`. It proves that the recorded
+capture fields agree; it does not prove that the host loaded the recorded Skill,
+that sessions/memory/cache/tools were isolated, or that the task and evidence
+are authentic. Those checks remain the independent evaluator's responsibility.
+The pair record never authorizes release. A mismatch exits nonzero and writes no
+output. Run the pairing regression tests with the evaluation test suite.
+
+## Score input schema v3
+
+Each row must include unique `capture_pair_id`, relative `capture_pair_ref`, `capture_pair_sha256`, host version, project commit/content digest, and task digest. For real results, run the scorer with `--evidence-root $EvidenceDir`; it verifies the referenced manifest exists inside that root, matches its SHA-256, pinned old/new Skill identities and canonical pair fingerprint, and has the same host/model/environment/case/replicate/project/task context as the score row. Older schema-v1/v2 score files must be reviewed and migrated before use; do not silently treat them as v3.
+
+For each real score row, use the exact pair-manifest file under the evidence root,
+copy its `pair_id`, and record its SHA-256:
+
+    (Get-FileHash $PairManifest -Algorithm SHA256).Hash.ToLower()
+
+Then run:
+
+    python ci/speckit-ext-test/evaluations/score.py $ActualResults --evidence-root $EvidenceDir
+
+The scorer validates file containment, manifest digest, pinned old/new Skill identities, canonical pair fingerprint, pair ID, and captured host/model/environment/case/replicate/project/task context. It still cannot
+prove that the host actually loaded the Skill or that hidden truth and usage
+events were independently produced.
 
 ## Token evidence
 
@@ -43,3 +81,16 @@ Each arm may also supply `resources` with `cpu_ms`, `peak_rss_bytes`, `asset_byt
 An independent evaluator may add a nonempty `cluster_id` to each acceptance pair before running the experiment. Register clusters so all related tasks/replicates within a project or dependent task family are resampled together. Use the same cluster ID for each replicate of a case. Do not invent independent clusters after seeing the results. The scorer does not infer cluster independence from case IDs or verify preregistration.
 
 Each host/model/environment stratum now reports `paired_cluster_uncertainty`: fixed-seed paired percentile bootstrap with 2,000 resamples, defect-bearing cluster count, marginal old/new miss-rate intervals, paired difference, ratio (only if every draw has a nonzero old-arm miss rate), and the target contrast new minus old/20. No pooled inference across strata. Missing cluster IDs, fewer than two defect-bearing clusters, or zero observed misses in either arm produce UNAVAILABLE; zero-event samples require an appropriate independent analysis rather than a degenerate interval. Results are exploratory, not a release criterion or a significance claim. Independent review of sample adequacy, actual dependency structure, preregistration and zero-event uncertainty remains required.
+
+
+## Stage-0 development verification (2026-12-15)
+
+The evaluation infrastructure currently contains 81 standard-library unit tests:
+
+- `test_baseline.py`: 17 tests for pinned checkout capture and raw usage evidence normalization.
+- `test_pairing.py`: 17 tests for old/new capture matching, deterministic pair identity and failure behavior.
+- `test_score.py`: 47 tests for provenance validation, metric denominators, missing data, lifecycle costs and exploratory cluster uncertainty.
+
+The initial 79-test suite passed on Ubuntu 24.04 and Windows, each with Python 3.10 and 3.12. Two additional negative tests now verify that claimed coverage without valid mandatory evidence or a required browser pass is excluded from effective coverage. The updated 81-test suite passed in the latest full CI. This is a development verification result only. It does not establish real Agent quality, independent hidden-oracle validity, actual host Token completeness, or release readiness.
+
+Final full CI after the coverage correction: [run 49503178774](https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49503178774). All six jobs passed. The 302 Skill tests and 81 evaluation tests passed in all four OS/Python combinations; both Windows and Ubuntu runtime fixture jobs passed.

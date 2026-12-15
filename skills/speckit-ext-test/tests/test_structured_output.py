@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import design_docs
 import report
 import verify
-from design_fixture import prepare_design
+from design_fixture import prepare_design, approve_fixture_quality
 
 
 class OutputTests(unittest.TestCase):
@@ -29,10 +29,12 @@ class OutputTests(unittest.TestCase):
         self.xml_text = '<testsuite tests="1"><testcase classname="Demo" name="works"/></testsuite>'
         refs=[{"job":"api","case":"Demo::works"}]
         self.plan={"target":"fixture","baseline":"fixture","environment":"isolated synthetic",
+                   "core_workflow":True,
                    "requirements":{"R":refs},"scenarios":{"S":refs},"regressions":{"G":refs},
                    "jobs":[{"id":"api","cwd":".","timeout":30,"junit":"api.xml",
                             "argv":[sys.executable,"-c","from pathlib import Path; Path("+repr(str(self.xml))+").write_text("+repr(self.xml_text)+", encoding='utf-8'); print('fixture log')"]}],
                    "metrics":{},"browser":{"required":False,"reason":"synthetic non-Web"}}
+        approve_fixture_quality(self.run,self.plan)
         self.data=prepare_design(self.root,self.run,self.plan,"spec.md")
         self.data["documentation"]={k:"synthetic "+k for k in (
             "scope","test_data","impact","risks","applicability","tools","browser_mode","review_scope")}
@@ -63,12 +65,24 @@ class OutputTests(unittest.TestCase):
         self.assertEqual(p.returncode,0,p.stderr)
         return p
 
+    def final_review(self):
+        # Synthetic post-execution evidence for gate mechanics only.
+        (self.run/"final-review.md").write_text(
+            "SYNTHETIC post-execution review fixture; no real independent reviewer claim.",
+            encoding="utf-8")
+        review=json.loads((self.run/"review.json").read_text(encoding="utf-8"))
+        review.update(reviewer="fixture-final-reviewer",
+                      provenance="SYNTHETIC post-execution CI fixture only",
+                      review_evidence="final-review.md")
+        self.put("review.json",review)
+
     def finish(self, run_job=True):
         self.materialize()
         self.assertEqual(self.call("verify.py","freeze").returncode,0)
         if run_job:
             p=self.call("verify.py","run","--job","api")
             self.assertEqual(p.returncode,0,p.stderr)
+            self.final_review()
         return self.call("verify.py","gate")
 
     def test_mappings_match(self):
@@ -149,6 +163,7 @@ class OutputTests(unittest.TestCase):
         self.assertTrue((self.run/"api.result.json").exists())
         self.assertFalse((self.run/"gate.json").exists())
         self.assertEqual(self.call("report.py","execute").returncode,2)
+        self.final_review()
         self.assertEqual(self.call("report.py","gate").returncode,0)
 
     def test_execute_retains_failure_and_runs_other_mandatory_job(self):
@@ -174,6 +189,7 @@ class OutputTests(unittest.TestCase):
         self.materialize()
         self.assertEqual(self.call("verify.py","freeze").returncode,0)
         self.assertEqual(self.call("verify.py","run","--job","api").returncode,0)
+        self.final_review()
         p=self.call("report.py","gate")
         self.assertEqual(p.returncode,0,p.stderr)
         d=json.loads(p.stdout)
