@@ -393,6 +393,17 @@ class Stage3Tests(unittest.TestCase):
         with self.assertRaises(ValueError):
             a.binding(self.root,self.run,self.make_plan())
 
+    def test_tracked_managed_catalog_deletion_cannot_fall_back(self):
+        (self.root/k.CATALOG).unlink()
+        with self.assertRaisesRegex(ValueError,"managed catalog missing from worktree"):
+            a.binding(self.root,self.run,self.make_plan())
+
+    def test_unsupported_managed_catalog_version_is_rejected(self):
+        self.data["schema_version"]=2
+        self.save_catalog()
+        with self.assertRaisesRegex(ValueError,"unsupported catalog version"):
+            self.model()
+
     def test_binding_binds_ignored_file(self):
         plan=self.make_plan()
         self.bind(plan)
