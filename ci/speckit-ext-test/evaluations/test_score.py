@@ -177,6 +177,22 @@ class Tests(unittest.TestCase):
         self.assertEqual(q["covered_obligations"],2)
         self.assertAlmostEqual(q["coverage"],2/3)
 
+    def test_coverage_requires_mandatory_evidence(self):
+        d=example()
+        d["pairs"][0]["new"]["mandatory_evidence_ok"]=False
+        q=self.get(d)["quality"]["new"]
+        self.assertEqual(q["claimed_covered_obligations"],2)
+        self.assertEqual(q["covered_obligations"],1)
+        self.assertEqual(q["coverage"],0.5)
+
+    def test_coverage_requires_browser_pass_when_applicable(self):
+        d=example()
+        d["pairs"][0]["new"]["browser_ok"]=False
+        q=self.get(d)["quality"]["new"]
+        self.assertEqual(q["claimed_covered_obligations"],2)
+        self.assertEqual(q["covered_obligations"],1)
+        self.assertEqual(q["coverage"],0.5)
+
     def test_zero_metric_denominators_remain_null(self):
         d=example()
         for row in d["pairs"]:
