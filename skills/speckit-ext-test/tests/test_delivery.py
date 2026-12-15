@@ -47,11 +47,13 @@ class DeliveryTests(unittest.TestCase):
         source=Path(__file__).resolve().parents[1]
         skill=(source/"SKILL.md").read_text(encoding="utf-8")
         core=(source/"references"/"core-workflow.md").read_text(encoding="utf-8")
+        legacy=(source/"references"/"maintenance.md").read_text(encoding="utf-8")
         self.assertIn("New lightweight projects",skill)
         self.assertIn("bare `maintain` is equivalent to `maintain all`",skill)
         self.assertIn("Do not invoke `scripts/maintain.py`",skill)
         self.assertIn("maintain all",core)
         self.assertIn("legacy managed-catalog maintenance contract",core)
+        self.assertIn("Legacy managed-catalog path only",legacy)
 
     def test_ascii_console_preserves_chinese_json_values(self):
         source=Path(__file__).resolve().parents[1]

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Explicit project knowledge maintenance, current evidence verification and history.
+"""Legacy managed-catalog maintenance, current evidence verification and history.
+New lightweight projects use core-workflow.py/feature-index, not this catalog-bound CLI.
 No business edits, automatic approvals, inferred defect diagnoses or new acceptance PASS.
 """
 import argparse
