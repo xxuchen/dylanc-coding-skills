@@ -101,6 +101,14 @@ class FeatureIndexTests(unittest.TestCase):
         data = self.query()
         self.assertEqual(data["dependency_cycles"], [])
 
+    def test_unrelated_dependency_cycle_does_not_pollute_target_review(self):
+        self.rows[0]["depends_on"] = ["shared"]
+        self.rows[3]["depends_on"] = ["quote"]
+        self.save()
+        data = self.query("tracking")
+        self.assertEqual(data["dependency_cycles"], [])
+        self.assertFalse(any("cyclic feature dependencies" in x for x in data["review_reasons"]))
+
     def test_deep_dependency_graph_does_not_use_python_recursion(self):
         rows = {}
         size = 1500
