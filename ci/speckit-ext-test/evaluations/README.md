@@ -41,6 +41,20 @@ output. Run the pairing regression tests with the evaluation test suite.
 
 Each row must include unique `capture_pair_id`, relative `capture_pair_ref`, `capture_pair_sha256`, host version, project commit/content digest, and task digest. For real results, run the scorer with `--evidence-root $EvidenceDir`; it verifies the referenced manifest exists inside that root, matches its SHA-256 and pair ID, and has the same host/model/environment/case/replicate/project/task context as the score row. Older schema-v1/v2 score files must be reviewed and migrated before use; do not silently treat them as v3.
 
+For each real score row, use the exact pair-manifest file under the evidence root,
+copy its `pair_id`, and record its SHA-256:
+
+    (Get-FileHash $PairManifest -Algorithm SHA256).Hash.ToLower()
+
+Then run:
+
+    python ci/speckit-ext-test/evaluations/score.py $ActualResults --evidence-root $EvidenceDir
+
+The scorer validates file containment, manifest digest, pair ID, and captured
+host/model/environment/case/replicate/project/task context. It still cannot
+prove that the host actually loaded the Skill or that hidden truth and usage
+events were independently produced.
+
 ## Token evidence
 
 Normalize native host exports to a JSON ledger (the host-specific export and normalization must be reviewed; no guessed field mapping). Include schema_version=1, complete (boolean), review_ref, expected_call_ids (unique call IDs including child agents/retries) and events. Each event has call_id, session_id, input_tokens, output_tokens, raw_ref (relative file inside evidence directory), raw_sha256. Input/output counts must already include their respective cache/reasoning subcounts without double counting. If a host cannot provide complete usage, set complete=false and preserve evidence of that limitation. Keep raw logs local and sanitized according to project policy.
