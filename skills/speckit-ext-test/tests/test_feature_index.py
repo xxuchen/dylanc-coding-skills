@@ -87,6 +87,20 @@ class FeatureIndexTests(unittest.TestCase):
         self.assertIn("quote.py", next(r for r in data["records"] if r["id"] == "quote")["changed_sources"])
         self.assertTrue(self.query("missing")["review_reasons"])
 
+
+    def test_dependency_cycle_is_reported_as_unresolved(self):
+        self.rows[0]["depends_on"] = ["shared"]
+        self.rows[3]["depends_on"] = ["quote"]
+        self.save()
+        data = self.query()
+        self.assertEqual(data["dependency_cycles"], [["quote", "shared"]])
+        self.assertTrue(any("cyclic feature dependencies" in x for x in data["review_reasons"]))
+        self.assertEqual(data["status"], "REVIEW_REQUIRED")
+
+    def test_acyclic_index_reports_no_dependency_cycles(self):
+        data = self.query()
+        self.assertEqual(data["dependency_cycles"], [])
+
     def test_all_and_unsafe_source(self):
         self.assertEqual(len(self.query("all")["regression_candidates"]), 5)
         self.rows[0]["sources"]["../outside"] = "a" * 64
