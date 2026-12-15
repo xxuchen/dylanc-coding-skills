@@ -435,7 +435,7 @@ class Stage3Tests(unittest.TestCase):
         prepare_design(self.root,self.run,plan,"specs/quote/spec.md")
         r.write_new(self.run/"plan.json",plan)
         review=dict.fromkeys(verify.CHECKS,True)
-        review.update(blocking_defects=0,high_security_defects=0,design_evidence="design.md",review_evidence="review.md")
+        review.update(blocking_defects=0,high_security_defects=0,design_evidence="design.md",review_evidence="review.md",\n                       reviewer="fixture-final-reviewer",provenance="SYNTHETIC separate post-execution review fixture")
         r.write_new(self.run/"review.json",review)
         for name in ("design.md","review.md"):
             (self.run/name).write_text("Synthetic evidence only",encoding="utf-8")
