@@ -64,11 +64,38 @@ def closure(rows, seeds, reverse=False):
     return seen
 
 
+
+def dependency_cycles(rows):
+    """Return deterministic cyclic dependency groups; never silently trust them."""
+    graph = {key: set(row["depends_on"]) for key, row in rows.items()}
+    state = {}
+    stack = []
+    cycles = set()
+
+    def visit(node):
+        state[node] = 1
+        stack.append(node)
+        for neighbor in sorted(graph[node]):
+            status = state.get(neighbor, 0)
+            if status == 0:
+                visit(neighbor)
+            elif status == 1:
+                start = stack.index(neighbor)
+                cycles.add(tuple(sorted(set(stack[start:]))))
+        stack.pop()
+        state[node] = 2
+
+    for node in sorted(graph):
+        if state.get(node, 0) == 0:
+            visit(node)
+    return [list(group) for group in sorted(cycles)]
+
 def query(root, target, base=None):
     rows = load(root)
     selected = set(rows) if target == "all" else {
         i for i, row in rows.items() if target in (i, row["name"])}
     delta = r.git_changes(root, base)
+    cycles = dependency_cycles(rows)
     changed = set(delta["changes"]) - {INDEX}
     mapped = set().union(*(set(row["sources"]) for row in rows.values()))
     direct = {i for i, row in rows.items() if changed & set(row["sources"])}
@@ -109,6 +136,8 @@ def query(root, target, base=None):
         unresolved.append("unmapped changes need actual classification")
     if any(r.CONTRACT.search(path) for path in changed):
         unresolved.append("shared contract/config/security/schema changes need broader review")
+    if cycles:
+        unresolved.append("cyclic feature dependencies require actual boundary review")
     if any(item["unknowns"] for item in result):
         unresolved.append("recorded unknown dependency or operation")
     return {"status": "REVIEW_REQUIRED", "coverage": "UNKNOWN",
@@ -116,7 +145,7 @@ def query(root, target, base=None):
             "direct_changes": sorted(direct), "regression_candidates": sorted(selected | affected),
             "context_only": sorted(context - selected - affected),
             "uninspected_candidates": sorted(affected - context),
-            "unmapped_paths": sorted(changed - mapped), "review_reasons": unresolved,
+            "dependency_cycles": cycles, "unmapped_paths": sorted(changed - mapped), "review_reasons": unresolved,
             "records": result,
             "note": "Advisory only. SOURCE_MATCH is a reusable reading lead, not approval, complete scope or PASS. Inspect actual Spec, new paths, dependencies and risks; broaden or block unresolved material impact. Always execute current tests."}
 
