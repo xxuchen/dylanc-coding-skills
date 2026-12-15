@@ -152,6 +152,11 @@ class BaselineTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "does not match capture manifest"):
             verify_install(self.repo, install, manifest)
 
+    def test_install_non_object_manifest_rejected(self):
+        _, install = self.install_fixture()
+        with self.assertRaisesRegex(ValueError, "JSON object"):
+            verify_install(self.repo, install, [])
+
     def test_install_symlink_rejected(self):
         manifest, install = self.install_fixture()
         try:

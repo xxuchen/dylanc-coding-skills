@@ -133,6 +133,7 @@ def capture(args):
 def verify_install(source_root, install_root, manifest):
     """Compare every installed Skill file with the captured, clean Git checkout."""
     source = Path(source_root).resolve(strict=True)
+    require(isinstance(manifest, dict), "capture manifest must be a JSON object")
     identity = manifest.get("skill")
     require(manifest.get("schema_version") == 1 and isinstance(identity, dict),
             "valid capture manifest with skill identity required")
