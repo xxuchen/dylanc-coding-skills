@@ -20,6 +20,23 @@ Use a separate fresh detached checkout of the pinned old Skill, a fresh isolated
 
 The capture command rejects dirty checkouts, hidden index flags, untracked and ignored inputs in the captured scope, and unsupported tracked symlinks/submodules. It records the commit and actual tracked-byte digest. It does not install the Skill or establish which runtime the host loads. The independent evaluator must verify the installed Skill bytes against the manifest, environment identity, allowed operations and isolated state. Keep outputs outside the captured checkouts; use explicit project fixture setup after capture. Candidate capture uses --arm new and --skill-commit with the frozen candidate commit.
 
+
+## Verify old/new captures are a matched pair
+
+After creating one pre-run capture manifest for each arm, validate that the two
+runs use the same project commit and tracked-content digest, task digest,
+host/version, model, environment, case ID, and replicate. The old arm must be
+the pinned commit and the new arm must be a distinct candidate.
+
+    python ci/speckit-ext-test/evaluations/pairing.py --old $OldManifest --new $NewManifest --output $PairManifest
+
+The output status is `MATCHED_CAPTURE_ONLY`. It proves that the recorded
+capture fields agree; it does not prove that the host loaded the recorded Skill,
+that sessions/memory/cache/tools were isolated, or that the task and evidence
+are authentic. Those checks remain the independent evaluator's responsibility.
+The pair record never authorizes release. A mismatch exits nonzero and writes no
+output. Run the pairing regression tests with the evaluation test suite.
+
 ## Token evidence
 
 Normalize native host exports to a JSON ledger (the host-specific export and normalization must be reviewed; no guessed field mapping). Include schema_version=1, complete (boolean), review_ref, expected_call_ids (unique call IDs including child agents/retries) and events. Each event has call_id, session_id, input_tokens, output_tokens, raw_ref (relative file inside evidence directory), raw_sha256. Input/output counts must already include their respective cache/reasoning subcounts without double counting. If a host cannot provide complete usage, set complete=false and preserve evidence of that limitation. Keep raw logs local and sanitized according to project policy.
