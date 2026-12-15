@@ -36,7 +36,8 @@ class GateTests(unittest.TestCase):
                                      "assertions_valid", "environment_safe", "applicability_valid",
                                      "metrics_valid", "source_approved"), True)
         self.review.update(blocking_defects=0, high_security_defects=0,
-                           design_evidence="design.md", review_evidence="review.md")
+                           design_evidence="design.md", review_evidence="review.md",
+                           reviewer="fixture-final-reviewer", provenance="SYNTHETIC separate post-execution review fixture")
         for file in ("design.md", "review.md"):
             (self.run_dir / file).write_text("synthetic fixture only", encoding="utf-8")
         self.put("review.json", self.review)
@@ -303,6 +304,42 @@ class GateTests(unittest.TestCase):
         self.freeze()
         self.run_job()
         self.gate("BLOCKED", 2)
+
+    def test_final_reviewer_must_differ_from_designer(self):
+        self.freeze()
+        self.run_job()
+        self.review["reviewer"] = "  FIXTURE-DESIGNER "
+        self.put("review.json", self.review)
+        self.gate("BLOCKED", 2)
+        data = json.loads((self.run_dir / "gate.json").read_text())
+        self.assertTrue(any("distinct from test designer" in x for x in data["blocked"]))
+
+    def test_final_review_requires_reviewer_and_provenance(self):
+        self.freeze()
+        self.run_job()
+        self.review.pop("provenance")
+        self.put("review.json", self.review)
+        self.gate("BLOCKED", 2)
+        data = json.loads((self.run_dir / "gate.json").read_text())
+        self.assertTrue(any("identity and session provenance" in x for x in data["blocked"]))
+
+    def test_final_review_cannot_reuse_pre_execution_review_artifact(self):
+        self.freeze()
+        self.run_job()
+        self.review["review_evidence"] = "test-plan-review.md"
+        self.put("review.json", self.review)
+        self.gate("BLOCKED", 2)
+        data = json.loads((self.run_dir / "gate.json").read_text())
+        self.assertTrue(any("created after execution" in x for x in data["blocked"]))
+
+    def test_final_review_evidence_path_alias_cannot_reuse_design_evidence(self):
+        self.freeze()
+        self.run_job()
+        self.review["review_evidence"] = "./design.md"
+        self.put("review.json", self.review)
+        self.gate("BLOCKED", 2)
+        data = json.loads((self.run_dir / "gate.json").read_text())
+        self.assertTrue(any("design and review evidence must be separate" in x for x in data["blocked"]))
 
     def test_metric_not_captured(self):
         self.plan["metrics"] = {"changed_line": {"minimum": 90}}
