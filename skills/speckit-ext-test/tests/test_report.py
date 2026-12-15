@@ -75,6 +75,16 @@ class ReportTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "recorded gate or evidence differs"):
                 report.verified_gate(fixture.root, fixture.run_dir)
 
+    def test_safe_detail_redacts_urls_paths_tokens_and_json_errors(self):
+        import json
+        self.assertEqual(report._safe_detail(ValueError("invalid case origin: TC-B1")), "invalid case origin: TC-B1")
+        self.assertEqual(report._safe_detail(json.JSONDecodeError("bad", "secret_json", 0)), "invalid JSON")
+        self.assertEqual(report._safe_detail(OSError("C:\\secret\\path")), "")
+        redacted = report._safe_detail(ValueError("failed https://internal.example/api C:\\secret\\file.json TokenValue1234567890abcdef123456"))
+        self.assertNotIn("internal.example", redacted)
+        self.assertNotIn("C:\\secret", redacted)
+        self.assertNotIn("TokenValue1234567890abcdef123456", redacted)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -177,6 +177,24 @@ class FeatureIndexTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "invalid bounded metadata"):
             self.query()
 
+    def test_cli_surfaces_safe_value_error_detail_and_redacts_secrets(self):
+        self.rows[0]["sources"]["quote.py"] = "bad-hash"
+        self.save()
+        proc = subprocess.run(
+            [sys.executable, str(Path(f.__file__).resolve()), "query", "--root", str(self.root), "--target", "quote"],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(proc.returncode, 2)
+        err = json.loads(proc.stderr)
+        self.assertEqual(err["status"], "INDEX_UNAVAILABLE")
+        self.assertEqual(err["error_type"], "ValueError")
+        self.assertIn("invalid source fingerprint", err.get("detail", ""))
+        self.assertEqual(f._safe_detail(json.JSONDecodeError("bad", "secret_body", 0)), "invalid JSON")
+        redacted = f._safe_detail(ValueError("bad https://secret.example/tok C:\\Users\\x\\a.txt SuperSecretTokenValue1234567890"))
+        self.assertNotIn("secret.example", redacted)
+        self.assertNotIn("C:\\Users", redacted)
+        self.assertNotIn("SuperSecretTokenValue1234567890", redacted)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -13,7 +13,17 @@ At init, after tool readiness, capture a few useful actual features; no all-proj
 
 For `all`, bare `maintain` / `maintain all`, query target `all`; for `maintain <feature-id>`, query that exact ID. New lightweight maintenance is the same current acceptance flow with broader or selected scope, using native tests and current evidence. Do not call `scripts/maintain.py` or load `references/maintenance.md` here: those implement the legacy managed-catalog maintenance contract. The helper uses actual Git committed/staged/worktree/untracked changes (confirmed base) and actual bytes of relevant indexed source/test files, never timestamps alone. It identifies mapped changes, downstream consumers and prerequisite context separately. Changing a consumer does not automatically require every sibling sharing a dependency; changing the dependency itself can affect its known consumers. SOURCE_MATCH is a reading lead only. A matching mapped path does not prove unchanged dynamic behavior or complete knowledge. Follow the actual call/data/control path, inspect new or unmapped files, changed shared configuration/contracts, unknown dependencies and real behavior. For important unclassified impact expand scope or BLOCKED. Missing target, missing index, unreadable sources or uncertain base require actual source analysis. No automatic exclusion from testing.
 
-Outputs are advisory, bounded record/unmapped path pages (limit/offset); expand relevant pages, use actual Git diff for detail. The query reports cyclic dependency groups in `dependency_cycles` and adds a review reason; resolve the actual feature boundary before relying on that relationship. The index never repairs or removes dependency edges automatically. A source drift can add a consumer to uninspected_candidates; inspect its real sources. Never treat omitted records as tested.
+Outputs are advisory, bounded record/unmapped path pages (limit/offset); expand only relevant pages and inspect targeted single-file diffs rather than dumping unbounded `git diff --stat`, `git ls-tree -r`, or full build logs to stdout. The query reports cyclic dependency groups in `dependency_cycles` and adds a review reason; resolve the actual feature boundary before relying on that relationship. The index never repairs or removes dependency edges automatically. A source drift can add a consumer to uninspected_candidates; inspect its real sources. Never treat omitted records as tested.
+
+## 1.5 Deterministic evidence helpers (avoid ad-hoc wrapper scripts)
+
+Use the bundled standard-library helper instead of rewriting XML/coverage scripts per run:
+
+    python <skill>/scripts/evidence_metrics.py merge-junit --input-glob "<surefire>/TEST-*.xml" --output <run>/backend.xml
+    python <skill>/scripts/evidence_metrics.py merge-junit --jest-json <run>/jest.json --output <run>/frontend.xml
+    python <skill>/scripts/evidence_metrics.py changed-coverage --root . --base <confirmed-ref> --jacoco <run>/jacoco-raw.xml --pit <run>/pit-mutations.xml --write-metrics <run>/metrics.json
+
+`changed-coverage` computes honest changed-line/branch numerators and denominators from Git diff + JaCoCo XML / LCOV info and optional PIT `mutations.xml`, returning bounded missed-line samples without altering thresholds or fabricating coverage.
 
 ## 2. Update without a second framework
 

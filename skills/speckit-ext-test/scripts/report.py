@@ -15,6 +15,17 @@ from design_docs import cell, table, run_directory
 
 LIMIT = 40
 MARK = re.compile(rb"(?i)\b(error|exception|fail(?:ed|ure)?|timeout|fatal|traceback|panic|warn(?:ing)?)\b")
+UNSAFE_DETAIL = re.compile(r"(?:https?://\S+|[A-Za-z]:\\[^\s'\"]+|[A-Za-z0-9_\-]{24,})")
+
+
+def _safe_detail(exc):
+    if isinstance(exc, json.JSONDecodeError):
+        return "invalid JSON"
+    if not isinstance(exc, ValueError):
+        return ""
+    text = " ".join(str(exc).split())
+    text = UNSAFE_DETAIL.sub("[redacted]", text)
+    return text[:160]
 
 
 def log_index(path, limit=LIMIT):
@@ -312,8 +323,12 @@ def main():
         return {"PASS":0,"FAIL":1,"BLOCKED":2}[gate["status"]]
     except (OSError,ValueError,KeyError,TypeError,AttributeError,ET.ParseError,subprocess.SubprocessError,sqlite3.Error) as exc:
         # Avoid echoing arbitrary file contents/URLs from errors on this compact path.
-        print(json.dumps({"status":"BLOCKED","error_type":type(exc).__name__,
-                          "note":"Report unavailable: verify current freeze, gate and evidence; inspect locally. No acceptance decision generated."}),file=sys.stderr)
+        payload={"status":"BLOCKED","error_type":type(exc).__name__,
+                 "note":"Report unavailable: verify current freeze, gate and evidence; inspect locally. No acceptance decision generated."}
+        detail=_safe_detail(exc)
+        if detail:
+            payload["detail"]=detail
+        print(json.dumps(payload,ensure_ascii=True),file=sys.stderr)
         return 2
 
 

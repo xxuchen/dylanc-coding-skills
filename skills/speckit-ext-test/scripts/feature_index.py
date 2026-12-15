@@ -2,6 +2,7 @@
 """Small advisory feature index. No approvals, test execution or persistent trust state."""
 import argparse
 import json
+import re
 import subprocess
 import sys
 
@@ -158,6 +159,19 @@ def query(root, target, base=None):
             "note": "Advisory only. SOURCE_MATCH is a reusable reading lead, not approval, complete scope or PASS. Inspect actual Spec, new paths, dependencies and risks; broaden or block unresolved material impact. Always execute current tests."}
 
 
+_UNSAFE_DETAIL = re.compile(r"(?:https?://\S+|[A-Za-z]:\\[^\s'\"]+|[A-Za-z0-9_\-]{24,})")
+
+
+def _safe_detail(exc):
+    if isinstance(exc, json.JSONDecodeError):
+        return "invalid JSON"
+    if not isinstance(exc, ValueError):
+        return ""
+    text = " ".join(str(exc).split())
+    text = _UNSAFE_DETAIL.sub("[redacted]", text)
+    return text[:160]
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("action", choices=("query", "fingerprints"))
@@ -181,8 +195,12 @@ def main():
         print(json.dumps(value, ensure_ascii=True, indent=2))
         return 0
     except (OSError, ValueError, TypeError, KeyError, AttributeError, subprocess.SubprocessError) as exc:
-        print(json.dumps({"status": "INDEX_UNAVAILABLE", "error_type": type(exc).__name__,
-                          "note": "Inspect actual Spec, Git and source without relying on this index."}), file=sys.stderr)
+        payload = {"status": "INDEX_UNAVAILABLE", "error_type": type(exc).__name__,
+                   "note": "Inspect actual Spec, Git and source without relying on this index."}
+        detail = _safe_detail(exc)
+        if detail:
+            payload["detail"] = detail
+        print(json.dumps(payload, ensure_ascii=True), file=sys.stderr)
         return 2
 
 
