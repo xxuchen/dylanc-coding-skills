@@ -1,6 +1,6 @@
 import copy
 import unittest
-from score import score
+from score import paired_cluster_bootstrap, score, validate
 
 
 def record(status, detected, covered, tokens, product=False, evidence=True, browser=True):
