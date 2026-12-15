@@ -540,13 +540,29 @@ def gate(root, run, plan, jobs, seal):
         for check in CHECKS + (("browser_reviewed",) if plan["browser"]["required"] else ()):
             if review.get(check) is not True:
                 blocked.append("review: " + check)
+        evidence_paths = {}
         for field in ("design_evidence", "review_evidence"):
             path = safe(run, review[field])
             if not path.is_file() or path.stat().st_size == 0:
                 raise ValueError("empty " + field)
+            evidence_paths[field] = path
             input_hashes[review[field]] = digest(path)
-        if review["design_evidence"] == review["review_evidence"]:
+        if evidence_paths["design_evidence"] == evidence_paths["review_evidence"]:
             blocked.append("design and review evidence must be separate")
+        pre_execution_reviews = {safe(run, name) for name in plan_review.FILES}
+        if evidence_paths["review_evidence"] in pre_execution_reviews:
+            blocked.append("final review must use evidence created after execution")
+        reviewer = review.get("reviewer")
+        provenance = review.get("provenance")
+        if not plan_review.text(reviewer) or not plan_review.text(provenance):
+            blocked.append("review: final reviewer identity and session provenance required")
+        else:
+            matrix = read(safe(run, "test-matrix.json"))
+            designer = matrix.get("review", {}).get("designer")
+            if not plan_review.text(designer):
+                blocked.append("review: test designer identity unavailable")
+            elif plan_review.identity_key(reviewer) == plan_review.identity_key(designer):
+                blocked.append("review: final reviewer must be distinct from test designer")
         for field in ("blocking_defects", "high_security_defects"):
             v = review[field]
             if type(v) is not int or v < 0:
