@@ -54,6 +54,7 @@ class DeliveryTests(unittest.TestCase):
         self.assertIn("maintain all",core)
         self.assertIn("legacy managed-catalog maintenance contract",core)
         self.assertIn("Legacy managed-catalog path only",legacy)
+        self.assertIn("do not create a catalog merely to run maintenance",legacy)
 
     def test_ascii_console_preserves_chinese_json_values(self):
         source=Path(__file__).resolve().parents[1]
