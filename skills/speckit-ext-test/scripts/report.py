@@ -102,6 +102,16 @@ def render(run,plan,jobs,gate,matrix):
     sources = {s["id"]:s for s in matrix["sources"]}
     cases = {x["id"]:x for x in matrix["cases"]}
     b = gate["browser_cases"]
+    browser_status = {(x["job"], x["case"]): x["status"] for x in b}
+    def obligation_status(row):
+        for case_id in row["case_ids"]:
+            case = cases[case_id]
+            pair = (case["job"], case["case"])
+            if (gate["job_statuses"].get(case["job"]) != "PASS"
+                    or native.get(case["job"], {}).get(case["case"]) != "PASS"
+                    or browser_status.get(pair, "PASS") != "PASS"):
+                return "NOT_PASSED"
+        return "PASS"
     output = ["# 规格驱动验证报告（程序生成的本地证据投影）",
         "门禁："+gate["status"],"目标："+cell(plan["target"]),"基线："+cell(plan["baseline"]),
         "环境："+cell(plan["environment"]),"快照："+cell(json.dumps(gate["snapshot"],ensure_ascii=False)),
@@ -120,8 +130,7 @@ def render(run,plan,jobs,gate,matrix):
         "## 需求追踪",
         table(["类型","义务","依据","用例","门禁覆盖"],[
             (x["group"],x["id"],"; ".join(sources[i]["path"]+" / "+sources[i]["locator"] for i in x["source_ids"]),
-             ", ".join(x["case_ids"]),"PASS" if all(gate["job_statuses"].get(cases[i]["job"])=="PASS" and
-                 native.get(cases[i]["job"],{}).get(cases[i]["case"])=="PASS" for i in x["case_ids"]) else "NOT_PASSED")
+             ", ".join(x["case_ids"]),obligation_status(x))
             for x in matrix["coverage"]]),
         "## 实际执行",
         "完整 argv、工作目录、适用性和预定证据参见 plan.json。原始日志及报告保持本地。",
