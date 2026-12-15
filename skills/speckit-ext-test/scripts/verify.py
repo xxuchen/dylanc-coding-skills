@@ -214,12 +214,12 @@ def plan_jobs(plan, run, root):
             raise ValueError("invalid timeout")
         if job.get("junit"):
             report = safe(run, job["junit"])
-            if report.suffix.lower() != ".xml" or report.parent != run or report in used:
+            if report.suffix.lower() != ".xml" or report.parent != run.resolve() or report in used:
                 raise ValueError("JUnit report must be a unique XML file directly under run directory")
             used.add(report)
         for name in job.get("artifacts", []):
             artifact = safe(run, name)
-            if artifact.parent != run or artifact in used or artifact.suffix.lower() not in (".xml", ".json", ".txt", ".csv", ".html", ".zip", ".png") or artifact.name in ("plan.json", "freeze.json", "gate.json", "review.json", "metrics.json", *plan_review.FILES) or artifact.name.endswith(".result.json"):
+            if artifact.parent != run.resolve() or artifact in used or artifact.suffix.lower() not in (".xml", ".json", ".txt", ".csv", ".html", ".zip", ".png") or artifact.name in ("plan.json", "freeze.json", "gate.json", "review.json", "metrics.json", *plan_review.FILES) or artifact.name.endswith(".result.json"):
                 raise ValueError("invalid or reused raw artifact: " + name)
             used.add(artifact)
         jobs[key] = job
