@@ -77,3 +77,16 @@ Each arm may also supply `resources` with `cpu_ms`, `peak_rss_bytes`, `asset_byt
 An independent evaluator may add a nonempty `cluster_id` to each acceptance pair before running the experiment. Register clusters so all related tasks/replicates within a project or dependent task family are resampled together. Use the same cluster ID for each replicate of a case. Do not invent independent clusters after seeing the results. The scorer does not infer cluster independence from case IDs or verify preregistration.
 
 Each host/model/environment stratum now reports `paired_cluster_uncertainty`: fixed-seed paired percentile bootstrap with 2,000 resamples, defect-bearing cluster count, marginal old/new miss-rate intervals, paired difference, ratio (only if every draw has a nonzero old-arm miss rate), and the target contrast new minus old/20. No pooled inference across strata. Missing cluster IDs, fewer than two defect-bearing clusters, or zero observed misses in either arm produce UNAVAILABLE; zero-event samples require an appropriate independent analysis rather than a degenerate interval. Results are exploratory, not a release criterion or a significance claim. Independent review of sample adequacy, actual dependency structure, preregistration and zero-event uncertainty remains required.
+
+
+## Stage-0 development verification (2026-12-15)
+
+The evaluation infrastructure currently contains 79 standard-library unit tests:
+
+- `test_baseline.py`: 17 tests for pinned checkout capture and raw usage evidence normalization.
+- `test_pairing.py`: 17 tests for old/new capture matching, deterministic pair identity and failure behavior.
+- `test_score.py`: 45 tests for provenance validation, metric denominators, missing data, lifecycle costs and exploratory cluster uncertainty.
+
+The 79 tests passed on Ubuntu 24.04 and Windows, each with Python 3.10 and 3.12 in GitHub Actions. This is a development verification result only. It does not establish real Agent quality, independent hidden-oracle validity, actual host Token completeness, or release readiness.
+
+Latest completed full CI at the time of this record: [run 49495656357](https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49495656357). The 302 Skill tests and 79 evaluation tests passed in all four OS/Python combinations; both runtime fixture jobs passed.
