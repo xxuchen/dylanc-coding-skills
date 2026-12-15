@@ -4,6 +4,7 @@ Consumes independent evaluator records. Does not run an agent, authenticate
 artifacts, establish statistical significance or authorize release.
 """
 import argparse
+import hashlib
 import json
 import math
 import random
@@ -50,9 +51,9 @@ def wilson(k, n):
     return [max(0, center-half), min(1, center+half)]
 
 
-def validate(data):
+def validate(data, evidence_root=None):
     require(isinstance(data, dict), "evaluation input must be an object")
-    require(data.get("schema_version") == 2, "schema_version must be 2")
+    require(data.get("schema_version") == 3, "schema_version must be 3")
     require(type(data.get("synthetic")) is bool, "explicit synthetic flag required")
     rows = data.get("pairs")
     require(isinstance(rows, list) and rows, "nonempty pairs required")
@@ -63,9 +64,41 @@ def validate(data):
     for i, row in enumerate(rows):
         label = f"pair {i+1}"
         require(isinstance(row, dict), f"{label}: pair must be an object")
-        require(all(string(row.get(k)) for k in ("case_id", "host", "model", "environment", "snapshot", "task_ref", "oracle_ref", "capture_pair_id", "capture_pair_ref")), f"{label}: missing frozen context or capture-pair provenance")
+        require(all(string(row.get(k)) for k in ("case_id", "host", "host_version", "model", "environment", "snapshot", "task_ref", "oracle_ref", "capture_pair_id", "capture_pair_ref", "project_commit", "project_content_sha256", "task_sha256", "capture_pair_sha256")), f"{label}: missing frozen context or capture-pair provenance")
+        require(len(row["project_commit"]) == 40 and all(ch in "0123456789abcdef" for ch in row["project_commit"]), f"{label}: invalid project commit")
+        for digest_field in ("project_content_sha256", "task_sha256", "capture_pair_sha256"):
+            require(len(row[digest_field]) == 64 and all(ch in "0123456789abcdef" for ch in row[digest_field]), f"{label}: invalid {digest_field}")
         require(row["capture_pair_id"] not in capture_pair_ids, f"{label}: duplicate capture_pair_id")
         capture_pair_ids.add(row["capture_pair_id"])
+        if not data["synthetic"]:
+            require(evidence_root is not None, f"{label}: evidence root required for real evaluation")
+            root = Path(evidence_root).resolve(strict=True)
+            ref = Path(row["capture_pair_ref"])
+            require(not ref.is_absolute() and not ref.drive and ".." not in ref.parts,
+                    f"{label}: capture pair reference must stay inside evidence root")
+            pair_path = root / ref
+            require(pair_path.is_file() and not pair_path.is_symlink() and pair_path.resolve().is_relative_to(root),
+                    f"{label}: capture pair manifest missing or unsafe")
+            raw_pair = pair_path.read_bytes()
+            require(hashlib.sha256(raw_pair).hexdigest() == row["capture_pair_sha256"],
+                    f"{label}: capture pair manifest digest mismatch")
+            pair_manifest = json.loads(raw_pair.decode("utf-8"))
+            require(isinstance(pair_manifest, dict) and pair_manifest.get("status") == "MATCHED_CAPTURE_ONLY",
+                    f"{label}: invalid capture pair manifest")
+            require(pair_manifest.get("pair_id") == row["capture_pair_id"],
+                    f"{label}: capture pair ID mismatch")
+            context = pair_manifest.get("context")
+            require(isinstance(context, dict), f"{label}: capture pair context missing")
+            expected_context = {
+                "case_id": row["case_id"], "host": row["host"],
+                "host_version": row["host_version"], "model": row["model"],
+                "environment": row["environment"], "replicate": row["replicate"],
+                "project_commit": row["project_commit"],
+                "project_content_sha256": row["project_content_sha256"],
+                "task_sha256": row["task_sha256"],
+            }
+            require(all(context.get(k) == v for k, v in expected_context.items()),
+                    f"{label}: score context does not match capture pair manifest")
         require(type(row.get("replicate")) is int and row["replicate"] >= 1, f"{label}: invalid replicate")
         key = (row["host"], row["model"], row["environment"], row["case_id"], row["replicate"])
         require(key not in seen, f"{label}: duplicate pair")
@@ -292,8 +325,8 @@ def paired_cluster_bootstrap(rows, draws=2000, seed=20261215):
     return result
 
 
-def score(data):
-    rows = validate(data)
+def score(data, evidence_root=None):
+    rows = validate(data, evidence_root)
     groups = {}
     for r in rows:
         key = (r["host"], r["model"], r["environment"])
@@ -310,9 +343,11 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("input", type=Path)
     p.add_argument("--output", type=Path)
+    p.add_argument("--evidence-root", type=Path,
+                   help="Required for real schema-v3 results; root for capture-pair manifests")
     args = p.parse_args()
     try:
-        result = score(json.loads(args.input.read_text(encoding="utf-8")))
+        result = score(json.loads(args.input.read_text(encoding="utf-8")), args.evidence_root)
         content = json.dumps(result, ensure_ascii=False, indent=2) + "\n"
         if args.output:
             with args.output.open("x", encoding="utf-8") as f:
