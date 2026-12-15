@@ -157,7 +157,7 @@ def content_snapshot(root):
 METRIC_FLOORS = {"changed_line": 90, "changed_branch": 85, "core_mutation": 80}
 
 
-def quality_binding(root, run, plan):
+def quality_binding(root, run, plan, *, allow_legacy_frozen=False):
     """Bind exact pre-freeze quality exceptions and managed applicability.
     Only pre-existing frozen legacy runs retain the old unmetered plan contract.
     New lightweight and managed runs account for every canonical metric.
@@ -177,7 +177,7 @@ def quality_binding(root, run, plan):
         # floors; omission must not silently select legacy semantics.
         legacy_freeze = run / "freeze.json"
         legacy = False
-        if legacy_freeze.is_file() and not legacy_freeze.is_symlink():
+        if allow_legacy_frozen and legacy_freeze.is_file() and not legacy_freeze.is_symlink():
             try:
                 old_seal = read(legacy_freeze)
                 legacy = (isinstance(old_seal, dict) and "workflow_mode" not in old_seal
@@ -185,7 +185,7 @@ def quality_binding(root, run, plan):
             except (OSError, ValueError, TypeError, KeyError):
                 legacy = False
         if not legacy:
-            raise ValueError("new lightweight runs must declare core_workflow=true")
+            raise ValueError("new lightweight runs must declare core_workflow=true; legacy unmetered plans are read-only reuse candidates")
     managed = has_managed_binding or core_workflow
     missing = set(METRIC_FLOORS) - set(metrics) if managed else set()
     policy = plan.get("quality_policy")
@@ -217,7 +217,7 @@ def quality_binding(root, run, plan):
             "omissions": sorted(omissions)}
 
 
-def plan_jobs(plan, run, root):
+def plan_jobs(plan, run, root, *, allow_legacy_frozen=False):
     jobs = {}
     used = set()
     for job in plan["jobs"]:
@@ -264,7 +264,7 @@ def plan_jobs(plan, run, root):
         minimum = metric["minimum"]
         if type(minimum) not in (int, float) or not 0 <= minimum <= 100:
             raise ValueError("invalid metric threshold: " + name)
-    quality_binding(root, run, plan)
+    quality_binding(root, run, plan, allow_legacy_frozen=allow_legacy_frozen)
     names = [os.fsdecode(x) for x in git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard").split(b"\0") if x]
     browser_gate.validate(plan, jobs, browser_gate.detected_web(root, names), browser_gate.configured_frontend(root))
     return jobs
@@ -319,8 +319,9 @@ def frozen(root, run):
     return seal
 
 
-def check_quality(root, run, seal):
-    if quality_binding(root, run, read(run / "plan.json")) != seal.get("quality_binding"):
+def check_quality(root, run, seal, *, allow_legacy_frozen=False):
+    if quality_binding(root, run, read(run / "plan.json"),
+                       allow_legacy_frozen=allow_legacy_frozen) != seal.get("quality_binding"):
         raise ValueError("quality policy changed; create a fresh run")
 
 
@@ -621,7 +622,7 @@ def reuse_check(root, run, plan, jobs):
         raise ValueError("content or plan changed; run fresh verification")
     if seal.get("diagnostic_binding") is not None:
         raise ValueError("diagnostic evidence cannot be reused")
-    check_quality(root, run, seal)
+    check_quality(root, run, seal, allow_legacy_frozen=True)
     check_design(root, run, seal)
     check_knowledge(root, run, seal, reuse=True)
     check_runtime_contract(root, run, seal)
@@ -632,7 +633,7 @@ def reuse_check(root, run, plan, jobs):
     if ({k: v for k, v in original.items() if k != "evaluated_at"} !=
             {k: v for k, v in recalculated.items() if k != "evaluated_at"}):
         raise ValueError("original gate or evidence differs from re-evaluation")
-    check_quality(root, run, seal)
+    check_quality(root, run, seal, allow_legacy_frozen=True)
     check_design(root, run, seal)
     check_knowledge(root, run, seal, reuse=True)
     check_runtime_contract(root, run, seal)
@@ -661,7 +662,7 @@ def main():
     root = Path(args.root).resolve()
     run = safe(root, RUNS + "/" + ident(args.run_id))
     plan = read(run / "plan.json")
-    jobs = plan_jobs(plan, run, root)
+    jobs = plan_jobs(plan, run, root, allow_legacy_frozen=args.action == "reuse-check")
     if args.action == "reuse-check":
         print(json.dumps(reuse_check(root, run, plan, jobs), ensure_ascii=True, indent=2))
         return 0

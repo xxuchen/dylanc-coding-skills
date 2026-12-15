@@ -63,7 +63,7 @@ class Stage41Tests(unittest.TestCase):
         self.assertIn("core_workflow=true",result.stderr)
         self.assertFalse((f.run_dir/"freeze.json").exists())
 
-    def test_c11_preexisting_frozen_legacy_run_remains_compatible(self):
+    def test_c11_preexisting_frozen_legacy_run_is_read_only_compatible(self):
         f=self.fixture(fv.GateTests,"test_pass")
         plan=copy.deepcopy(f.plan)
         plan.pop("core_workflow")
@@ -71,8 +71,15 @@ class Stage41Tests(unittest.TestCase):
         f.put("plan.json",plan)
         (f.run_dir/"freeze.json").write_text(
             json.dumps({"plan_sha256":verify.digest(f.run_dir/"plan.json")}),encoding="utf-8")
-        self.assertIsNone(verify.quality_binding(f.root,f.run_dir,plan)
-)
+        with self.assertRaisesRegex(ValueError,"read-only reuse candidates"):
+            verify.quality_binding(f.root,f.run_dir,plan)
+        self.assertIsNone(verify.quality_binding(f.root,f.run_dir,plan,allow_legacy_frozen=True))
+        run=f.call("run")
+        self.assertEqual(run.returncode,2,run.stdout+run.stderr)
+        self.assertIn("read-only reuse candidates",run.stderr)
+        gate=f.call("gate")
+        self.assertEqual(gate.returncode,2,gate.stdout+gate.stderr)
+        self.assertIn("read-only reuse candidates",gate.stderr)
 
     def test_c02_lower_floor_without_approval_blocks(self):
         f=self.fixture(fv.GateTests,"test_pass")
