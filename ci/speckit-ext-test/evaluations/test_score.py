@@ -13,6 +13,10 @@ def record(status, detected, covered, tokens, product=False, evidence=True, brow
             "evidence_ref":"synthetic-only:evidence", "usage_ref":"synthetic-only:usage", "wall_ms":100,"interventions":0}
 
 
+def set_synthetic_pair_id(row):
+    row["capture_pair_id"] = "synthetic-only:" + row["case_id"] + ":replicate-" + str(row["replicate"])
+
+
 def example():
     def pair(id_, truth, old, new):
         return {"case_id":id_,"replicate":1,"host":"SYNTHETIC","model":"SYNTHETIC",
@@ -225,7 +229,8 @@ class Tests(unittest.TestCase):
         with self.assertRaises(ValueError): score(d)
     def test_init_cost_counts(self):
         d=example(); r=copy.deepcopy(d["pairs"][1]); r.update(case_id="init",phase="init",truth_defects=[],required_obligations=[],browser_required=False)
-        r["old"]=record("READY",[],[],5); r["new"]=record("READY",[],[],100); d["pairs"].append(r)
+        set_synthetic_pair_id(r)
+        r["old"]=record("READY",[],[],5); r["new"]=record("READY",[],[],100); set_synthetic_pair_id(r); d["pairs"].append(r)
         self.assertAlmostEqual(self.get(d)["lifecycle_token_ratio"],140/205)
     def test_resource_aggregation_and_missing_values(self):
         d=example()
@@ -295,6 +300,7 @@ class Tests(unittest.TestCase):
         first["new"] = record("FAIL", [], ["R1"], 20, True)
         second = copy.deepcopy(first)
         second.update(case_id="defect-b", cluster_id="project-B")
+        set_synthetic_pair_id(second)
         second["new"] = record("FAIL", ["D1"], ["R1"], 20, True)
         d["pairs"].append(second)
         d["pairs"][1]["cluster_id"] = "project-A"
@@ -318,6 +324,7 @@ class Tests(unittest.TestCase):
         d = self.clustered()
         row = copy.deepcopy(d["pairs"][0])
         row["replicate"] = 2
+        set_synthetic_pair_id(row)
         row["cluster_id"] = "wrong-project"
         d["pairs"].append(row)
         with self.assertRaises(ValueError):
