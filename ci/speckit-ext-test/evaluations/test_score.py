@@ -57,6 +57,54 @@ class Tests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "arm record must be an object"):
             score(d)
 
+    def test_miss_rate_uses_truth_defect_instance_denominator(self):
+        d=example()
+        d["pairs"][0]["truth_defects"]=["D1","D2"]
+        d["pairs"][0]["old"]=record("FAIL",["D1"],["R1"],100,True)
+        d["pairs"][0]["new"]=record("FAIL",["D1"],["R1"],20,True)
+        q=self.get(d)["quality"]
+        self.assertEqual(q["old"]["missed"],1)
+        self.assertEqual(q["old"]["defect_instances"],2)
+        self.assertEqual(q["old"]["miss_rate"],0.5)
+
+    def test_false_positive_rate_uses_clean_case_denominator(self):
+        d=example()
+        d["pairs"][1]["new"]=record("FAIL",[],["R1"],20,True)
+        q=self.get(d)["quality"]["new"]
+        self.assertEqual(q["clean_rows"],1)
+        self.assertEqual(q["false_positive_clean"],1)
+        self.assertEqual(q["false_positive_rate"],1.0)
+
+    def test_coverage_uses_required_obligation_denominator(self):
+        d=example()
+        d["pairs"][1]["required_obligations"]=["R1","R2"]
+        d["pairs"][1]["old"]["covered"]=["R1"]
+        d["pairs"][1]["new"]["covered"]=["R1"]
+        q=self.get(d)["quality"]["new"]
+        self.assertEqual(q["required_obligations"],3)
+        self.assertEqual(q["covered_obligations"],2)
+        self.assertAlmostEqual(q["coverage"],2/3)
+
+    def test_zero_metric_denominators_remain_null(self):
+        d=example()
+        row=d["pairs"][1]
+        row.update(phase="init",truth_defects=[],required_obligations=[],browser_required=False)
+        for arm in ("old","new"):
+            row[arm]=record("READY",[],[],0)
+        q=self.get(d)["quality"]["new"]
+        self.assertIsNone(q["miss_rate"])
+        self.assertIsNone(q["false_positive_rate"])
+        self.assertIsNone(q["coverage"])
+        self.assertIsNone(q["evidence_compliance"])
+        self.assertIsNone(self.get(d)["incremental_token_ratio"])
+
+    def test_zero_old_token_denominator_is_undefined(self):
+        d=example()
+        for row in d["pairs"]:
+            row["old"]["tokens"]=0
+            row["new"]["tokens"]=20
+        self.assertIsNone(self.get(d)["incremental_token_ratio"])
+
     def test_synthetic_never_release(self):
         r=score(example())
         self.assertEqual(r["assessment"],"SYNTHETIC_ONLY")
