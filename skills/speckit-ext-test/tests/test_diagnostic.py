@@ -32,6 +32,7 @@ class DiagnosticTests(unittest.TestCase):
             "('<failure>observed defect</failure>' if bad else '')+'</testcase></testsuite>'; "
             "Path("+repr(str(self.f.report))+").write_text(xml,encoding='utf-8'); sys.exit(1 if bad else 0)"]
         self.f.plan["metrics"]={}
+        self.f.job["artifacts"]=[]
         approve_fixture_quality(self.origin,self.f.plan)
         self.f.freeze()
         out=self.f.call("run","--job","api")

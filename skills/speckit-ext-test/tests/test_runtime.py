@@ -69,6 +69,7 @@ class RuntimeTests(unittest.TestCase):
         # Test actual business response; report is a fixture-generated JUnit,
         # not a claim that a native third-party framework ran.
         job=f.job
+        job["artifacts"]=[]
         job["argv"]=[sys.executable,"-c",
              "import urllib.request,json; from pathlib import Path; "
              "data=json.load(urllib.request.urlopen("+repr(self.url+"/quote")+",timeout=5)); "
