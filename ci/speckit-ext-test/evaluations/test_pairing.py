@@ -55,6 +55,12 @@ class PairingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "skill.scope"):
             self.pair()
 
+    def test_pair_id_changes_when_candidate_skill_changes(self):
+        first = self.pair()["pair_id"]
+        self.new["skill"]["commit"] = "4" * 40
+        second = self.pair()["pair_id"]
+        self.assertNotEqual(first, second)
+
     def test_project_commit_mismatch_blocks(self):
         self.new["project"]["commit"] = "9" * 40
         with self.assertRaisesRegex(ValueError, "project.commit"):
