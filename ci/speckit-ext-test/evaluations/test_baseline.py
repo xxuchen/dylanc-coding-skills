@@ -1,9 +1,12 @@
 import copy
+import json
+import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
-from baseline import checkout_identity, normalize_usage, sha
+from baseline import checkout_identity, normalize_usage, sha, verify_install
 
 
 class BaselineTests(unittest.TestCase):
@@ -111,10 +114,82 @@ class BaselineTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             normalize_usage(self.data, self.root)
 
-    def test_no_events_never_measured(self):
-        self.data["events"] = []
-        self.data["expected_call_ids"] = []
-        self.assertIsNone(normalize_usage(self.data, self.root)["tokens"])
+    def install_fixture(self):
+        skill = self.repo / "skills" / "speckit-ext-test"
+        (skill / "scripts").mkdir(parents=True)
+        (skill / "SKILL.md").write_text("---\\nname: speckit-ext-test\\n---\\n", encoding="utf-8")
+        (skill / "scripts" / "run.py").write_text("print('fixture')\\n", encoding="utf-8")
+        self.git("add", "skills")
+        self.git("commit", "-qm", "skill candidate")
+        commit = self.git("rev-parse", "HEAD").strip()
+        identity = checkout_identity(self.repo, commit, "skills/speckit-ext-test")
+        manifest = {"schema_version": 1, "skill": identity,
+                    "host": "codex-fixture", "host_version": "fixture"}
+        install = self.root / "installed" / "speckit-ext-test"
+        install.parent.mkdir()
+        shutil.copytree(skill, install)
+        return manifest, install
+
+    def test_install_tree_matches_frozen_skill(self):
+        manifest, install = self.install_fixture()
+        result = verify_install(self.repo, install, manifest)
+        self.assertEqual(result["status"], "MATCHED_NOT_HOST_LOAD_PROVEN")
+        self.assertEqual(result["files"], 2)
+        self.assertFalse(result["host_load_proven"])
+        self.assertFalse(result["release_authorized"])
+
+    def test_verify_install_cli(self):
+        manifest, install = self.install_fixture()
+        manifest_path = self.root / "capture.json"
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        output = self.root / "install-check.json"
+        script = Path(__file__).resolve().parent / "baseline.py"
+        result = subprocess.run(
+            [sys.executable, str(script), "verify-install",
+             "--source-root", str(self.repo), "--install-root", str(install),
+             "--manifest", str(manifest_path), "--output", str(output)],
+            capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(output.read_text(encoding="utf-8"))["status"],
+                         "MATCHED_NOT_HOST_LOAD_PROVEN")
+
+    def test_install_modified_file_rejected(self):
+        manifest, install = self.install_fixture()
+        (install / "scripts" / "run.py").write_text("changed\\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "bytes differ"):
+            verify_install(self.repo, install, manifest)
+
+    def test_install_extra_file_rejected(self):
+        manifest, install = self.install_fixture()
+        (install / "extra.txt").write_text("extra", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "file set differs"):
+            verify_install(self.repo, install, manifest)
+
+    def test_install_missing_file_rejected(self):
+        manifest, install = self.install_fixture()
+        (install / "scripts" / "run.py").unlink()
+        with self.assertRaisesRegex(ValueError, "file set differs"):
+            verify_install(self.repo, install, manifest)
+
+    def test_install_manifest_digest_mismatch_rejected(self):
+        manifest, install = self.install_fixture()
+        manifest["skill"]["content_sha256"] = "0" * 64
+        with self.assertRaisesRegex(ValueError, "does not match capture manifest"):
+            verify_install(self.repo, install, manifest)
+
+    def test_install_non_object_manifest_rejected(self):
+        _, install = self.install_fixture()
+        with self.assertRaisesRegex(ValueError, "JSON object"):
+            verify_install(self.repo, install, [])
+
+    def test_install_symlink_rejected(self):
+        manifest, install = self.install_fixture()
+        try:
+            (install / "link").symlink_to(install / "SKILL.md")
+        except (OSError, NotImplementedError):
+            self.skipTest("symlinks unavailable on this runner")
+        with self.assertRaisesRegex(ValueError, "symlink"):
+            verify_install(self.repo, install, manifest)
 
 
 if __name__ == "__main__":

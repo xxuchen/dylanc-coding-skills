@@ -50,6 +50,37 @@ class Stage41Tests(unittest.TestCase):
         # through the normal plan/browser gates; identity adapters are opt-in.
         self.assertIsNone(runtime.contract(f.root.resolve(),f.run_dir.resolve(),plan))
 
+    def test_c11_new_unmanaged_run_requires_core_marker(self):
+        f=self.fixture(fv.GateTests,"test_pass")
+        plan=copy.deepcopy(f.plan)
+        plan.pop("core_workflow")
+        plan["metrics"]={}
+        f.put("plan.json",plan)
+        with self.assertRaisesRegex(ValueError,"core_workflow=true"):
+            verify.quality_binding(f.root,f.run_dir,plan)
+        result=f.call("freeze")
+        self.assertEqual(result.returncode,2,result.stdout+result.stderr)
+        self.assertIn("core_workflow=true",result.stderr)
+        self.assertFalse((f.run_dir/"freeze.json").exists())
+
+    def test_c11_preexisting_frozen_legacy_run_is_read_only_compatible(self):
+        f=self.fixture(fv.GateTests,"test_pass")
+        plan=copy.deepcopy(f.plan)
+        plan.pop("core_workflow")
+        plan["metrics"]={}
+        f.put("plan.json",plan)
+        (f.run_dir/"freeze.json").write_text(
+            json.dumps({"plan_sha256":verify.digest(f.run_dir/"plan.json")}),encoding="utf-8")
+        with self.assertRaisesRegex(ValueError,"read-only reuse candidates"):
+            verify.quality_binding(f.root,f.run_dir,plan)
+        self.assertIsNone(verify.quality_binding(f.root,f.run_dir,plan,allow_legacy_frozen=True))
+        run=f.call("run")
+        self.assertEqual(run.returncode,2,run.stdout+run.stderr)
+        self.assertIn("read-only reuse candidates",run.stderr)
+        gate=f.call("gate")
+        self.assertEqual(gate.returncode,2,gate.stdout+gate.stderr)
+        self.assertIn("read-only reuse candidates",gate.stderr)
+
     def test_c02_lower_floor_without_approval_blocks(self):
         f=self.fixture(fv.GateTests,"test_pass")
         f.plan["metrics"]={"changed_line":{"minimum":0}}
@@ -75,6 +106,8 @@ class Stage41Tests(unittest.TestCase):
         f.put("policy.json",{"schema_version":1,"decision":"APPROVED","reviewer":"fixture",
               "provenance":"synthetic","target":f.plan["target"],"baseline":f.plan["baseline"],
               "exceptions":{"changed_line":{"default":90,"minimum":80}},
+              "omissions":{"changed_branch":"not applicable in this synthetic fixture",
+                           "core_mutation":"not applicable in this synthetic fixture"},
               "evidence":ev.name,"evidence_sha256":verify.digest(ev),"reason":"fixture"})
         f.plan["quality_policy"]={"review":"policy.json","sha256":verify.digest(f.run_dir/"policy.json")}
         f.freeze()

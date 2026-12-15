@@ -1,6 +1,8 @@
-# Explicit maintenance and evidence-backed project knowledge (stage 4 candidate)
+# Legacy managed-catalog maintenance and evidence-backed project knowledge
 
-User entry: maintain (all known active features), maintain all, maintain <exact-feature-id>. Resolve other names/aliases through actual catalog query; spec=maintain escapes a same-named feature. No background automation. Follow original safe tool preflight, environment, Spec authority, independent design/review and actual browser/API/DB acceptance. Catalog missing: discover actual project and construct reviewed candidate through existing knowledge/reconciliation helpers; do not auto-approve or pretend a scan is verification.
+**Legacy managed-catalog path only.** Use this reference only when the project already has `.specify/verification/knowledge/catalog.json`, a pending managed transaction, or an explicit strict managed-runtime policy. New lightweight projects use [core-workflow.md](core-workflow.md) and the feature index; do not create a managed catalog merely to run `maintain`.
+
+User entry in legacy managed mode: maintain (all known active features), maintain all, maintain <exact-feature-id>. Resolve other names/aliases through actual catalog query; spec=maintain escapes a same-named feature. No background automation. Follow original safe tool preflight, environment, Spec authority, independent design/review and actual browser/API/DB acceptance. If the catalog is missing or invalid, stop this legacy workflow and report BLOCKED; do not create a catalog merely to run maintenance. New lightweight projects must use core-workflow.md.
 
 ## 1. Inspect and reconcile
 

@@ -63,11 +63,13 @@ class RuntimeTests(unittest.TestCase):
         self.spec={"schema_version":1,"config_sha256":r.digest(config),"components":[owned,database],
                    "external_segments":[],"review":"runtime.review.json"}
         self.plan=f.plan
+        self.plan["metrics"]={}
         self.targets={"http":["api"],"sqlite":{}}
         self.plan["runtime_binding"]=self.spec
         # Test actual business response; report is a fixture-generated JUnit,
         # not a claim that a native third-party framework ran.
         job=f.job
+        job["artifacts"]=[]
         job["argv"]=[sys.executable,"-c",
              "import urllib.request,json; from pathlib import Path; "
              "data=json.load(urllib.request.urlopen("+repr(self.url+"/quote")+",timeout=5)); "

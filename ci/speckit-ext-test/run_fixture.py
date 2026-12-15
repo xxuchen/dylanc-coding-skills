@@ -18,7 +18,7 @@ SKILL = HERE.parents[1] / "skills/speckit-ext-test"
 SETUP = SKILL / "scripts/setup.py"
 VERIFY = SKILL / "scripts/verify.py"
 sys.path.insert(0, str(SKILL / "tests"))
-from design_fixture import prepare_design
+from design_fixture import prepare_design, approve_fixture_quality
 CASES = {
     "healthy": ("none", "PASS", 0),
     "ui_defect": ("ui", "FAIL", 1),
@@ -109,7 +109,8 @@ def fixture(name, fault, expected, code, output):
             regression = ref("test_existing_order_regression") + ref("test_browser_related")
             exploratory = ref("test_browser_exploratory")
             plan = {"target": "CI synthetic fixture: " + name, "baseline": "fixture commit",
-                    "environment": "loopback development HTTP and SQLite reused for test checks", "requirements": {
+                    "environment": "loopback development HTTP and SQLite reused for test checks",
+                    "core_workflow": True, "requirements": {
                         "FR-001": ref("missing_case") if name == "missing_mapping" else browser,
                         "FR-002": api, "FR-003": invalid},
                     "scenarios": {"SC-001": browser, "SC-002": invalid + exploratory, "SC-003": regression},
@@ -148,6 +149,10 @@ def fixture(name, fault, expected, code, output):
             if name == "invalid_browser_trace":
                 # Passing JUnit must not override a missing planned response.
                 browser_cases[0]["api_requests"][0]["status"] = 202
+            # This application fixture validates execution/browser/DB gates,
+            # not coverage or mutation tooling. Record explicit synthetic
+            # inapplicability rather than silently omitting core metrics.
+            approve_fixture_quality(run, plan)
             put(run / "plan.json", plan)
             prepare_design(root, run, plan, "spec.md")
             review = dict.fromkeys(("independent_design", "independent_review", "scope_complete",

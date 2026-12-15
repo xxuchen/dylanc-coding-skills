@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import design_docs
 import report
 import verify
-from design_fixture import prepare_design
+from design_fixture import prepare_design, approve_fixture_quality
 
 
 class OutputTests(unittest.TestCase):
@@ -29,10 +29,12 @@ class OutputTests(unittest.TestCase):
         self.xml_text = '<testsuite tests="1"><testcase classname="Demo" name="works"/></testsuite>'
         refs=[{"job":"api","case":"Demo::works"}]
         self.plan={"target":"fixture","baseline":"fixture","environment":"isolated synthetic",
+                   "core_workflow":True,
                    "requirements":{"R":refs},"scenarios":{"S":refs},"regressions":{"G":refs},
                    "jobs":[{"id":"api","cwd":".","timeout":30,"junit":"api.xml",
                             "argv":[sys.executable,"-c","from pathlib import Path; Path("+repr(str(self.xml))+").write_text("+repr(self.xml_text)+", encoding='utf-8'); print('fixture log')"]}],
                    "metrics":{},"browser":{"required":False,"reason":"synthetic non-Web"}}
+        approve_fixture_quality(self.run,self.plan)
         self.data=prepare_design(self.root,self.run,self.plan,"spec.md")
         self.data["documentation"]={k:"synthetic "+k for k in (
             "scope","test_data","impact","risks","applicability","tools","browser_mode","review_scope")}
