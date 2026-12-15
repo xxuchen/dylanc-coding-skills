@@ -156,7 +156,7 @@ class Stage41Tests(unittest.TestCase):
                    "review_ref":"V","reason":"synthetic partial replacement"})
         before=f3.r.catalog_hash(f.root)
         expected=f.publication()
-        with self.assertRaisesRegex(ValueError,"retirement cannot erase original coverage"):
+        with self.assertRaisesRegex(ValueError,"replacement assets omit retired asset obligation"):
             f3.r.publish(f.root,f.run,"catalog.candidate.json","catalog.review.json",expected)
         self.assertEqual(f3.r.catalog_hash(f.root),before)
 
