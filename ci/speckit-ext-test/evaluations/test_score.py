@@ -4,7 +4,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from score import paired_cluster_bootstrap, score, validate
+from score import OLD_BASELINE_COMMIT, canonical_sha, paired_cluster_bootstrap, score, validate
 
 
 def record(status, detected, covered, tokens, product=False, evidence=True, browser=True):
@@ -42,8 +42,16 @@ class Tests(unittest.TestCase):
                 "project_content_sha256":row["project_content_sha256"],
                 "task_sha256":row["task_sha256"],
             }
+            old_skill={"skill_commit":OLD_BASELINE_COMMIT,"skill_content_sha256":"b"*64}
+            new_skill={"skill_commit":"2"*40,"skill_content_sha256":"d"*64}
+            pair_id=canonical_sha({
+                "context":context,
+                "old_skill":{"commit":old_skill["skill_commit"],"content_sha256":old_skill["skill_content_sha256"]},
+                "new_skill":{"commit":new_skill["skill_commit"],"content_sha256":new_skill["skill_content_sha256"]},
+            })
+            row["capture_pair_id"]=pair_id
             manifest={"schema_version":1,"status":"MATCHED_CAPTURE_ONLY",
-                      "pair_id":row["capture_pair_id"],"context":context}
+                      "pair_id":pair_id,"context":context,"old":old_skill,"new":new_skill}
             path=root/(row["case_id"]+".json")
             raw=(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n").encode("utf-8")
             path.write_bytes(raw)
@@ -77,7 +85,18 @@ class Tests(unittest.TestCase):
         raw=(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n").encode("utf-8")
         manifest_path.write_bytes(raw)
         data["pairs"][0]["capture_pair_sha256"]=hashlib.sha256(raw).hexdigest()
-        with self.assertRaisesRegex(ValueError,"capture pair ID mismatch"):
+        with self.assertRaisesRegex(ValueError,"fingerprint mismatch"):
+            score(data,root)
+
+    def test_real_score_rejects_unpinned_old_skill(self):
+        data,root=self.real_data()
+        manifest_path=root/data["pairs"][0]["capture_pair_ref"]
+        manifest=json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest["old"]["skill_commit"]="9"*40
+        raw=(json.dumps(manifest,ensure_ascii=False,indent=2)+"\\n").encode("utf-8")
+        manifest_path.write_bytes(raw)
+        data["pairs"][0]["capture_pair_sha256"]=hashlib.sha256(raw).hexdigest()
+        with self.assertRaisesRegex(ValueError,"pinned old/new Skill commits"):
             score(data,root)
 
     def test_real_score_rejects_context_mismatch(self):
