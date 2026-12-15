@@ -79,6 +79,8 @@ def validate_pair(old_path, new_path):
     fields = ("host", "host_version", "model", "environment",
               "case_id", "replicate", "task_sha256")
     mismatches = [field for field in fields if old[field] != new[field]]
+    if old["skill"]["scope"] != new["skill"]["scope"]:
+        mismatches.append("skill.scope")
     for field in ("commit", "content_sha256", "tracked_files", "scope"):
         if old["project"][field] != new["project"][field]:
             mismatches.append("project." + field)
