@@ -23,14 +23,32 @@ class GateTests(unittest.TestCase):
         self.run_dir.mkdir(parents=True)
         self.report = self.run_dir / "api.xml"
         self.xml = '<testsuite tests="1"><testcase classname="Demo" name="works"/></testsuite>'
+        metric_data = {
+            "changed_line": {"numerator": 90, "denominator": 100, "evidence": "line.json"},
+            "changed_branch": {"numerator": 85, "denominator": 100, "evidence": "branch.json"},
+            "core_mutation": {"numerator": 80, "denominator": 100, "evidence": "mutation.json"},
+        }
+        writes = [
+            (self.report, self.xml),
+            (self.run_dir / "line.json", '{"fixture":"changed-line"}'),
+            (self.run_dir / "branch.json", '{"fixture":"changed-branch"}'),
+            (self.run_dir / "mutation.json", '{"fixture":"core-mutation"}'),
+            (self.run_dir / "coverage.xml", "<coverage lines='100'/>"),
+            (self.run_dir / "metrics.json", json.dumps(metric_data)),
+        ]
+        code = "from pathlib import Path; " + "; ".join(
+            "Path(" + repr(str(path)) + ").write_text(" + repr(value) + ", encoding='utf-8')"
+            for path, value in writes)
         self.job = {"id": "api", "cwd": ".", "timeout": 10, "junit": "api.xml",
-                    "argv": [sys.executable, "-c",
-                             "from pathlib import Path; Path(" + repr(str(self.report)) +
-                             ").write_text(" + repr(self.xml) + ", encoding='utf-8')"]}
+                    "artifacts": ["line.json", "branch.json", "mutation.json", "coverage.xml"],
+                    "argv": [sys.executable, "-c", code]}
         self.ref = [{"job": "api", "case": "Demo::works"}]
         self.plan = {"target": "fixture", "baseline": "fixture", "environment": "isolated",
+                     "core_workflow": True,
                      "requirements": {"FR": self.ref}, "scenarios": {"SC": self.ref},
-                     "regressions": {"REG": self.ref}, "jobs": [self.job], "metrics": {},
+                     "regressions": {"REG": self.ref}, "jobs": [self.job],
+                     "metrics": {name: {"minimum": floor} for name, floor in
+                                 (("changed_line", 90), ("changed_branch", 85), ("core_mutation", 80))},
                      "browser": {"required": False, "reason": "synthetic non-Web unit fixture"}}
         self.review = dict.fromkeys(("independent_design", "independent_review", "scope_complete",
                                      "assertions_valid", "environment_safe", "applicability_valid",
@@ -301,22 +319,24 @@ class GateTests(unittest.TestCase):
         self.gate("BLOCKED", 2)
 
     def test_metric_not_captured(self):
-        self.plan["metrics"] = {"changed_line": {"minimum": 90}}
         self.freeze()
         self.run_job()
-        (self.run_dir / "coverage.xml").write_text("unrecorded fixture")
-        self.put("metrics.json", {"changed_line": {"numerator": 10, "denominator": 10,
-                                                  "evidence": "coverage.xml"}})
+        (self.run_dir / "unrecorded.xml").write_text("unrecorded fixture")
+        self.put("metrics.json", {
+            "changed_line": {"numerator": 90, "denominator": 100, "evidence": "unrecorded.xml"},
+            "changed_branch": {"numerator": 85, "denominator": 100, "evidence": "branch.json"},
+            "core_mutation": {"numerator": 80, "denominator": 100, "evidence": "mutation.json"},
+        })
         self.gate("BLOCKED", 2)
 
     def test_metric_threshold(self):
-        self.plan["metrics"] = {"changed_line": {"minimum": 90}}
-        self.job["artifacts"] = ["coverage.xml"]
-        self.job["argv"][-1] += "; Path(" + repr(str(self.run_dir / "coverage.xml")) + ").write_text('synthetic raw fixture')"
         self.freeze()
         self.run_job()
-        self.put("metrics.json", {"changed_line": {"numerator": 8, "denominator": 10,
-                                                  "evidence": "coverage.xml"}})
+        self.put("metrics.json", {
+            "changed_line": {"numerator": 8, "denominator": 10, "evidence": "coverage.xml"},
+            "changed_branch": {"numerator": 85, "denominator": 100, "evidence": "branch.json"},
+            "core_mutation": {"numerator": 80, "denominator": 100, "evidence": "mutation.json"},
+        })
         self.gate("FAIL", 1)
 
 

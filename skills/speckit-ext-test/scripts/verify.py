@@ -168,8 +168,25 @@ def quality_binding(root, run, plan):
                if name in metrics and metrics[name]["minimum"] < floor}
     if "core_workflow" in plan and plan["core_workflow"] is not True:
         raise ValueError("core_workflow marker must be true")
-    managed = (plan.get("knowledge_binding") is not None or plan.get("runtime_binding") is not None
-               or plan.get("core_workflow") is True)
+    has_managed_binding = (plan.get("knowledge_binding") is not None
+                           or plan.get("runtime_binding") is not None)
+    core_workflow = plan.get("core_workflow") is True
+    if not core_workflow and not has_managed_binding:
+        # Only runs frozen by an older version retain the old unmetered plan
+        # contract. Every new lightweight run must opt into the core quality
+        # floors; omission must not silently select legacy semantics.
+        legacy_freeze = run / "freeze.json"
+        legacy = False
+        if legacy_freeze.is_file() and not legacy_freeze.is_symlink():
+            try:
+                old_seal = read(legacy_freeze)
+                legacy = (isinstance(old_seal, dict) and "workflow_mode" not in old_seal
+                          and old_seal.get("plan_sha256") == digest(run / "plan.json"))
+            except (OSError, ValueError, TypeError, KeyError):
+                legacy = False
+        if not legacy:
+            raise ValueError("new lightweight runs must declare core_workflow=true")
+    managed = has_managed_binding or core_workflow
     missing = set(METRIC_FLOORS) - set(metrics) if managed else set()
     policy = plan.get("quality_policy")
     if not lowered and not missing and policy is None:
@@ -662,6 +679,7 @@ def main():
         seal = {"snapshot": snapshot(root),
                                     "reuse_content": content_snapshot(root),
                                     "plan_sha256": digest(run / "plan.json"), "frozen_at": stamp(),
+                                    "workflow_mode": "core" if plan.get("core_workflow") is True else "managed",
                                     "design_sha256": design_hashes, "design_source_sha256": source_hashes,
                                     "test_design": design_summary}
         quality = quality_binding(root, run, plan)

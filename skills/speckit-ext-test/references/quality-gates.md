@@ -48,4 +48,8 @@ External reuse-check may accept a descendant commit with identical reviewed cont
 
 ## Core workflow
 
-New lightweight workflow plans declare `core_workflow: true`. This uses the same canonical metric floors and explicit omission/exception policy as managed plans, even without a catalog. Web plans in this workflow require real browser cases/traces and applicable API/DB evidence. Runtime identity binding is required only for existing managed service scope or explicit project policy. This marker does not introduce a new approval file or bypass any original gate. Existing historical plans retain compatibility and explicit stricter project policies remain effective.
+Every new lightweight run without an existing managed knowledge/runtime binding must declare `core_workflow: true`. The runner rejects a new unmanaged plan that omits the marker, so omitting the marker cannot select the legacy unmetered path. The marker requires all three canonical metrics (changed-line 90%, changed-branch 85%, core mutation 80%) or an exact, pre-freeze approved omission/exception policy. The plan template includes the marker.
+
+Only a run that was already frozen by an older version, whose original plan hash still matches and whose freeze record predates the workflow-mode marker, retains read-only legacy compatibility. It cannot be used to start a new unmetered run. New freezes record `workflow_mode` as `core` or `managed`.
+
+Web plans in this workflow require real browser cases/traces and applicable API/DB evidence. Runtime identity binding is required only for existing managed service scope or explicit project policy. This marker does not introduce a new approval file or bypass any original gate. Explicit stricter project policies remain effective.

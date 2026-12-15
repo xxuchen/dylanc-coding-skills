@@ -50,6 +50,26 @@ class Stage41Tests(unittest.TestCase):
         # through the normal plan/browser gates; identity adapters are opt-in.
         self.assertIsNone(runtime.contract(f.root.resolve(),f.run_dir.resolve(),plan))
 
+    def test_c11_new_unmanaged_run_requires_core_marker(self):
+        f=self.fixture(fv.GateTests,"test_pass")
+        plan=copy.deepcopy(f.plan)
+        plan.pop("core_workflow")
+        plan["metrics"]={}
+        f.put("plan.json",plan)
+        with self.assertRaisesRegex(ValueError,"core_workflow=true"):
+            verify.quality_binding(f.root,f.run_dir,plan)
+
+    def test_c11_preexisting_frozen_legacy_run_remains_compatible(self):
+        f=self.fixture(fv.GateTests,"test_pass")
+        plan=copy.deepcopy(f.plan)
+        plan.pop("core_workflow")
+        plan["metrics"]={}
+        f.put("plan.json",plan)
+        (f.run_dir/"freeze.json").write_text(
+            json.dumps({"plan_sha256":verify.digest(f.run_dir/"plan.json")}),encoding="utf-8")
+        self.assertIsNone(verify.quality_binding(f.root,f.run_dir,plan)
+)
+
     def test_c02_lower_floor_without_approval_blocks(self):
         f=self.fixture(fv.GateTests,"test_pass")
         f.plan["metrics"]={"changed_line":{"minimum":0}}
@@ -75,6 +95,8 @@ class Stage41Tests(unittest.TestCase):
         f.put("policy.json",{"schema_version":1,"decision":"APPROVED","reviewer":"fixture",
               "provenance":"synthetic","target":f.plan["target"],"baseline":f.plan["baseline"],
               "exceptions":{"changed_line":{"default":90,"minimum":80}},
+              "omissions":{"changed_branch":"not applicable in this synthetic fixture",
+                           "core_mutation":"not applicable in this synthetic fixture"},
               "evidence":ev.name,"evidence_sha256":verify.digest(ev),"reason":"fixture"})
         f.plan["quality_policy"]={"review":"policy.json","sha256":verify.digest(f.run_dir/"policy.json")}
         f.freeze()
