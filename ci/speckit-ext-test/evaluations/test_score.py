@@ -22,6 +22,20 @@ def example():
 
 class Tests(unittest.TestCase):
     def get(self,d): return score(d)["aggregate_descriptive"]
+    def test_evaluation_top_level_must_be_object(self):
+        with self.assertRaisesRegex(ValueError, "evaluation input must be an object"):
+            score([])
+
+    def test_pair_must_be_object(self):
+        d=example(); d["pairs"][0]=[]
+        with self.assertRaisesRegex(ValueError, "pair must be an object"):
+            score(d)
+
+    def test_arm_must_be_object(self):
+        d=example(); d["pairs"][0]["old"]=[]
+        with self.assertRaisesRegex(ValueError, "arm record must be an object"):
+            score(d)
+
     def test_synthetic_never_release(self):
         r=score(example())
         self.assertEqual(r["assessment"],"SYNTHETIC_ONLY")

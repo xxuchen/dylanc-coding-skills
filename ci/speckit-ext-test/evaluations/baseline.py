@@ -72,6 +72,7 @@ def nonempty(v):
 
 def normalize_usage(data, evidence_root):
     """Validate evaluator-normalized per-call records; completeness is externally reviewed."""
+    require(isinstance(data, dict), "usage record must be an object")
     require(data.get("schema_version") == 1, "unsupported usage schema")
     require(type(data.get("complete")) is bool, "explicit completeness flag required")
     require(nonempty(data.get("review_ref")), "independent usage review reference required")
@@ -85,6 +86,7 @@ def normalize_usage(data, evidence_root):
     seen = set()
     subtotal = 0
     for event in rows:
+        require(isinstance(event, dict), "invalid usage event")
         key = event.get("call_id")
         require(nonempty(key) and key not in seen and key in expected,
                 "duplicate or unexpected usage call")

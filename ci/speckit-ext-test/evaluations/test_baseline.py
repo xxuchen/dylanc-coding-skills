@@ -64,6 +64,15 @@ class BaselineTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             checkout_identity(self.repo, self.commit)
 
+    def test_usage_top_level_must_be_object(self):
+        with self.assertRaisesRegex(ValueError, "usage record must be an object"):
+            normalize_usage([], self.root)
+
+    def test_usage_events_must_be_an_array_of_objects(self):
+        self.data["events"] = ["not-an-event"]
+        with self.assertRaisesRegex(ValueError, "invalid usage event"):
+            normalize_usage(self.data, self.root)
+
     def test_usage_all_calls(self):
         r = normalize_usage(self.data, self.root)
         self.assertEqual(r["tokens"], 180)

@@ -51,6 +51,7 @@ def wilson(k, n):
 
 
 def validate(data):
+    require(isinstance(data, dict), "evaluation input must be an object")
     require(data.get("schema_version") == 1, "schema_version must be 1")
     require(type(data.get("synthetic")) is bool, "explicit synthetic flag required")
     rows = data.get("pairs")
@@ -60,6 +61,7 @@ def validate(data):
     cluster_by_case = {}
     for i, row in enumerate(rows):
         label = f"pair {i+1}"
+        require(isinstance(row, dict), f"{label}: pair must be an object")
         require(all(string(row.get(k)) for k in ("case_id", "host", "model", "environment", "snapshot", "task_ref", "oracle_ref")), f"{label}: missing frozen context")
         require(type(row.get("replicate")) is int and row["replicate"] >= 1, f"{label}: invalid replicate")
         key = (row["host"], row["model"], row["environment"], row["case_id"], row["replicate"])
@@ -86,7 +88,8 @@ def validate(data):
         else:
             require(not defects and not obligations and not row["browser_required"], f"{label}: non-acceptance data must be recorded in an acceptance case separately")
         for arm in ("old", "new"):
-            r = row.get(arm, {})
+            r = row.get(arm)
+            require(isinstance(r, dict), f"{label}/{arm}: arm record must be an object")
             require(r.get("status") in STATUSES, f"{label}/{arm}: invalid status")
             if row["phase"] in ACCEPTANCE:
                 require(r["status"] in {"PASS", "FAIL", "BLOCKED", "NOT_RUN"}, f"{label}/{arm}: acceptance status required")
