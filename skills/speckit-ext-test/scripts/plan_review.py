@@ -141,7 +141,8 @@ def validate(root, run, plan, safe, digest):
         require(review.get(key) is True, "review check missing/failed: " + key)
     require(type(review.get("open_blockers")) is int and review["open_blockers"] == 0, "unresolved design blockers")
     require(text(review.get("designer")) and text(review.get("reviewer")) and
-            review["designer"].strip() != review["reviewer"].strip() and text(review.get("provenance")),
+            review["designer"].strip().casefold() != review["reviewer"].strip().casefold()
+            and text(review.get("provenance")),
             "separate reviewer and provenance required")
     return hashes, source_hashes, {"sources": len(sources), "candidates": len(candidates),
                     "actions": {action: sum(x["action"] == action for x in candidates.values()) for action in sorted(ACTIONS)},
