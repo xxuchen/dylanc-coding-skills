@@ -87,10 +87,10 @@ class Tests(unittest.TestCase):
 
     def test_zero_metric_denominators_remain_null(self):
         d=example()
-        row=d["pairs"][1]
-        row.update(phase="init",truth_defects=[],required_obligations=[],browser_required=False)
-        for arm in ("old","new"):
-            row[arm]=record("READY",[],[],0)
+        for row in d["pairs"]:
+            row.update(phase="init",truth_defects=[],required_obligations=[],browser_required=False)
+            for arm in ("old","new"):
+                row[arm]=record("READY",[],[],0)
         q=self.get(d)["quality"]["new"]
         self.assertIsNone(q["miss_rate"])
         self.assertIsNone(q["false_positive_rate"])
