@@ -1,4 +1,5 @@
 """Disposable Git repository smoke tests; no application or network required."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -117,7 +118,7 @@ class GateTests(unittest.TestCase):
         self.put("plan.json", plan)
         seal = json.loads((self.run_dir / "freeze.json").read_text())
         seal.pop("workflow_mode", None)
-        seal["plan_sha256"] = verify.digest(self.run_dir / "plan.json")
+        seal["plan_sha256"] = hashlib.sha256((self.run_dir / "plan.json").read_bytes()).hexdigest()
         self.put("freeze.json", seal)
 
         original_gate = (self.run_dir / "gate.json").read_bytes()
