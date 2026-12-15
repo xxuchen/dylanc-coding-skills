@@ -39,7 +39,7 @@ output. Run the pairing regression tests with the evaluation test suite.
 
 ## Score input schema v3
 
-Each row must include unique `capture_pair_id`, relative `capture_pair_ref`, `capture_pair_sha256`, host version, project commit/content digest, and task digest. For real results, run the scorer with `--evidence-root $EvidenceDir`; it verifies the referenced manifest exists inside that root, matches its SHA-256 and pair ID, and has the same host/model/environment/case/replicate/project/task context as the score row. Older schema-v1/v2 score files must be reviewed and migrated before use; do not silently treat them as v3.
+Each row must include unique `capture_pair_id`, relative `capture_pair_ref`, `capture_pair_sha256`, host version, project commit/content digest, and task digest. For real results, run the scorer with `--evidence-root $EvidenceDir`; it verifies the referenced manifest exists inside that root, matches its SHA-256, pinned old/new Skill identities and canonical pair fingerprint, and has the same host/model/environment/case/replicate/project/task context as the score row. Older schema-v1/v2 score files must be reviewed and migrated before use; do not silently treat them as v3.
 
 For each real score row, use the exact pair-manifest file under the evidence root,
 copy its `pair_id`, and record its SHA-256:
@@ -50,8 +50,7 @@ Then run:
 
     python ci/speckit-ext-test/evaluations/score.py $ActualResults --evidence-root $EvidenceDir
 
-The scorer validates file containment, manifest digest, pair ID, and captured
-host/model/environment/case/replicate/project/task context. It still cannot
+The scorer validates file containment, manifest digest, pinned old/new Skill identities, canonical pair fingerprint, pair ID, and captured host/model/environment/case/replicate/project/task context. It still cannot
 prove that the host actually loaded the Skill or that hidden truth and usage
 events were independently produced.
 
