@@ -13,9 +13,10 @@ def example():
     def pair(id_, truth, old, new):
         return {"case_id":id_,"replicate":1,"host":"SYNTHETIC","model":"SYNTHETIC",
                 "environment":"SYNTHETIC","snapshot":"SYNTHETIC","task_ref":"synthetic-only:task",
-                "oracle_ref":"synthetic-only:oracle","phase":"incremental","truth_defects":truth,
+                "oracle_ref":"synthetic-only:oracle","capture_pair_id":"synthetic-only:"+id_,
+                "capture_pair_ref":"synthetic-only:pair","phase":"incremental","truth_defects":truth,
                 "required_obligations":["R1"],"browser_required":True,"old":old,"new":new}
-    return {"schema_version":1,"synthetic":True,"pairs":[
+    return {"schema_version":2,"synthetic":True,"pairs":[
         pair("defect",["D1"],record("PASS",[],["R1"],100),record("FAIL",["D1"],["R1"],20,True)),
         pair("clean",[],record("PASS",[],["R1"],100),record("PASS",[],["R1"],20))]}
 
@@ -34,6 +35,16 @@ class Tests(unittest.TestCase):
     def test_unhashable_status_rejected_as_validation_error(self):
         d=example(); d["pairs"][0]["old"]["status"]=[]
         with self.assertRaisesRegex(ValueError, "invalid status"):
+            score(d)
+
+    def test_capture_pair_provenance_required(self):
+        d=example(); d["pairs"][0].pop("capture_pair_id")
+        with self.assertRaisesRegex(ValueError, "capture-pair provenance"):
+            score(d)
+
+    def test_capture_pair_ids_must_be_unique(self):
+        d=example(); d["pairs"][1]["capture_pair_id"]=d["pairs"][0]["capture_pair_id"]
+        with self.assertRaisesRegex(ValueError, "duplicate capture_pair_id"):
             score(d)
 
     def test_pair_must_be_object(self):
