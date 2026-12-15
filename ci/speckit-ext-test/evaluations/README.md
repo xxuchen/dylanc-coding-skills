@@ -81,12 +81,12 @@ Each host/model/environment stratum now reports `paired_cluster_uncertainty`: fi
 
 ## Stage-0 development verification (2026-12-15)
 
-The evaluation infrastructure currently contains 79 standard-library unit tests:
+The evaluation infrastructure currently contains 81 standard-library unit tests:
 
 - `test_baseline.py`: 17 tests for pinned checkout capture and raw usage evidence normalization.
 - `test_pairing.py`: 17 tests for old/new capture matching, deterministic pair identity and failure behavior.
-- `test_score.py`: 45 tests for provenance validation, metric denominators, missing data, lifecycle costs and exploratory cluster uncertainty.
+- `test_score.py`: 47 tests for provenance validation, metric denominators, missing data, lifecycle costs and exploratory cluster uncertainty.
 
-The 79 tests passed on Ubuntu 24.04 and Windows, each with Python 3.10 and 3.12 in GitHub Actions. This is a development verification result only. It does not establish real Agent quality, independent hidden-oracle validity, actual host Token completeness, or release readiness.
+The initial 79-test suite passed on Ubuntu 24.04 and Windows, each with Python 3.10 and 3.12. Two additional negative tests now verify that claimed coverage without valid mandatory evidence or a required browser pass is excluded from effective coverage. The updated 81-test suite is being re-run in the latest full CI. This is a development verification result only. It does not establish real Agent quality, independent hidden-oracle validity, actual host Token completeness, or release readiness.
 
-Latest completed full CI at the time of this record: [run 49495656357](https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49495656357). The 302 Skill tests and 79 evaluation tests passed in all four OS/Python combinations; both runtime fixture jobs passed.
+Previous completed full CI before the coverage correction: [run 49495656357](https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49495656357). The 302 Skill tests and 79 evaluation tests passed in all four OS/Python combinations; both runtime fixture jobs passed.
