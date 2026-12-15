@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "synthetic": true,
   "pairs": [
     {
@@ -50,7 +50,9 @@
         "usage_ref": "synthetic-only:usage",
         "wall_ms": 100,
         "interventions": 0
-      }
+      },
+      "capture_pair_id": "synthetic-only:pair-defect",
+      "capture_pair_ref": "synthetic-only:pair"
     },
     {
       "case_id": "clean",
@@ -96,7 +98,9 @@
         "usage_ref": "synthetic-only:usage",
         "wall_ms": 100,
         "interventions": 0
-      }
+      },
+      "capture_pair_id": "synthetic-only:pair-clean",
+      "capture_pair_ref": "synthetic-only:pair"
     }
   ]
 }
