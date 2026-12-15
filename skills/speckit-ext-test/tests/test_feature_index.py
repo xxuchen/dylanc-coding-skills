@@ -116,6 +116,42 @@ class FeatureIndexTests(unittest.TestCase):
             rows[str(i)] = {"depends_on": [str(i + 1)] if i + 1 < size else ["0"]}
         self.assertEqual(f.dependency_cycles(rows), [sorted(str(i) for i in range(size))])
 
+    def test_changed_consumer_does_not_mark_its_prerequisite_as_affected(self):
+        self.change("order.py")
+        data = self.query("order")
+        self.assertEqual(data["direct_changes"], ["order"])
+        self.assertEqual(data["regression_candidates"], ["order"])
+        states = {row["id"]: row["state"] for row in data["records"]}
+        self.assertEqual(states["order"], "REVIEW_CHANGED")
+        self.assertEqual(states["quote"], "SOURCE_MATCH")
+        self.assertEqual(states["shared"], "SOURCE_MATCH")
+
+    def test_ambiguous_feature_name_requires_review(self):
+        path = "quote_alt.py"
+        (self.root / path).write_text("alternate quote\\n", encoding="utf-8")
+        self.rows.append({"id": "quote-alt", "name": "quote", "sources": {
+            path: f.source_hash(self.root, path)}, "tests": [], "depends_on": []})
+        self.save()
+        data = self.query("quote")
+        self.assertEqual(data["selected"], ["quote", "quote-alt"])
+        self.assertTrue(any("ambiguous target" in x for x in data["review_reasons"]))
+        self.assertEqual(data["status"], "REVIEW_REQUIRED")
+
+    def test_unknown_dependency_reference_rejected(self):
+        self.rows[0]["depends_on"] = ["missing-feature"]
+        self.save()
+        with self.assertRaisesRegex(ValueError, "unknown/self dependency"):
+            self.query()
+
+    def test_disconnected_dependency_cycles_are_deterministic(self):
+        rows = {
+            "d": {"depends_on": ["c"]},
+            "c": {"depends_on": ["d"]},
+            "b": {"depends_on": ["a"]},
+            "a": {"depends_on": ["b"]},
+        }
+        self.assertEqual(f.dependency_cycles(rows), [["a", "b"], ["c", "d"]])
+
     def test_all_and_unsafe_source(self):
         self.assertEqual(len(self.query("all")["regression_candidates"]), 5)
         self.rows[0]["sources"]["../outside"] = "a" * 64
