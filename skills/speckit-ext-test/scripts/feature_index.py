@@ -66,28 +66,36 @@ def closure(rows, seeds, reverse=False):
 
 
 def dependency_cycles(rows):
-    """Return deterministic cyclic dependency groups; never silently trust them."""
+    """Return deterministic cyclic dependency groups without recursion limits."""
     graph = {key: set(row["depends_on"]) for key, row in rows.items()}
     state = {}
-    stack = []
     cycles = set()
 
-    def visit(node):
-        state[node] = 1
-        stack.append(node)
-        for neighbor in sorted(graph[node]):
+    for start in sorted(graph):
+        if state.get(start, 0) != 0:
+            continue
+        path = [start]
+        positions = {start: 0}
+        state[start] = 1
+        pending = [(start, iter(sorted(graph[start])))]
+        while pending:
+            node, neighbors = pending[-1]
+            try:
+                neighbor = next(neighbors)
+            except StopIteration:
+                pending.pop()
+                path.pop()
+                positions.pop(node, None)
+                state[node] = 2
+                continue
             status = state.get(neighbor, 0)
             if status == 0:
-                visit(neighbor)
+                state[neighbor] = 1
+                positions[neighbor] = len(path)
+                path.append(neighbor)
+                pending.append((neighbor, iter(sorted(graph[neighbor]))))
             elif status == 1:
-                start = stack.index(neighbor)
-                cycles.add(tuple(sorted(set(stack[start:]))))
-        stack.pop()
-        state[node] = 2
-
-    for node in sorted(graph):
-        if state.get(node, 0) == 0:
-            visit(node)
+                cycles.add(tuple(sorted(path[positions[neighbor]:])))
     return [list(group) for group in sorted(cycles)]
 
 def query(root, target, base=None):
