@@ -159,8 +159,8 @@ METRIC_FLOORS = {"changed_line": 90, "changed_branch": 85, "core_mutation": 80}
 
 def quality_binding(root, run, plan):
     """Bind exact pre-freeze quality exceptions and managed applicability.
-    Legacy plans retain original review semantics. Managed plans must account
-    for every canonical metric even when the approved decision is inapplicable.
+    Only pre-existing frozen legacy runs retain the old unmetered plan contract.
+    New lightweight and managed runs account for every canonical metric.
     """
     metrics = plan.get("metrics", {})
     lowered = {name: {"default": floor, "minimum": metrics[name]["minimum"]}

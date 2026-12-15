@@ -59,6 +59,7 @@ class NativeEvidenceTests(unittest.TestCase):
             "db=sqlite3.connect('dev.db'); amount=db.execute('select amount from quote').fetchone()[0]; db.close(); "
             "Path("+repr(str(self.run/"operation.json"))+").write_text(json.dumps({'url':"+repr(self.url)+",'api':data,'database_amount':amount}),encoding='utf-8'); "
             "assert data['amount']==amount==100; Path("+repr(str(self.f.report))+").write_text("+repr(self.f.xml)+",encoding='utf-8')"]
+        self.f.plan["metrics"]={}
         self.spec={"schema_version":1,"mode":"native","config_sha256":r.digest(self.config),
                    "inputs":{runtime.CONFIG:r.digest(self.config)},
                    "jobs":{"api":{"kind":"service","artifacts":["operation.json"],

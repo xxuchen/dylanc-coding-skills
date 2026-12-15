@@ -10,7 +10,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
 import diagnostic as d
 import reconcile as r
 import test_verify
-from design_fixture import prepare_design
+from design_fixture import prepare_design, approve_fixture_quality
 
 
 class DiagnosticTests(unittest.TestCase):
@@ -31,6 +31,8 @@ class DiagnosticTests(unittest.TestCase):
             "xml='<testsuite tests=\"1\"><testcase classname=\"Demo\" name=\"works\">'+"
             "('<failure>observed defect</failure>' if bad else '')+'</testcase></testsuite>'; "
             "Path("+repr(str(self.f.report))+").write_text(xml,encoding='utf-8'); sys.exit(1 if bad else 0)"]
+        self.f.plan["metrics"]={}
+        approve_fixture_quality(self.origin,self.f.plan)
         self.f.freeze()
         out=self.f.call("run","--job","api")
         self.assertEqual(out.returncode,1,out.stderr+out.stdout)
@@ -50,6 +52,7 @@ class DiagnosticTests(unittest.TestCase):
         plan=copy.deepcopy(self.f.plan)
         plan["jobs"][0]["argv"][2]=plan["jobs"][0]["argv"][2].replace(repr(str(self.f.report)),repr(str(run/"api.xml")))
         plan["diagnostic_of"]={"origin_run":self.origin.name,"request_sha256":r.digest(self.origin/d.REQUEST)}
+        approve_fixture_quality(run,plan)
         r.write_new(run/"plan.json",plan)
         for name in ("design.md","review.md","review.json"):
             (run/name).write_bytes((self.origin/name).read_bytes())

@@ -58,6 +58,10 @@ class Stage41Tests(unittest.TestCase):
         f.put("plan.json",plan)
         with self.assertRaisesRegex(ValueError,"core_workflow=true"):
             verify.quality_binding(f.root,f.run_dir,plan)
+        result=f.call("freeze")
+        self.assertEqual(result.returncode,2,result.stdout+result.stderr)
+        self.assertIn("core_workflow=true",result.stderr)
+        self.assertFalse((f.run_dir/"freeze.json").exists())
 
     def test_c11_preexisting_frozen_legacy_run_remains_compatible(self):
         f=self.fixture(fv.GateTests,"test_pass")
