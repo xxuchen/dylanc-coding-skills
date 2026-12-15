@@ -551,7 +551,7 @@ def gate(root, run, plan, jobs, seal):
             blocked.append("design and review evidence must be separate")
         pre_execution_reviews = {safe(run, name) for name in plan_review.FILES}
         if evidence_paths["review_evidence"] in pre_execution_reviews:
-            blocked.append("final review must use evidence created after execution")
+            blocked.append("final review evidence cannot reuse a pre-execution design artifact")
         reviewer = review.get("reviewer")
         provenance = review.get("provenance")
         if not plan_review.text(reviewer) or not plan_review.text(provenance):

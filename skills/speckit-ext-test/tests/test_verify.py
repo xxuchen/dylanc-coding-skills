@@ -330,7 +330,7 @@ class GateTests(unittest.TestCase):
         self.put("review.json", self.review)
         self.gate("BLOCKED", 2)
         data = json.loads((self.run_dir / "gate.json").read_text())
-        self.assertTrue(any("created after execution" in x for x in data["blocked"]))
+        self.assertTrue(any("cannot reuse a pre-execution design artifact" in x for x in data["blocked"]))
 
     def test_final_review_evidence_path_alias_cannot_reuse_design_evidence(self):
         self.freeze()
