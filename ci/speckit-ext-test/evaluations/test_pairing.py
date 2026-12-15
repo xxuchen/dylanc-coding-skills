@@ -1,5 +1,7 @@
 import copy
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -102,6 +104,30 @@ class PairingTests(unittest.TestCase):
         self.new["task_sha256"] = "not-a-digest"
         with self.assertRaisesRegex(ValueError, "task digest"):
             self.pair()
+
+    def test_cli_writes_pair_manifest(self):
+        self.write()
+        output = self.root / "pair.json"
+        script = Path(__file__).with_name("pairing.py")
+        result = subprocess.run(
+            [sys.executable, str(script), "--old", str(self.old_path),
+             "--new", str(self.new_path), "--output", str(output)],
+            capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        data = json.loads(output.read_text(encoding="utf-8"))
+        self.assertEqual(data["status"], "MATCHED_CAPTURE_ONLY")
+
+    def test_cli_mismatch_fails_without_output(self):
+        self.new["task_sha256"] = "e" * 64
+        self.write()
+        output = self.root / "must-not-exist.json"
+        script = Path(__file__).with_name("pairing.py")
+        result = subprocess.run(
+            [sys.executable, str(script), "--old", str(self.old_path),
+             "--new", str(self.new_path), "--output", str(output)],
+            capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2)
+        self.assertFalse(output.exists())
 
     def test_pair_keeps_limits_explicit(self):
         result = self.pair()
