@@ -159,6 +159,24 @@ class FeatureIndexTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.query()
 
+    def test_noncanonical_source_path_alias_is_rejected(self):
+        self.rows[0]["sources"]["./quote.py"] = self.rows[0]["sources"].pop("quote.py")
+        self.save()
+        with self.assertRaisesRegex(ValueError, "unsafe relative path"):
+            self.query()
+
+    def test_duplicate_dependency_edges_are_rejected(self):
+        self.rows[0]["depends_on"] = ["shared", "shared"]
+        self.save()
+        with self.assertRaisesRegex(ValueError, "invalid feature list: depends_on"):
+            self.query()
+
+    def test_invalid_notes_metadata_is_rejected(self):
+        self.rows[0]["notes"] = {"unexpected": "object"}
+        self.save()
+        with self.assertRaisesRegex(ValueError, "invalid bounded metadata"):
+            self.query()
+
 
 if __name__ == "__main__":
     unittest.main()
