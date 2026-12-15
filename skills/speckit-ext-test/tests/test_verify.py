@@ -205,6 +205,10 @@ class GateTests(unittest.TestCase):
     def test_same_reviewer(self):
         self.invalid_design(lambda m: m["review"].update(reviewer="fixture-designer"), "separate reviewer")
 
+    def test_same_reviewer_case_and_whitespace_variant(self):
+        self.invalid_design(lambda m: m["review"].update(reviewer="  FIXTURE-DESIGNER  "),
+                            "separate reviewer")
+
     def test_design_drift_blocks_execution(self):
         self.freeze()
         (self.run_dir / "test-plan.md").write_text("changed after freeze")
