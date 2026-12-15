@@ -14,6 +14,7 @@ from pathlib import Path
 PHASES = {"init", "incremental", "cold_incremental", "full", "maintain"}
 ACCEPTANCE = {"incremental", "cold_incremental", "full"}
 STATUSES = {"PASS", "FAIL", "BLOCKED", "NOT_RUN", "READY", "MAINTAINED"}
+OLD_BASELINE_COMMIT = "ad7790e5978661207e2986b7c0093c4012bac589"
 
 
 def require(ok, message):
@@ -33,6 +34,11 @@ def ids(v, name):
 
 def integer(v):
     return type(v) is int and v >= 0
+
+
+def canonical_sha(value):
+    raw = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(raw).hexdigest()
 
 
 def ratio(a, b):
@@ -83,8 +89,33 @@ def validate(data, evidence_root=None):
             require(hashlib.sha256(raw_pair).hexdigest() == row["capture_pair_sha256"],
                     f"{label}: capture pair manifest digest mismatch")
             pair_manifest = json.loads(raw_pair.decode("utf-8"))
-            require(isinstance(pair_manifest, dict) and pair_manifest.get("status") == "MATCHED_CAPTURE_ONLY",
+            require(isinstance(pair_manifest, dict) and pair_manifest.get("schema_version") == 1
+                    and pair_manifest.get("status") == "MATCHED_CAPTURE_ONLY",
                     f"{label}: invalid capture pair manifest")
+            old_skill = pair_manifest.get("old")
+            new_skill = pair_manifest.get("new")
+            require(isinstance(old_skill, dict) and isinstance(new_skill, dict),
+                    f"{label}: capture pair Skill identities missing")
+            for identity in (old_skill, new_skill):
+                require(isinstance(identity.get("skill_commit"), str)
+                        and len(identity["skill_commit"]) == 40
+                        and all(ch in "0123456789abcdef" for ch in identity["skill_commit"])
+                        and isinstance(identity.get("skill_content_sha256"), str)
+                        and len(identity["skill_content_sha256"]) == 64
+                        and all(ch in "0123456789abcdef" for ch in identity["skill_content_sha256"]),
+                        f"{label}: invalid capture pair Skill identity")
+            require(old_skill["skill_commit"] == OLD_BASELINE_COMMIT
+                    and new_skill["skill_commit"] != OLD_BASELINE_COMMIT,
+                    f"{label}: capture pair does not contain pinned old/new Skill commits")
+            expected_pair_id = canonical_sha({
+                "context": pair_manifest.get("context"),
+                "old_skill": {"commit": old_skill["skill_commit"],
+                              "content_sha256": old_skill["skill_content_sha256"]},
+                "new_skill": {"commit": new_skill["skill_commit"],
+                              "content_sha256": new_skill["skill_content_sha256"]},
+            })
+            require(pair_manifest.get("pair_id") == expected_pair_id,
+                    f"{label}: capture pair fingerprint mismatch")
             require(pair_manifest.get("pair_id") == row["capture_pair_id"],
                     f"{label}: capture pair ID mismatch")
             context = pair_manifest.get("context")
