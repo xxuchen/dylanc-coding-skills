@@ -121,6 +121,11 @@ class GateTests(unittest.TestCase):
         seal["plan_sha256"] = hashlib.sha256((self.run_dir / "plan.json").read_bytes()).hexdigest()
         self.put("freeze.json", seal)
 
+        # Model a genuinely pre-upgrade frozen run: its original gate was
+        # produced from this exact legacy plan and therefore carries its hash.
+        original_gate_data = json.loads((self.run_dir / "gate.json").read_text(encoding="utf-8"))
+        original_gate_data["plan_sha256"] = seal["plan_sha256"]
+        self.put("gate.json", original_gate_data)
         original_gate = (self.run_dir / "gate.json").read_bytes()
         reuse = self.call("reuse-check")
         self.assertEqual(reuse.returncode, 0, reuse.stderr)
