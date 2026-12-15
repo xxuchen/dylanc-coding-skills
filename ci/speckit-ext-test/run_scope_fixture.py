@@ -108,6 +108,14 @@ def execute(case,output):
         result=f.cli("run","--job","native")
         expect=0 if case=="healthy" else 1
         assert result.returncode==expect,result.stdout+result.stderr
+        # Synthetic post-execution reviewer evidence for gate mechanics only.
+        (f.run/"final-review.md").write_text(
+            "SYNTHETIC post-execution review fixture; no real independent reviewer claim.",
+            encoding="utf-8")
+        final.update(reviewer="fixture-final-reviewer",
+                     provenance="SYNTHETIC post-execution CI fixture only",
+                     review_evidence="final-review.md")
+        (f.run/"review.json").write_text(json.dumps(final,indent=2),encoding="utf-8")
         gate=f.cli("gate")
         assert gate.returncode==expect,gate.stdout+gate.stderr
         data=json.loads(gate.stdout)
