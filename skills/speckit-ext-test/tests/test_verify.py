@@ -123,8 +123,16 @@ class GateTests(unittest.TestCase):
 
         # Model a genuinely pre-upgrade frozen run: its original gate was
         # produced from this exact legacy plan and therefore carries its hash.
+        # Legacy job records also bind the legacy plan digest. Re-seal the
+        # synthetic historical record and update the gate's evidence hash.
+        record_path = self.run_dir / "api.result.json"
+        record = json.loads(record_path.read_text(encoding="utf-8"))
+        record["plan_sha256"] = seal["plan_sha256"]
+        record_path.write_text(json.dumps(record), encoding="utf-8")
+
         original_gate_data = json.loads((self.run_dir / "gate.json").read_text(encoding="utf-8"))
         original_gate_data["plan_sha256"] = seal["plan_sha256"]
+        original_gate_data["input_hashes"]["api.result.json"] = hashlib.sha256(record_path.read_bytes()).hexdigest()
         self.put("gate.json", original_gate_data)
         original_gate = (self.run_dir / "gate.json").read_bytes()
         reuse = self.call("reuse-check")
