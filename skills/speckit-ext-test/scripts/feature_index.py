@@ -176,7 +176,7 @@ def main():
         else:
             k.require(bool(args.target), "supply exact target or all")
             value = query(root, args.target, args.base)
-            for key in ("records", "unmapped_paths"):
+            for key in ("records", "unmapped_paths", "dependency_cycles"):
                 value[key] = k.page(value[key], args.limit, args.offset)
         print(json.dumps(value, ensure_ascii=True, indent=2))
         return 0
