@@ -15,7 +15,7 @@ Only run on explicit invocation. Python 3.10+, Git and existing project-native t
 - `init`: [setup](references/setup.md), [tool report](references/tool-report.md), [environment](references/environment-policy.md). Show complete tool inventory first, before changes; prepare only authorized compatible tools/config, refresh inventory in final output. Seed useful feature knowledge progressively, never require full project modeling.
 - `doctor`: same tool-first references; read-only inventory and reviewed safe probes, no install/writes/startup. READY/BLOCKED, never PASS.
 - Requirement/name/module, `spec=<id>`, `bug=<slug>`, `all` / 全量回归, optional base/environment: use acceptance below. Resolve ambiguous targets. Missing required tool: BLOCKED, suggest init.
-- `maintain` / `maintain all` / `maintain <feature-id>`: same verification flow; prioritize changed/stale records and actual native regression. Report maintenance separately, no automatic background work or product fix.
+- `maintain` / `maintain all` / `maintain <feature-id>`: same verification flow; prioritize changed/stale records and actual native regression. **New lightweight projects** use the core workflow: `maintain all` queries feature-index target `all`; `maintain <feature-id>` uses that exact feature. Run current native tests and the normal independent reviews, then report maintenance findings separately. Do not invoke `scripts/maintain.py` or read `references/maintenance.md` unless an existing managed catalog is present; those are legacy managed workflows and require their catalog/runtime contracts. No automatic background work or product fix.
 
 ## Default acceptance
 
