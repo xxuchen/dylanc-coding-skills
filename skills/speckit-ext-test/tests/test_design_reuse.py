@@ -6,6 +6,7 @@ import unittest
 import test_maintain
 import design_docs as d
 import reconcile as r
+from design_fixture import approve_fixture_quality
 
 
 class ReuseTests(unittest.TestCase):
@@ -88,10 +89,12 @@ class ReuseTests(unittest.TestCase):
         base=copy.deepcopy(self.plan)
         for g in ("requirements","scenarios","regressions"):
             base.pop(g)
-        # Quality evidence is run-local and needs a new actual approval. This
-        # fixture tests mechanical assembly with original legacy applicability.
+        # This is a new lightweight plan. Its three metrics are deliberately
+        # inapplicable to the assembly-only fixture and receive explicit
+        # synthetic fixture approval; production runs cannot inherit it.
         for key in ("knowledge_binding","runtime_binding","maintenance","quality_policy"):
             base.pop(key,None)
+        approve_fixture_quality(self.run,base)
         r.write_new(self.run/"plan.base.json",base)
         result=d.assemble(self.root,self.run)
         self.assertEqual(result["status"],"ASSEMBLED_NOT_FROZEN")

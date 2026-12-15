@@ -26,7 +26,6 @@ def bind(f,adapter,targets):
     # These cross-stack fixtures validate actual browser/API/DB target identity;
     # coverage and mutation tooling are outside this fixture's declared scope.
     f.plan["metrics"]={}
-    f.f.job["artifacts"]=[]
     approve_fixture_quality(f.run,f.plan)
     f.spec["job_targets"]={"api":{"adapter":adapter,"job_sha256":runtime.canonical(f.f.job),**targets}}
     ev=f.run/"runtime-review.md"
