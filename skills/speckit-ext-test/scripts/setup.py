@@ -236,7 +236,7 @@ def main():
         result = init(root)
     else:
         result = doctor(root, args.probe, args.probe_all)
-    print(json.dumps(result, ensure_ascii=False, indent=2))
+    print(json.dumps(result, ensure_ascii=True, indent=2))
     return 2 if result.get("status") == "BLOCKED" else 0
 
 
@@ -245,5 +245,5 @@ if __name__ == "__main__":
         sys.exit(main())
     except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError) as exc:
         print(json.dumps({"status": "BLOCKED", "error": type(exc).__name__,
-                          "message": str(exc)}, ensure_ascii=False), file=sys.stderr)
+                          "message": str(exc)}, ensure_ascii=True), file=sys.stderr)
         sys.exit(2)

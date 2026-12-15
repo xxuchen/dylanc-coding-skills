@@ -1,5 +1,6 @@
 """Synthetic review metadata for testing mechanics, not a real independent reviewer."""
 import json
+import hashlib
 
 
 def prepare_design(root, run, plan, spec_path):
@@ -33,3 +34,22 @@ def prepare_design(root, run, plan, spec_path):
         (run / name).write_text("SYNTHETIC fixture only; not independent agent evidence.\n", encoding="utf-8")
     (run / "test-matrix.json").write_text(json.dumps(data, indent=2), encoding="utf-8")
     return data
+
+
+def approve_fixture_quality(run,plan):
+    """Synthetic omission approval for deliberately tiny mechanism fixtures.
+    Never used by production or Agent workflows.
+    """
+    floors={"changed_line":90,"changed_branch":85,"core_mutation":80}
+    metrics=plan.get("metrics",{})
+    ev=run/"quality-fixture.md"
+    ev.write_text("SYNTHETIC fixture only; this mechanism fixture does not measure coverage or mutation.",encoding="utf-8")
+    review={"schema_version":1,"decision":"APPROVED","reviewer":"fixture","provenance":"synthetic",
+            "target":plan["target"],"baseline":plan["baseline"],"reason":"mechanism fixture only",
+            "exceptions":{name:{"default":floor,"minimum":metrics[name]["minimum"]}
+                          for name,floor in floors.items() if name in metrics and metrics[name]["minimum"]<floor},
+            "omissions":{name:"SYNTHETIC mechanism fixture does not assess this metric" for name in floors if name not in metrics},
+            "evidence":ev.name,"evidence_sha256":hashlib.sha256(ev.read_bytes()).hexdigest()}
+    path=run/"quality-fixture.review.json"
+    path.write_text(json.dumps(review),encoding="utf-8")
+    plan["quality_policy"]={"review":path.name,"sha256":hashlib.sha256(path.read_bytes()).hexdigest()}

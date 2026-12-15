@@ -20,7 +20,8 @@ jobs:
   self-test:
     name: Self-test (${{ matrix.os }}, Python ${{ matrix.python }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    # Full Windows suite exceeded the previous 10-minute CI budget.
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -37,6 +38,8 @@ jobs:
         run: python -m compileall -q skills/speckit-ext-test/scripts skills/speckit-ext-test/tests ci/speckit-ext-test
       - name: Run skill self-tests
         run: python -m unittest discover -s skills/speckit-ext-test/tests -v
+      - name: Run benchmark infrastructure self-tests
+        run: python -m unittest discover -s ci/speckit-ext-test/evaluations -v
   runtime:
     name: Real browser/API/DB and negative gates (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -62,6 +65,14 @@ jobs:
         run: python -m playwright install chromium
       - name: Run actual application and injected-fault cases
         run: python ci/speckit-ext-test/run_fixture.py --output ci-evidence
+      - name: Run catalog-bound native asset and injected assertion cases
+        run: python ci/speckit-ext-test/run_scope_fixture.py --output ci-evidence/scope
+      - name: Run real runtime maintenance and product-defect controls
+        run: python ci/speckit-ext-test/run_maintenance_fixture.py --output ci-evidence/maintenance
+      - name: Install pinned Node Playwright fixture tools
+        run: npm install --prefix ci/speckit-ext-test/cross-stack --no-save --ignore-scripts @playwright/test@1.51.0
+      - name: Run actual Java and Node browser target controls
+        run: python ci/speckit-ext-test/run_cross_stack_fixture.py --output ci-evidence/cross-stack
       - name: Upload sanitized fixture evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

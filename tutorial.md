@@ -1,7 +1,7 @@
 # DylanC Coding Skills 安装与使用教程
 
-版本：speckit-ext-test v0.4.2-dev / speckit-ext-git-finish v0.1.5 / speckit-ext-manual v0.2.0-dev  
-更新日期：2026-12-14  
+版本：speckit-ext-test v0.5.0-dev（已合并 main；真实 Agent 验收及正式 tag 待完成） / speckit-ext-git-finish v0.1.5 / speckit-ext-manual v0.2.0-dev
+更新日期：2026-12-15  
 仓库：https://github.com/xxuchen/dylanc-coding-skills
 
 ## 1. 功能介绍与环境准备
@@ -9,7 +9,7 @@
 | Skill | 用途 |
 | --- | --- |
 | speckit-ext-test | 基于已确认 Spec 的真实功能测试、回归测试和质量验收 |
-| speckit-ext-git-finish | 默认快速提交、合并及清理；verify 模式保留完整验证 |
+| speckit-ext-git-finish | 本地 Git 提交、合并前后验证、合并及临时分支清理 |
 | speckit-ext-manual | 根据当前已实现功能生成或更新客户操作手册 |
 
 三个 Skill 独立维护、按需安装，不修改 Spec Kit 官方命令。测试与 Git 收尾用于开发验收；操作手册按需单独调用，不依赖测试 PASS，也不会自动触发。
@@ -30,6 +30,8 @@ npx skills add xxuchen/dylanc-coding-skills --list
 ```
 
 ## 2. 四种安装方式
+
+v0.5.0-dev 候选已合并至 main，普通 npx 安装将获取该候选版本。需要可复现的试点或新旧对照时，按[固定版本安装、升级与回滚指南](docs/speckit-ext-test/v0.5.0/25_候选版本安装升级与开发交付.md)固定 SHA 并隔离安装，避免与旧版冲突。
 
 以下命令安装至 Codex 和 Antigravity，Grok Build Agents Window 可发现共享目录。Grok Build Terminal UI 建议按第 3 节单独确认安装位置。安装时审查提示及目标路径。
 
@@ -136,6 +138,8 @@ $speckit-ext-test doctor
 
 doctor 检查依赖、版本、配置及已运行服务。READY 表示已配置的必要检查通过；BLOCKED 表示存在缺项或未验证条件。doctor 不安装依赖、不修改项目、不自动启动服务。功能验收会先预检，再按批准配置启动服务和执行实际探测。
 
+初始化完成后按需渐进记录核心功能、Spec/源码定位及原生测试（可先记录少量常用功能）。新项目默认只使用可选的轻量 feature-index.json，不强制建立复杂 catalog；显式 maintain 与普通验收共用流程。按实际变更局部复用、结合依赖方向分析回归。仍需真实浏览器/API/数据库、独立审核和当前质量门禁。既有 managed catalog 和严格环境策略保留原规则。详见[核心流程](skills/speckit-ext-test/references/core-workflow.md)。
+
 ### 4.2 功能验收命令
 
 | 场景 | Codex 调用示例 |
@@ -147,6 +151,9 @@ doctor 检查依赖、版本、配置及已运行服务。READY 表示已配置�
 | 历史功能 | $speckit-ext-test 用户登录功能 |
 | 模块回归 | $speckit-ext-test 订单管理模块 |
 | 全量回归 | $speckit-ext-test 全量回归 |
+| 知识维护 | $speckit-ext-test maintain |
+| 指定功能维护 | $speckit-ext-test maintain F001 |
+| 全量知识维护 | $speckit-ext-test maintain all |
 
 Spec ID、Bug slug 以实际项目为准。规格冲突、缺失验收标准或环境不安全时，Skill 应阻断验收。测试阶段允许补充测试资产，禁止擅自修改业务代码及已确认的规格。
 
@@ -279,7 +286,7 @@ $speckit-ext-test spec=023-order-export
 $speckit-ext-git-finish verify
 ```
 
-先确认测试 Skill 的实际验收结果为 PASS，再执行第二条命令。Spec ID 应替换为真实值。兼容的 speckit-ext-test v0.4.2-dev 及后续支持版本提供只读 `reuse-check`，通过原始门禁、证据完整性和独立于 HEAD 的内容指纹核验，辅助复用有效测试结果。仍需确认测试范围、构建覆盖、环境、依赖与项目规则；测试 PASS 不一定包含生产构建。旧证据、失效证据、缺失的必需检查或输入变化均需要重新验证。FAIL/BLOCKED 不可作为 verify 通过依据。
+先确认测试 Skill 的实际验收结果为 PASS，再执行第二条命令。Spec ID 应替换为真实值。兼容的 speckit-ext-test v0.5.0-dev 及后续支持版本提供只读 `reuse-check`，通过原始门禁、证据完整性和独立于 HEAD 的内容指纹核验，辅助复用有效测试结果。仍需确认测试范围、构建覆盖、环境、依赖与项目规则；测试 PASS 不一定包含生产构建。旧证据、失效证据、缺失的必需检查或输入变化均需要重新验证。FAIL/BLOCKED 不可作为 verify 通过依据。
 
 独立调用 verify 也可以执行 Git 收尾；并不强制事先调用 speckit-ext-test。如果必需验证无法执行或证据不足，停止而不继续合并。
 
@@ -372,6 +379,8 @@ $speckit-ext-git-finish verify
 
 ### 7.1 升级
 
+正式默认分支正常更新使用下列命令；候选 v0.5.0-dev 暂不通过默认分支升级。项目旧 v2 配置和测试成果保留，旧运行证据不得改写或冒充新版 PASS。候选安装/备份/回滚使用第2节链接的独立指南。
+
 ```powershell
 # 更新本仓库已安装的全局 Skill
 npx skills update -g --source xxuchen/dylanc-coding-skills
@@ -403,12 +412,12 @@ npx skills remove speckit-ext-test
 | 功能验收 | $speckit-ext-test 需求名称 |
 | Bug 验收 | $speckit-ext-test bug=xxx |
 | 全量回归 | $speckit-ext-test 全量回归 |
-| 快速收尾（默认） | $speckit-ext-git-finish |
-| 验证收尾 | $speckit-ext-git-finish verify |
+| 开发收尾 | $speckit-ext-git-finish |
+| 指定合并目标 | $speckit-ext-git-finish 合并回 develop |
 
 ## 8. 验证状态与官方参考
 
-测试 Skill v0.2.0 的 GitHub Actions 六个任务均通过；v0.4.0 的新增测试方案门禁、浏览器门禁、工具清单及开发环境复用机制需以最新 CI 和实际客户端验证结果为准。历史验证覆盖：Windows/Linux × Python 3.10/3.12 自测，以及 Windows/Linux 的真实 Chromium + HTTP + SQLite 示例工程和故障注入验证。真实 Coding Agent 的独立协作、复杂企业级项目、依赖自动初始化及各客户端完整安装仍需试点。Git 收尾 Skill 的实际客户端及复杂分支场景也需进一步验证。当前均为工程试点版本。
+speckit-ext-test v0.5.0-dev 的最新代码提交 8420007e 已通过 GitHub Actions 六项任务：Windows/Linux × Python 3.10/3.12 自测，以及 Windows/Linux 真实浏览器/API/DB受控应用夹具。该 CI 证明自动化代码及夹具通过，不代表真实用户项目或 Coding Agent 语义验收完成。Codex、Grok Build、Antigravity 的实际安装调用、真实非生产项目试点及新旧版本 Token/漏检配对评测仍待完成。speckit-ext-git-finish v0.1.5 已同步 main，真实客户端和复杂分支场景仍需试点。v0.5.0-dev 已在 main 提供，尚未创建正式 release tag。
 
 - [仓库源码](https://github.com/xxuchen/dylanc-coding-skills)
 - [云端验证记录](https://github.com/xxuchen/dylanc-coding-skills/actions/runs/48620063158)

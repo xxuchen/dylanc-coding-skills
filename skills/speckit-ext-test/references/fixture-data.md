@@ -1,0 +1,16 @@
+# Owned SQLite fixture data (stage 4 candidate)
+
+This optional adapter is for a dedicated local nonproduction fixture database, not for arbitrary business tables or remote databases. Existing shared development configurations remain supported under the original safety rules. Do not create or change schema without explicit authorization. Do not use this adapter for a test whose operation intentionally changes the owned row: use a separately reviewed project-native test/cleanup strategy.
+
+Explicitly enable allow_owned_sqlite_fixture=true in the reviewed verification config. Add runtime_binding.data_fixture={database,table,owner,payload,target_sha256}; runtime review must bind the entire contract, target and allowed write. database is an existing Git-ignored, untracked, non-linked local SQLite file under the project; table is a dedicated speckit_fixture_<name> table; owner is a unique speckit- plus 32 lowercase hexadecimal characters generated for this run; payload is nonsecret synthetic text. target_sha256 must equal a reviewed database runtime component expected.target and actual local marker.
+
+Required existing schema (example only; setup is a separate authorized action):
+
+    CREATE TABLE speckit_fixture_identity (target_sha256 TEXT NOT NULL);
+    CREATE TABLE speckit_fixture_orders (owner TEXT PRIMARY KEY NOT NULL, payload TEXT NOT NULL);
+
+Identity table must contain exactly one reviewed actual nonsecret target digest. The adapter requires the exact ordinary table schema, rejects triggers and foreign-key schemas, and executes only fixed parameterized insert/read/delete operations. The marker is not independently authenticated deployment proof; review must verify actual service/database relationship. No user data, credentials or sensitive business content as payload or marker.
+
+Run the existing supervised runtime session. After live identity probes, before freeze, the session checks owner absence under SQLite BEGIN IMMEDIATE, creates a pending journal, inserts exact reviewed row, commits, records confirmed creation. Freeze and each native job before/after verify the same file identity, marker, row and ownership. At final cleanup, after owned direct processes stop, remove only matching owned row or confirm it is already absent. If row changed, database identity changed, ownership ambiguous, or cleanup fails, keep pending evidence, block future runs and preserve data. No broad deletion, table truncation, or generic cleanup. A crash after commit but before creation record is deliberately ambiguous; inspect manually, never infer ownership from pending alone. Rechecking completed cleanup is idempotent and will not delete a reappearing row.
+
+The strict gate requires creation and cleanup hashes, absence of pending record, and actual read-only verification of row absence. History remains historical. Journals are run-local; only hashes of reviewed row data are recorded, but plan still contains explicitly nonsecret payload. Cross-run conflict protection is workspace-local; distinct worktrees rely on SQLite transactional owner uniqueness and database constraints, not a distributed lock. No automatic orphan recovery. MySQL/PostgreSQL, actual mutable business rows, multi-table operations, or remote/shared database schemas require separate reviewed adapters. No such support claimed.

@@ -13,6 +13,13 @@ import sys
 import xml.etree.ElementTree as ET
 import browser_gate
 import plan_review
+import assets
+import runtime
+import sqlite3
+import zipfile
+import fixture_data
+import diagnostic
+import runtime_usage
 
 RUNS = ".specify/verification/runs"
 CHECKS = ("independent_design", "independent_review", "scope_complete",
@@ -72,9 +79,12 @@ def snapshot(root):
             continue
         p = root / name
         h.update(b + b"\0")
-        if p.is_symlink():
-            h.update(b"link:" + os.fsencode(os.readlink(p)))
-        elif p.is_file():
+        # A link may point to an ignored or external runtime input. Until a
+        # reviewed target-binding adapter exists, fail closed for links,
+        # junctions and redirected ancestors (including missing targets).
+        if p.is_symlink() or p.resolve() != p:
+            raise ValueError("redirected source input requires explicit review: " + name)
+        if p.is_file():
             h.update(digest(p).encode())
         elif not p.exists():
             h.update(b"deleted")
@@ -124,9 +134,9 @@ def content_snapshot(root):
             # special files rather than guessing their content or semantics.
             if any(parent.is_symlink() for parent in p.parents if parent != root and parent.is_relative_to(root)):
                 return None
-            if p.is_symlink():
-                mode, value = b"120000", os.fsencode(os.readlink(p))
-            elif p.is_file():
+            if p.is_symlink() or p.resolve() != p:
+                return None
+            if p.is_file():
                 mode = (b"100755" if p.stat().st_mode & stat.S_IXUSR else b"100644") if honor_exec else modes.get(name, b"100644")
                 value = digest(p).encode()
             else:
@@ -142,6 +152,52 @@ def content_snapshot(root):
         return {"schema": "speckit-content-v1", "sha256": h.hexdigest()}
     except (OSError, ValueError, subprocess.SubprocessError):
         return None
+
+
+METRIC_FLOORS = {"changed_line": 90, "changed_branch": 85, "core_mutation": 80}
+
+
+def quality_binding(root, run, plan):
+    """Bind exact pre-freeze quality exceptions and managed applicability.
+    Legacy plans retain original review semantics. Managed plans must account
+    for every canonical metric even when the approved decision is inapplicable.
+    """
+    metrics = plan.get("metrics", {})
+    lowered = {name: {"default": floor, "minimum": metrics[name]["minimum"]}
+               for name, floor in METRIC_FLOORS.items()
+               if name in metrics and metrics[name]["minimum"] < floor}
+    if "core_workflow" in plan and plan["core_workflow"] is not True:
+        raise ValueError("core_workflow marker must be true")
+    managed = (plan.get("knowledge_binding") is not None or plan.get("runtime_binding") is not None
+               or plan.get("core_workflow") is True)
+    missing = set(METRIC_FLOORS) - set(metrics) if managed else set()
+    policy = plan.get("quality_policy")
+    if not lowered and not missing and policy is None:
+        return None
+    if not isinstance(policy, dict) or set(policy) != {"review", "sha256"}:
+        raise ValueError("lower quality floor or missing managed metric requires explicit pre-freeze policy approval")
+    path = safe(run, policy["review"])
+    if path.parent != run or digest(path) != policy["sha256"]:
+        raise ValueError("quality policy approval changed")
+    review = read(path)
+    required = {"schema_version", "decision", "reviewer", "provenance", "target", "baseline",
+                "exceptions", "evidence", "evidence_sha256", "reason"}
+    if (not required<=set(review)<=required|{"omissions"} or type(review["schema_version"]) is not int or
+            review["schema_version"] != 1 or review["decision"] != "APPROVED" or
+            review["exceptions"] != lowered or review["target"] != plan["target"] or
+            review["baseline"] != plan["baseline"] or
+            any(not isinstance(review[x], str) or not review[x].strip()
+                for x in ("reviewer", "provenance", "reason"))):
+        raise ValueError("quality exception approval does not bind exact thresholds and scope")
+    omissions = review.get("omissions", {})
+    if (not isinstance(omissions, dict) or set(omissions) != missing or
+            any(not isinstance(x, str) or not x.strip() for x in omissions.values())):
+        raise ValueError("managed metric omissions require exact approved applicability rationale")
+    ev = safe(run, review["evidence"])
+    if ev.parent != run or ev == path or not ev.is_file() or not ev.stat().st_size or digest(ev) != review["evidence_sha256"]:
+        raise ValueError("quality exception approval evidence missing or changed")
+    return {"review_sha256": digest(path), "evidence_sha256": digest(ev), "exceptions": lowered,
+            "omissions": sorted(omissions)}
 
 
 def plan_jobs(plan, run, root):
@@ -169,6 +225,9 @@ def plan_jobs(plan, run, root):
         jobs[key] = job
     if not jobs:
         raise ValueError("empty job plan")
+    if any(safe(run, name) in used for key in jobs for name in
+           (runtime_usage.filename(key),runtime_usage.recording_name(key))):
+        raise ValueError("runtime target observation filename is reserved")
     for group in ("requirements", "scenarios", "regressions"):
         mapping = plan[group]
         if not isinstance(mapping, dict):
@@ -188,6 +247,7 @@ def plan_jobs(plan, run, root):
         minimum = metric["minimum"]
         if type(minimum) not in (int, float) or not 0 <= minimum <= 100:
             raise ValueError("invalid metric threshold: " + name)
+    quality_binding(root, run, plan)
     names = [os.fsdecode(x) for x in git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard").split(b"\0") if x]
     browser_gate.validate(plan, jobs, browser_gate.detected_web(root, names), browser_gate.configured_frontend(root))
     return jobs
@@ -233,8 +293,47 @@ def frozen(root, run):
     seal = read(run / "freeze.json")
     if digest(run / "plan.json") != seal["plan_sha256"] or snapshot(root) != seal["snapshot"]:
         raise ValueError("plan or source changed; create a fresh run")
+    check_quality(root, run, seal)
     check_design(root, run, seal)
+    check_knowledge(root, run, seal)
+    check_runtime_contract(root, run, seal)
+    check_maintenance_contract(root, run, seal)
+    check_diagnostic_contract(root, run, seal)
     return seal
+
+
+def check_quality(root, run, seal):
+    if quality_binding(root, run, read(run / "plan.json")) != seal.get("quality_binding"):
+        raise ValueError("quality policy changed; create a fresh run")
+
+
+def check_diagnostic_contract(root, run, seal):
+    bound = diagnostic.contract(root, run, read(run / "plan.json"))
+    if bound != seal.get("diagnostic_binding"):
+        raise ValueError("diagnostic request changed")
+    return bound
+
+
+def check_maintenance_contract(root, run, seal):
+    import maintain
+    bound = maintain.plan_contract(root, run, read(run / "plan.json"))
+    if bound != seal.get("maintenance_binding"):
+        raise ValueError("maintenance scope changed; create fresh run")
+    return bound
+
+
+def check_runtime_contract(root, run, seal):
+    bound = runtime.contract(root, run, read(run / "plan.json"))
+    if bound != seal.get("runtime_binding"):
+        raise ValueError("runtime contract changed; create fresh run")
+    return bound
+
+
+def check_knowledge(root, run, seal, *, reuse=False):
+    actual = assets.binding(root, run, read(run / "plan.json"), reuse=reuse)
+    if actual != seal.get("knowledge_binding"):
+        raise ValueError("knowledge or runtime input changed; create a fresh run")
+    return actual
 
 
 def check_design(root, run, seal):
@@ -260,10 +359,17 @@ def execute(root, run, job, seal):
     cwd = safe(root, job.get("cwd", "."))
     start = stamp()
     reuse_before = content_snapshot(root) if seal.get("reuse_content") else None
+    check_knowledge(root, run, seal)
+    runtime_bound = check_runtime_contract(root, run, seal)
+    fixture_data.check_active(root,run,runtime_bound)
+    live_before = runtime.observe(runtime_bound,run)
     code, problem = None, None
+    target_policy = runtime_bound["job_targets"][key] if runtime_bound is not None and runtime_bound.get("mode")!="native" else None
+    target_path = safe(run, runtime_usage.filename(key)) if target_policy is not None else None
+    argv = runtime_usage.command(job, run, target_policy) if target_policy is not None else job["argv"]
     with log.open("xb") as output:
         try:
-            p = subprocess.run(job["argv"], cwd=cwd, stdin=subprocess.DEVNULL,
+            p = subprocess.run(argv, cwd=cwd, stdin=subprocess.DEVNULL,
                                stdout=output, stderr=subprocess.STDOUT,
                                timeout=job.get("timeout", 900), check=False)
             code = p.returncode
@@ -273,13 +379,42 @@ def execute(root, run, job, seal):
     for path in ([report] if report else []) + raw_reports:
         if path.is_file():
             artifacts[path.name] = digest(path)
-    write(record, {"job": key, "plan_sha256": seal["plan_sha256"],
+    target_error = False
+    if target_path is not None:
+        try:
+            if target_policy["adapter"]=="java-jfr":
+                recording=safe(run,runtime_usage.recording_name(key))
+                artifacts[recording.name]=digest(recording)
+            runtime_usage.capture(target_policy,run,key)
+            artifacts[target_path.name] = digest(target_path)
+            runtime_usage.validate(target_policy, target_path)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError, zipfile.BadZipFile, ET.ParseError):
+            target_error = True
+    knowledge_unchanged = True
+    try:
+        check_knowledge(root, run, seal)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError):
+        knowledge_unchanged = False
+    value = {"job": key, "plan_sha256": seal["plan_sha256"],
                    "snapshot": seal["snapshot"], "started": start, "finished": stamp(),
                    "exit_code": code, "execution_error": problem,
                    "artifacts": artifacts, "source_unchanged": snapshot(root) == seal["snapshot"],
                    "reuse_unchanged": bool(reuse_before and reuse_before == seal.get("reuse_content")
-                                           and content_snapshot(root) == reuse_before)})
-    return 0 if code == 0 and not problem else 1
+                                           and content_snapshot(root) == reuse_before)}
+    if seal.get("runtime_binding") is not None:
+        value["runtime_usage_error"] = target_error
+        value["runtime_before"] = live_before
+        try:
+            runtime_bound = check_runtime_contract(root, run, seal)
+            fixture_data.check_active(root,run,runtime_bound)
+            value["runtime_after"] = runtime.observe(runtime_bound,run)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, sqlite3.Error):
+            value["runtime_after"] = None
+            value["runtime_error"] = "identity unavailable or changed"
+    if seal.get("knowledge_binding") is not None:
+        value["knowledge_unchanged"] = knowledge_unchanged
+    write(record, value)
+    return 0 if code == 0 and not problem and knowledge_unchanged and not value.get("runtime_error") and not target_error else 1
 
 
 def gate(root, run, plan, jobs, seal):
@@ -295,6 +430,8 @@ def gate(root, run, plan, jobs, seal):
             if (r["job"] != key or r["plan_sha256"] != seal["plan_sha256"] or
                     r["snapshot"] != seal["snapshot"] or r["source_unchanged"] is not True):
                 raise ValueError("record identity or snapshot mismatch")
+            if seal.get("knowledge_binding") is not None and r.get("knowledge_unchanged") is not True:
+                raise ValueError("knowledge input changed during job")
             expected = {key + ".log"}
             if job.get("junit"):
                 expected.add(job["junit"])
@@ -308,6 +445,11 @@ def gate(root, run, plan, jobs, seal):
                     raise ValueError("artifact changed: " + name)
             if r["execution_error"] or type(r["exit_code"]) is not int:
                 raise ValueError("execution incomplete")
+            if seal.get("runtime_binding") is not None:
+                try:
+                    runtime.validate_observations(seal["runtime_binding"], r.get("runtime_before"), r.get("runtime_after"))
+                except (ValueError, KeyError, TypeError, AttributeError):
+                    blocked.append(key + ": runtime identity evidence missing or inconsistent")
             failed = r["exit_code"] != 0
             if job.get("junit"):
                 parsed = parse_junit(safe(run, job["junit"]))
@@ -321,11 +463,42 @@ def gate(root, run, plan, jobs, seal):
                 statuses[key] = "FAIL" if failed else "PASS"
             if failed:
                 failures.append(key + ": command or native test failed")
+            if seal.get("runtime_binding") is not None and seal["runtime_binding"].get("mode")!="native":
+                # Preserve an actual native failure even when target evidence
+                # is incomplete; missing target evidence can never yield PASS.
+                try:
+                    policy=seal["runtime_binding"]["job_targets"][key]
+                    name=runtime_usage.filename(key)
+                    path=safe(run,name)
+                    if r.get("runtime_usage_error") is not False or r["artifacts"].get(name)!=digest(path):
+                        raise ValueError("runtime target usage evidence missing or inconsistent")
+                    if policy["adapter"]=="java-jfr":
+                        raw=safe(run,runtime_usage.recording_name(key))
+                        if r["artifacts"].get(raw.name)!=digest(raw):
+                            raise ValueError("native JFR recording missing or changed")
+                    runtime_usage.validate(policy,path)
+                except (OSError,ValueError,KeyError,TypeError,AttributeError,subprocess.SubprocessError,zipfile.BadZipFile,ET.ParseError):
+                    blocked.append(key+": runtime target usage evidence missing or inconsistent")
+                    if not failed:
+                        statuses[key]="BLOCKED"
             if statuses[key] == "PASS":
                 passed_raw_artifacts.update({name: r["artifacts"][name] for name in job.get("artifacts", [])})
         except (OSError, ValueError, KeyError, TypeError, ET.ParseError) as e:
             statuses[key] = "BLOCKED"
             blocked.append(key + ": " + str(e))
+    if seal.get("runtime_binding") is not None:
+        try:
+            runtime.validate_completion(run,seal["runtime_binding"],jobs,input_hashes,root)
+        except (OSError,ValueError,KeyError,TypeError,AttributeError,sqlite3.Error):
+            blocked.append("runtime cleanup or required sandbox evidence missing or inconsistent")
+    if seal.get("maintenance_binding") is not None:
+        for token, row in plan["maintenance"]["checks"].items():
+            if statuses.get(row["job"]) != "PASS" or cases.get(row["job"], {}).get(row["case"]) != "PASS" or row["artifact"] not in passed_raw_artifacts:
+                blocked.append("maintenance operation missing passing evidence: " + token)
+            else:
+                path = safe(run, row["artifact"])
+                if not path.is_file() or path.stat().st_size == 0:
+                    blocked.append("maintenance operation evidence empty: " + token)
     counts = {}
     for group in ("requirements", "scenarios", "regressions"):
         mapping = plan[group]
@@ -382,7 +555,14 @@ def gate(root, run, plan, jobs, seal):
                 failures.append(field + ": " + str(v))
     except (OSError, ValueError, KeyError, TypeError) as e:
         blocked.append("review: " + str(e))
-    return {"status": "FAIL" if failures else "BLOCKED" if blocked else "PASS",
+    if (seal.get("runtime_binding") or {}).get("mode")=="native":
+        try:
+            runtime.native_final(run,seal["runtime_binding"],plan,seal,read(run/"review.json"),input_hashes)
+        except (OSError,ValueError,KeyError,TypeError,AttributeError):
+            blocked.append("runtime native evidence or independent final review missing or inconsistent")
+    if seal.get("diagnostic_binding") is not None:
+        blocked.append(diagnostic.ONLY)
+    result = {"status": "FAIL" if failures else "BLOCKED" if blocked else "PASS",
             "target": plan["target"], "snapshot": seal["snapshot"],
             "reuse_content": seal.get("reuse_content") if reuse_ok and not failures and not blocked and content_snapshot(root) == seal.get("reuse_content") else None,
             "plan_sha256": seal["plan_sha256"], "counts": counts,
@@ -391,6 +571,20 @@ def gate(root, run, plan, jobs, seal):
             "design_source_sha256": seal["design_source_sha256"],
             "failures": failures, "blocked": blocked, "input_hashes": input_hashes,
             "evaluated_at": stamp()}
+    if seal.get("quality_binding") is not None:
+        result["quality_binding"] = seal["quality_binding"]
+    if seal.get("diagnostic_binding") is not None:
+        result["diagnostic_binding"] = seal["diagnostic_binding"]
+    if seal.get("maintenance_binding") is not None:
+        result["maintenance_binding"] = seal["maintenance_binding"]
+    if seal.get("knowledge_binding") is not None:
+        result["knowledge_binding"] = seal["knowledge_binding"]
+    if seal.get("runtime_binding") is not None:
+        if seal["runtime_binding"].get("mode")=="native":
+            result["runtime_identity"] = "REVIEWED_NATIVE" if not failures and not blocked and counts["jobs"]["passed"] == counts["jobs"]["total"] else "UNVERIFIED"
+        else:
+            result["runtime_identity"] = "RECORDED_MATCH" if not any("runtime " in x for x in blocked) and counts["jobs"]["passed"] == counts["jobs"]["total"] else "UNVERIFIED"
+    return result
 
 
 def reuse_check(root, run, plan, jobs):
@@ -408,14 +602,24 @@ def reuse_check(root, run, plan, jobs):
     tree = git(root, "rev-parse", "HEAD^{tree}").strip()
     if current != identity or digest(run / "plan.json") != seal["plan_sha256"]:
         raise ValueError("content or plan changed; run fresh verification")
+    if seal.get("diagnostic_binding") is not None:
+        raise ValueError("diagnostic evidence cannot be reused")
+    check_quality(root, run, seal)
     check_design(root, run, seal)
+    check_knowledge(root, run, seal, reuse=True)
+    check_runtime_contract(root, run, seal)
+    check_maintenance_contract(root, run, seal)
     recalculated = gate(root, run, plan, jobs, seal)
     if recalculated["status"] != "PASS" or recalculated.get("reuse_content") != identity:
         raise ValueError("original evidence no longer passes")
     if ({k: v for k, v in original.items() if k != "evaluated_at"} !=
             {k: v for k, v in recalculated.items() if k != "evaluated_at"}):
         raise ValueError("original gate or evidence differs from re-evaluation")
+    check_quality(root, run, seal)
     check_design(root, run, seal)
+    check_knowledge(root, run, seal, reuse=True)
+    check_runtime_contract(root, run, seal)
+    check_maintenance_contract(root, run, seal)
     if (content_snapshot(root) != current or git(root, "rev-parse", "HEAD").strip() != head
             or digest(run / "plan.json") != seal["plan_sha256"]
             or git(root, "-c", "core.fsmonitor=false", "status", "--porcelain=v1", "--untracked-files=all").strip()):
@@ -442,17 +646,45 @@ def main():
     plan = read(run / "plan.json")
     jobs = plan_jobs(plan, run, root)
     if args.action == "reuse-check":
-        print(json.dumps(reuse_check(root, run, plan, jobs), ensure_ascii=False, indent=2))
+        print(json.dumps(reuse_check(root, run, plan, jobs), ensure_ascii=True, indent=2))
         return 0
     if args.action == "freeze":
         if any((run / name).exists() for name in ("freeze.json", "gate.json")) or any(run.glob("*.result.json")):
             raise ValueError("run already frozen")
         design_hashes, source_hashes, design_summary = plan_review.validate(root, run, plan, safe, digest)
-        write(run / "freeze.json", {"snapshot": snapshot(root),
+        bound = assets.binding(root, run, plan)
+        import maintain
+        maintenance_bound = maintain.plan_contract(root, run, plan)
+        diagnostic_bound = diagnostic.contract(root,run,plan)
+        runtime_bound = runtime.contract(root, run, plan)
+        fixture_data.check_active(root,run,runtime_bound)
+        runtime.observe(runtime_bound,run)
+        seal = {"snapshot": snapshot(root),
                                     "reuse_content": content_snapshot(root),
                                     "plan_sha256": digest(run / "plan.json"), "frozen_at": stamp(),
                                     "design_sha256": design_hashes, "design_source_sha256": source_hashes,
-                                    "test_design": design_summary})
+                                    "test_design": design_summary}
+        quality = quality_binding(root, run, plan)
+        if quality is not None:
+            seal["quality_binding"] = quality
+        if bound is not None:
+            seal["knowledge_binding"] = bound
+        if diagnostic_bound is not None:
+            seal["diagnostic_binding"] = diagnostic_bound
+        if maintenance_bound is not None:
+            seal["maintenance_binding"] = maintenance_bound
+        if runtime_bound is not None:
+            seal["runtime_binding"] = runtime_bound
+        if runtime.contract(root, run, plan) != runtime_bound:
+            raise ValueError("runtime inputs changed during freeze")
+        if diagnostic.contract(root,run,plan) != diagnostic_bound:
+            raise ValueError("diagnostic request changed during freeze")
+        if maintain.plan_contract(root, run, plan) != maintenance_bound:
+            raise ValueError("maintenance scope changed during freeze")
+        if assets.binding(root, run, plan) != bound or snapshot(root) != seal["snapshot"]:
+            raise ValueError("inputs changed during freeze")
+        check_quality(root, run, seal)
+        write(run / "freeze.json", seal)
         return 0
     seal = frozen(root, run)
     if args.action == "run":
@@ -461,13 +693,13 @@ def main():
     # Recheck at the end to reject concurrent modification during review.
     frozen(root, run)
     write(run / "gate.json", result)
-    print(json.dumps(result, ensure_ascii=False, indent=2))
+    print(json.dumps(result, ensure_ascii=True, indent=2))
     return {"PASS": 0, "FAIL": 1, "BLOCKED": 2}[result["status"]]
 
 
 if __name__ == "__main__":
     try:
         sys.exit(main())
-    except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError) as e:
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError, sqlite3.Error) as e:
         print("BLOCKED: " + str(e), file=sys.stderr)
         sys.exit(2)

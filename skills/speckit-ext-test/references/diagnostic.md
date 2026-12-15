@@ -1,0 +1,12 @@
+# Bounded diagnostic attempts (stage 4 candidate)
+
+Original strict acceptance verdict and raw evidence remain immutable. A diagnostic run is never a new acceptance. Do not retry silently or until green. Use at most two explicitly authorized fresh run IDs per original recorded FAIL/BLOCKED, after actual independent review of reason, comparability, nonproduction target and safe read-only side effects. An original with no actual attempted job cannot be a diagnostic origin. No nested retry, no automatic execution of missing runs.
+
+Write a new origin-local diagnostic.request.json: schema_version=1, original_gate_sha256, attempt_ids (1–2 unique fresh IDs), decision, reviewer, provenance, reason, evidence (separate local review file), evidence_sha256, read_only_side_effects_reviewed. Never generate approvals from a template alone. Prepare each attempt through the original independent design/safety review and strict plan. Add plan.diagnostic_of={origin_run,request_sha256}. The contract checks current source snapshot against original, native jobs, mappings, target/environment and reviewed runtime/build inputs, original gate and raw artifacts. Run-specific output paths and explicitly declared runtime instance token may differ. Unknown equivalence must remain inconclusive. Managed mutable fixture rows and sandbox effects are intentionally unsupported for retry. Do not use read-only metadata to excuse a real mutation.
+
+Use normal freeze/run/gate or reviewed owned runtime session. Each attempt is a distinct run with its own native evidence and final review; if all ordinary gates pass, diagnostic-only gate records BLOCKED (no fresh PASS); real failures remain FAIL. Existing attempt IDs cannot be rerun; frozen attempts bind exact request hash to detect rewrites and extra IDs. No untrusted artifact deletion protection against arbitrary local code; preserve evidence. An ordinary new acceptance after a product fix is a separate explicit workflow, not a diagnostic retry.
+
+    python <skill>/scripts/diagnostic.py --root . --origin-run <original-id>
+
+Reads historical attempts, checks recorded original and current evidence, reports VARIATION_OBSERVED, FAILURE_OBSERVED_AGAIN or INCONCLUSIVE. Variations do not prove flaky root cause; actual environment/data can drift, particularly without runtime binding. Report original verdict alongside every attempt. Unresolved intermittent mandatory case must not receive strict acceptance. No automatic root-cause classification or retry execution.
+
