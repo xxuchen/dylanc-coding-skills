@@ -249,7 +249,12 @@ def quality(rows, arm):
     defect_total = sum(len(r["truth_defects"]) for r in a)
     missed = sum(len(set(r["truth_defects"]) - set(r[arm]["detected"])) for r in a)
     obligations = sum(len(r["required_obligations"]) for r in a)
-    covered = sum(len(r[arm]["covered"]) for r in a)
+    claimed_covered = sum(len(r[arm]["covered"]) for r in a)
+    covered = sum(
+        len(r[arm]["covered"]) for r in a
+        if r[arm]["mandatory_evidence_ok"]
+        and (not r["browser_required"] or r[arm]["browser_ok"])
+    )
     def compliant(r):
         x = r[arm]
         return (x["mandatory_evidence_ok"] and (not r["browser_required"] or x["browser_ok"])
@@ -264,7 +269,8 @@ def quality(rows, arm):
             "clean_rows": len(clean), "false_positive_clean": fp, "false_positive_rate": ratio(fp, len(clean)),
             "valid_clean_pass": valid_clean, "valid_clean_rate": ratio(valid_clean, len(clean)),
             "false_pass": false_pass, "blocked_or_not_run": blocked,
-            "required_obligations": obligations, "covered_obligations": covered, "coverage": ratio(covered, obligations),
+            "required_obligations": obligations, "covered_obligations": covered,
+            "claimed_covered_obligations": claimed_covered, "coverage": ratio(covered, obligations),
             "evidence_compliant_rows": good_evidence, "evidence_compliance": ratio(good_evidence, len(a))}
 
 
