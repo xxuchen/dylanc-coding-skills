@@ -52,17 +52,20 @@ def wilson(k, n):
 
 def validate(data):
     require(isinstance(data, dict), "evaluation input must be an object")
-    require(data.get("schema_version") == 1, "schema_version must be 1")
+    require(data.get("schema_version") == 2, "schema_version must be 2")
     require(type(data.get("synthetic")) is bool, "explicit synthetic flag required")
     rows = data.get("pairs")
     require(isinstance(rows, list) and rows, "nonempty pairs required")
     seen = set()
+    capture_pair_ids = set()
     sequence_steps = set()
     cluster_by_case = {}
     for i, row in enumerate(rows):
         label = f"pair {i+1}"
         require(isinstance(row, dict), f"{label}: pair must be an object")
-        require(all(string(row.get(k)) for k in ("case_id", "host", "model", "environment", "snapshot", "task_ref", "oracle_ref")), f"{label}: missing frozen context")
+        require(all(string(row.get(k)) for k in ("case_id", "host", "model", "environment", "snapshot", "task_ref", "oracle_ref", "capture_pair_id", "capture_pair_ref")), f"{label}: missing frozen context or capture-pair provenance")
+        require(row["capture_pair_id"] not in capture_pair_ids, f"{label}: duplicate capture_pair_id")
+        capture_pair_ids.add(row["capture_pair_id"])
         require(type(row.get("replicate")) is int and row["replicate"] >= 1, f"{label}: invalid replicate")
         key = (row["host"], row["model"], row["environment"], row["case_id"], row["replicate"])
         require(key not in seen, f"{label}: duplicate pair")
