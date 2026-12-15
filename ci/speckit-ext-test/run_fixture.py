@@ -164,6 +164,15 @@ def fixture(name, fault, expected, code, output):
             if name != "missing_job":
                 command(root, VERIFY, "run", "--run-id", name, "--job", "e2e", env=env,
                         expected=1 if fault != "none" else 0)
+                # Simulate a distinct post-execution reviewer artifact. This is
+                # synthetic gate-mechanics evidence, not a real independent review.
+                (run / "final-review.md").write_text(
+                    "SYNTHETIC CI fixture only; post-execution review mechanics, no real reviewer claim.\\n",
+                    encoding="utf-8")
+                review.update(reviewer="fixture-final-reviewer",
+                              provenance="SYNTHETIC post-execution CI fixture only",
+                              review_evidence="final-review.md")
+                put(run / "review.json", review)
             command(root, VERIFY, "gate", "--run-id", name, env=env, expected=code)
             result = json.loads((run / "gate.json").read_text(encoding="utf-8"))
             assert result["status"] == expected, result
