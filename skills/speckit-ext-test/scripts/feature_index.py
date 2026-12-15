@@ -103,12 +103,12 @@ def query(root, target, base=None):
     selected = set(rows) if target == "all" else {
         i for i, row in rows.items() if target in (i, row["name"])}
     delta = r.git_changes(root, base)
-    cycles = dependency_cycles(rows)
     changed = set(delta["changes"]) - {INDEX}
     mapped = set().union(*(set(row["sources"]) for row in rows.values()))
     direct = {i for i, row in rows.items() if changed & set(row["sources"])}
     affected = closure(rows, direct, reverse=True)
     context = closure(rows, selected | affected)
+    cycles = [cycle for cycle in dependency_cycles(rows) if set(cycle) & context]
     hashes = {}
     result = []
     stale = set()
