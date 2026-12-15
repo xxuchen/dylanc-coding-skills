@@ -49,8 +49,6 @@ def contract(root,run,plan):
         r.require(not (run/"runtime.pending.json").exists(),"unresolved owned runtime session")
         r.require(not configured.get("runtime_identity_required"),
                   "managed acceptance requires runtime identity binding")
-        r.require(not (plan.get("core_workflow") is True and plan.get("browser", {}).get("required")),
-                  "core Web acceptance requires reviewed native or enhanced runtime evidence")
         # Registered executable service entrypoints must not silently take
         # the old unbound path. Pure in-process module fixtures remain valid.
         knowledge=plan.get("knowledge_binding")

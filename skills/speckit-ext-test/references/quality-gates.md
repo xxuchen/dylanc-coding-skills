@@ -48,4 +48,4 @@ External reuse-check may accept a descendant commit with identical reviewed cont
 
 ## Core workflow
 
-New lightweight workflow plans declare `core_workflow: true`. This uses the same canonical metric floors and explicit omission/exception policy as managed plans, even without a catalog. Web plans in this workflow require the existing reviewed runtime evidence contract (prefer native). This marker does not introduce a new approval file or bypass any original gate. Existing historical plans retain compatibility and explicit stricter project policies remain effective.
+New lightweight workflow plans declare `core_workflow: true`. This uses the same canonical metric floors and explicit omission/exception policy as managed plans, even without a catalog. Web plans in this workflow require real browser cases/traces and applicable API/DB evidence. Runtime identity binding is required only for existing managed service scope or explicit project policy. This marker does not introduce a new approval file or bypass any original gate. Existing historical plans retain compatibility and explicit stricter project policies remain effective.

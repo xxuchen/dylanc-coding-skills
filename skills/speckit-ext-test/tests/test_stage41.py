@@ -41,14 +41,14 @@ class Stage41Tests(unittest.TestCase):
         plan["metrics"]={name:{"minimum":floor} for name,floor in verify.METRIC_FLOORS.items()}
         self.assertIsNone(verify.quality_binding(f.root,f.run_dir,plan))
 
-    def test_core_web_requires_runtime_evidence(self):
+    def test_core_web_does_not_require_extra_runtime_identity_binding(self):
         f=self.fixture(fv.GateTests,"test_pass")
         plan=copy.deepcopy(f.plan)
         plan["core_workflow"]=True
         plan["browser"]={"required":True}
-        # Match the canonical project/run paths supplied by the production CLI.
-        with self.assertRaisesRegex(ValueError,"core Web acceptance"):
-            runtime.contract(f.root.resolve(),f.run_dir.resolve(),plan)
+        # Real browser/API/DB artifacts and environment review remain mandatory
+        # through the normal plan/browser gates; identity adapters are opt-in.
+        self.assertIsNone(runtime.contract(f.root.resolve(),f.run_dir.resolve(),plan))
 
     def test_c02_lower_floor_without_approval_blocks(self):
         f=self.fixture(fv.GateTests,"test_pass")
