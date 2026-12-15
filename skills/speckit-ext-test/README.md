@@ -38,7 +38,7 @@ Web projects must execute real Playwright current-feature, impacted regression, 
 
 ## Autonomous test design
 
-Before final execution, inventory and review candidate tests, keep/improve/replace/merge/exclude with rationale, generate additional tests, and independently review the complete plan. Four required files are frozen with the plan. See [test design review](references/test-design.md). Existing run plans must be regenerated; initialization config is unchanged.
+Before final execution, inventory and review candidate tests, keep/improve/replace/merge/exclude with rationale, generate additional tests, and independently review the complete plan. Four required files are frozen with the plan. See [test design review](references/test-design.md). Existing run plans must be regenerated for any new execution; initialization config is unchanged. An already-frozen legacy plan may only be inspected through read-only `reuse-check` when it already has an original PASS and matching content identity; it cannot be run or gated again. Legacy evidence without that identity requires fresh verification.
 
 ## Prerequisites and artifacts
 
