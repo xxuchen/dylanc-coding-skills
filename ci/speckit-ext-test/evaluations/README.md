@@ -9,7 +9,7 @@ From the repository root, with Python 3.10+ and Git:
     python -m unittest discover -s ci/speckit-ext-test/evaluations -v
     python ci/speckit-ext-test/evaluations/score.py ci/speckit-ext-test/evaluations/sample_results.json
 
-The sample uses score-input schema v2 and is synthetic; it cannot establish release readiness. Every scored pair must carry the `capture_pair_id` and `capture_pair_ref` produced by the pairing check. The existing Skill CI and runtime fixtures remain mandatory.
+The sample uses score-input schema v3 and is synthetic; it cannot establish release readiness. Every scored pair must carry the `capture_pair_id` and `capture_pair_ref` produced by the pairing check. The existing Skill CI and runtime fixtures remain mandatory.
 
 ## Capture a baseline
 
@@ -30,16 +30,16 @@ the pinned commit and the new arm must be a distinct candidate.
 
     python ci/speckit-ext-test/evaluations/pairing.py --old $OldManifest --new $NewManifest --output $PairManifest
 
-The output status is `MATCHED_CAPTURE_ONLY`. Copy its `pair_id` into the score row as `capture_pair_id`, and retain a resolvable `capture_pair_ref` to this pair manifest. The scorer rejects missing or duplicate pair IDs. It proves that the recorded
+The output status is `MATCHED_CAPTURE_ONLY`. Copy its `pair_id` into the score row as `capture_pair_id`, and retain a resolvable `capture_pair_ref` to this pair manifest. The scorer rejects missing or duplicate pair IDs. For real score files, it also validates the pair-manifest file, SHA-256 and captured context under `--evidence-root`. It proves that the recorded
 capture fields agree; it does not prove that the host loaded the recorded Skill,
 that sessions/memory/cache/tools were isolated, or that the task and evidence
 are authentic. Those checks remain the independent evaluator's responsibility.
 The pair record never authorizes release. A mismatch exits nonzero and writes no
 output. Run the pairing regression tests with the evaluation test suite.
 
-## Score input schema v2
+## Score input schema v3
 
-Each row must include unique `capture_pair_id` and a resolvable `capture_pair_ref` pointing to the corresponding `MATCHED_CAPTURE_ONLY` manifest. The scorer checks presence and uniqueness; an independent evaluator must verify that the referenced file exists, its digest is retained, and its pair ID matches the score row. This preserves the evidence chain without pretending the scorer can authenticate local files. Older schema-v1 score files must be reviewed and migrated before use; do not silently treat them as v2.
+Each row must include unique `capture_pair_id`, relative `capture_pair_ref`, `capture_pair_sha256`, host version, project commit/content digest, and task digest. For real results, run the scorer with `--evidence-root $EvidenceDir`; it verifies the referenced manifest exists inside that root, matches its SHA-256 and pair ID, and has the same host/model/environment/case/replicate/project/task context as the score row. Older schema-v1/v2 score files must be reviewed and migrated before use; do not silently treat them as v3.
 
 ## Token evidence
 
