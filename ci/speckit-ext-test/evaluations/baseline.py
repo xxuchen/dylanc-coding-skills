@@ -141,7 +141,7 @@ def verify_install(source_root, install_root, manifest):
             and frozen["tracked_files"] == identity.get("tracked_files"),
             "source checkout does not match capture manifest")
     prefix = SKILL + "/"
-    names = [p.decode("utf-8") for p in git(source, "ls-files", "-z", "--", SKILL).split(b"\\0") if p]
+    names = [p.decode("utf-8") for p in git(source, "ls-files", "-z", "--", SKILL).split(b"\0") if p]
     expected = {name[len(prefix):] for name in names if name.startswith(prefix)}
     require(expected and len(expected) == len(names), "captured Skill file list is empty or invalid")
 
