@@ -254,6 +254,7 @@ class Tests(unittest.TestCase):
         d=example()
         r=copy.deepcopy(d["pairs"][1])
         r.update(case_id="init",phase="init",truth_defects=[],required_obligations=[],browser_required=False)
+        set_synthetic_pair_id(r)
         r["old"]=record("READY",[],[],5)
         r["new"]=record("READY",[],[],100)
         d["pairs"].insert(0,r)
