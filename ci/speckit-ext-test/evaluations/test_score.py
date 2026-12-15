@@ -201,5 +201,19 @@ class Tests(unittest.TestCase):
         self.assertLess(r["valid_ratio_draws"], r["draws"])
         self.assertIsNone(r["miss_rate_ratio_95"])
 
+    def test_bootstrap_rejects_too_few_draws(self):
+        d = self.clustered()
+        rows = validate(d)
+        with self.assertRaisesRegex(ValueError, "draws must be an integer"):
+            paired_cluster_bootstrap(rows, draws=0)
+        with self.assertRaisesRegex(ValueError, "draws must be an integer"):
+            paired_cluster_bootstrap(rows, draws=99)
+
+    def test_bootstrap_rejects_non_integer_seed(self):
+        d = self.clustered()
+        rows = validate(d)
+        with self.assertRaisesRegex(ValueError, "seed must be an integer"):
+            paired_cluster_bootstrap(rows, seed="20261215")
+
 
 if __name__ == "__main__": unittest.main()
