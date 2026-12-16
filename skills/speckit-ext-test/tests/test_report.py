@@ -37,6 +37,19 @@ class ReportTests(unittest.TestCase):
             "input_hashes": {},
         }
 
+    def test_reject_summary_that_overrules_business_failure(self):
+        self.gate["business_checks"] = [dict(case_id="TC1",artifact="trip.json",status="FAIL",
+            reason="business value mismatch",fields=[["expected","observed"]])] * 12
+        for status in ("PASS", "BLOCKED"):
+            self.gate["status"] = status
+            with self.assertRaises(ValueError):
+                report.decision(self.gate)
+        self.gate["status"] = "FAIL"
+        issues = report.decision(self.gate)["business_issues"]
+        self.assertEqual(issues["total"],12)
+        self.assertEqual(issues["omitted"],4)
+        self.assertEqual(issues["items"][0]["labels"],[["expected","observed"]])
+
     def render(self):
         with patch.object(report, "case_results", return_value={"ui": {"Demo::works": "PASS"}}):
             return report.render(self.run, self.plan, self.jobs, self.gate, self.matrix)

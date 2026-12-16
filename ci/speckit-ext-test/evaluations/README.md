@@ -111,7 +111,7 @@ Capture invokes Codex CLI directly, defaults to read-only and never changes auth
  "attempts":[{"file":"designer.jsonl","receipt":"designer.receipt.json","format":"codex-exec"}]}
 ```
 
-Every attempt is a separate JSONL file in that directory. Record a distinct task digest for reviewer prompts via separate directories if they differ. The collector writes baseline-compatible usage with hashes and reports the measured subtotal. Review completeness separately before using any number. Add all directories and all participants once, never mix a rollout and its CLI export. Missing or inconsistent usage means unknown total. Do not compare a subset of successful attempts.
+Every attempt is a separate JSONL file in that directory. Override task_sha256 on the individual attempt when the reviewer prompt differs. Set child_usage_disjoint to true only with verified non-overlapping parent and child metering. The collector writes baseline-compatible usage with hashes and reports the measured subtotal. Review completeness separately before using any number. Count all participants once, never mix a rollout and its CLI export. Missing or inconsistent usage means unknown total. Do not compare a subset of successful attempts.
 
 - `codex-exec` consumes finished turns. Cached input and reasoning are subsets. An unresolved child or an unsuccessful turn prevents a complete measurement.
 - `codex-session` accepts fresh session exports with task boundaries and matching cumulative and last-call token deltas. Repeated identical snapshots add nothing. Forks, missing deltas and unresolved child provenance require another source.

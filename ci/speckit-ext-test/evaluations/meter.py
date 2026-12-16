@@ -61,7 +61,7 @@ def counters(usage, host):
 def read_log(path, host, session=None, expected=None):
     """One fresh thread per file. No resumed history, retries or child logs spliced in."""
     thread, active, ended, bad = None, False, False, False
-    children, rows, ids = set(), [], set()
+    children, rows, ids, spawning = set(), [], set(), set()
     total = (0, 0, 0)
     digest = hashlib.sha256()
     require(host in ("codex-exec", "codex-session", "antigravity", "chat-completions"), "unknown host")
@@ -153,10 +153,16 @@ def read_log(path, host, session=None, expected=None):
                 rows.append((str(len(rows)+1), counters(msg["usage"], host)))
                 active, ended = False, True
             elif kind in ("item.started", "item.updated", "item.completed"):
-                require(active, "item outside turn")
                 item = msg["item"]
+                if (kind == "item.completed" and item["type"] == "error"
+                        and item.get("severity") == "warning"):
+                    continue  # Codex emits configuration warnings before turn.started.
+                require(active and item["type"] != "error", "invalid or misplaced item")
                 if item["type"] == "collab_tool_call" and item.get("tool") == "spawn_agent":
+                    if kind == "item.started":
+                        spawning.add(label(item["id"]))
                     if kind == "item.completed":
+                        spawning.discard(item.get("id"))
                         require(item.get("sender_thread_id") == thread and
                                 isinstance(item.get("receiver_thread_ids"), list)
                                 and item["receiver_thread_ids"], "unresolved child")
@@ -165,7 +171,7 @@ def read_log(path, host, session=None, expected=None):
                     bad = True
             else:
                 bad = True  # errors, failed turns, unsupported schema
-    require(ended and not active and rows and not bad, "unmetered or incomplete stream")
+    require(ended and not active and rows and not bad and not spawning, "unmetered or incomplete stream")
     if session:
         require(thread == label(session), "session mismatch")
     if expected is not None:
@@ -208,10 +214,12 @@ def collect(root, plan):
                 require(item.get("receipt") == path.stem + ".receipt.json", "capture receipt omitted")
                 receipt = parse(evidence(root, item["receipt"]).read_bytes())
                 require(receipt["exit_code"] == 0 and receipt["raw_sha256"] == rows[0]["raw_sha256"]
-                        and receipt["task_sha256"] == plan["task_sha256"], "bad capture receipt")
+                        and receipt["task_sha256"] == (item["task_sha256"] if "task_sha256" in item else plan["task_sha256"]), "bad capture receipt")
         except (OSError, KeyError, ValueError, TypeError, RecursionError, AttributeError):
             problems.append(name)
     # A reviewer must still attest scope, absence of hidden calls and cache convention.
+    if children and not plan.get("child_usage_disjoint") is True:
+        problems.append("child_accounting_unverified")
     if children - sessions:
         problems.append("unmetered_child")
     if {p.name for p in root.glob("*.jsonl")} - paths:

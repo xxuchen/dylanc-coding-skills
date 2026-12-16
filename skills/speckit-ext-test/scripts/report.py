@@ -101,7 +101,21 @@ def outcome_issues(checks):
         rows.append({"id":check["case_id"], "status":check["status"], "artifact":check["artifact"],
                      "reason":check["reason"], "groups":len(fields),
                      "labels":[[label[:48] for label in g[:3]] for g in fields[:2]]})
-    return {"items":rows, "total":len(issues), "omitted":len(issues)-len(rows)}
+    return {"checked":len(checks), "items":rows, "total":len(issues), "omitted":len(issues)-len(rows)}
+
+
+def decision(gate):
+    # Never delegate verdicts to a summarizer. Project the original gate exactly.
+    result = gate["status"]
+    if result not in ("PASS", "FAIL", "BLOCKED"):
+        raise ValueError("missing gate decision")
+    checks = gate.get("business_checks", [])
+    issues = outcome_issues(checks)
+    if result == "PASS" and (issues["total"] or gate["failures"] or gate["blocked"]):
+        raise ValueError("inconsistent gate verdict")
+    if result != "FAIL" and any(c["status"] == "FAIL" for c in checks):
+        raise ValueError("business failure missing from verdict")
+    return {"status":result, "business_issues":issues}
 
 
 def compact(plan,gate,run):
@@ -112,10 +126,9 @@ def compact(plan,gate,run):
     # No raw log text, command args, URLs, environment values or failure messages in default stdout.
     def page(rows):
         return {"items":rows[:LIMIT],"total":len(rows),"omitted":max(0,len(rows)-LIMIT)}
-    return {"status":gate["status"],"run_id":run.name,"snapshot":gate["snapshot"],
+    return {**decision(gate),"run_id":run.name,"snapshot":gate["snapshot"],
             "counts":gate["counts"],"test_design":gate["test_design"],"runtime_identity":gate.get("runtime_identity","NOT_BOUND"),"nonpassing_jobs":page(nonpass),
             "nonpassing_browser":page(browser),"failed_metrics":page(metrics),
-            "business_issues":outcome_issues(gate.get("business_checks", [])),
             "failure_count":len(gate["failures"]),"blocked_count":len(gate["blocked"]),
             "full_gate":"gate.json","local_report":"report.generated.md",
             "note":"Summary only. Review full gate, native artifacts and semantic evidence; no new acceptance decision."}
@@ -137,7 +150,7 @@ def render(run,plan,jobs,gate,matrix):
                 return "NOT_PASSED"
         return "PASS"
     output = ["# 规格驱动验证报告（程序生成的本地证据投影）",
-        "门禁："+gate["status"],"目标："+cell(plan["target"]),"基线："+cell(plan["baseline"]),
+        "门禁："+decision(gate)["status"],"目标："+cell(plan["target"]),"基线："+cell(plan["baseline"]),
         "环境："+cell(plan["environment"]),"快照："+cell(json.dumps(gate["snapshot"],ensure_ascii=False)),
         "## 业务浏览器结果",
         table(["类型","功能","操作","预期","实际证据结果","判定","证据"],

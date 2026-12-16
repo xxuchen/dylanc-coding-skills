@@ -64,6 +64,8 @@ class MeterTest(unittest.TestCase):
         self.put(events)
         self.assertIsNone(self.summary()["tokens"])
         self.put(turn("b"), name="review.jsonl")
+        self.assertIsNone(self.summary()["tokens"])
+        self.plan["child_usage_disjoint"] = True
         self.assertEqual(self.summary()["tokens"], 49770)
 
     def test_duplicate_session(self):
@@ -136,4 +138,22 @@ class MeterTest(unittest.TestCase):
         self.plan["attempts"].clear()
         response["usage"]["total_tokens"] = 91
         self.put([response],"chat-completions",session_id="cloud",expected_ids=["responseA"])
+        self.assertIsNone(self.summary()["tokens"])
+
+    def test_startup_warning_is_not_a_turn_or_a_failure(self):
+        events = turn()
+        events.insert(1, {"type":"item.completed","item":{"id":"item_0","type":"error",
+                          "severity":"warning","message":"model metadata unavailable"}})
+        self.put(events)
+        self.assertEqual(self.summary()["tokens"],24885)
+        self.plan["attempts"].clear()
+        del events[1]["item"]["severity"]
+        self.put(events)
+        self.assertIsNone(self.summary()["tokens"])
+
+    def test_unfinished_child_does_not_disappear(self):
+        events = turn()
+        events.insert(2, {"type":"item.started","item":{"type":"collab_tool_call",
+                         "tool":"spawn_agent","id":"c1"}})
+        self.put(events)
         self.assertIsNone(self.summary()["tokens"])
