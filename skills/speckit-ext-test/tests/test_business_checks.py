@@ -18,7 +18,8 @@ class BusinessChecks(unittest.TestCase):
         self.h = test_verify.GateTests()
         self.h.setUp()
         self.addCleanup(self.h.doCleanups)
-        self.run = self.h.run_dir
+        # Match the CLI, including when Windows TEMP is a short path alias.
+        self.evidence_dir = self.h.run_dir.resolve()
         self.rule = {"artifact": "edit.json",
                      "distinct": [["new.po", "old.po", "old.pro"]],
                      "same": [["new.po", "saved.po", "view.po"], ["old.pro", "saved.pro"]],
@@ -32,9 +33,9 @@ class BusinessChecks(unittest.TestCase):
     def run_case(self, changes=None, expect_freeze=True):
         self.values.update(changes or {})
         raw = json.dumps({"case": self.case["case"], "values": self.values})
-        self.h.job["argv"][-1] += "; Path(" + repr(str(self.run / "edit.json")) + ").write_text(" + repr(raw) + ")"
+        self.h.job["argv"][-1] += "; Path(" + repr(str(self.evidence_dir / "edit.json")) + ").write_text(" + repr(raw) + ")"
         self.h.put("plan.json", self.h.plan)
-        m = prepare_design(self.h.root, self.run, self.h.plan, "spec.md")
+        m = prepare_design(self.h.root, self.evidence_dir, self.h.plan, "spec.md")
         m["cases"][0]["outcome"] = self.rule
         self.h.put("test-matrix.json", m)
         proc = self.h.call("freeze")
@@ -49,8 +50,8 @@ class BusinessChecks(unittest.TestCase):
                             "--root", str(self.h.root), "--run-id", "test"], capture_output=True, text=True)
         self.assertEqual(p.returncode, {"PASS": 0, "FAIL": 1, "BLOCKED": 2}[status], p.stderr + p.stdout)
         self.assertEqual(json.loads(p.stdout)["status"], status)
-        report = (self.run / "report.generated.md").read_text(encoding="utf-8")
-        gate = (self.run / "gate.json").read_text(encoding="utf-8")
+        report = (self.evidence_dir / "report.generated.md").read_text(encoding="utf-8")
+        gate = (self.evidence_dir / "gate.json").read_text(encoding="utf-8")
         self.assertNotIn("sensitive-NEW", p.stdout + report + gate)
         self.assertEqual(json.loads(gate)["job_statuses"]["api"], status)
         return report
@@ -81,9 +82,9 @@ class BusinessChecks(unittest.TestCase):
                 business_checks.bindings({"cases": [self.case]}, {"api": self.h.job})
 
     def observe(self, raw, native="PASS"):
-        file = self.run / "edit.json"
+        file = self.evidence_dir / "edit.json"
         file.write_text(raw, encoding="utf-8")
-        return business_checks.evaluate(self.run, self.case, {"Demo::works": native},
+        return business_checks.evaluate(self.evidence_dir, self.case, {"Demo::works": native},
                                         {file.name: reconcile.digest(file)})["status"]
 
     def test_controls(self):
