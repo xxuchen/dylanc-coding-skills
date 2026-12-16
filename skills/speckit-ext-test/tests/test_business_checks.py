@@ -137,3 +137,42 @@ class BusinessChecks(unittest.TestCase):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 case = dict(self.case, outcome=dict(self.rule, **change))
                 business_checks.bindings({"cases":[case]}, {"api":self.h.job})
+
+
+class FeeVectors(unittest.TestCase):
+    def test_signed_boundaries_and_net_zero(self):
+        cases = business_checks.fee_vectors("0.125")
+        rows = {tuple(row["inputs"]):row for row in cases}
+        self.assertEqual(rows[("0.12",)]["expected"],"0.02")
+        self.assertEqual(rows[("-0.04",)]["expected"],"-0.01")
+        self.assertEqual(rows[("0.04","-0.04")]["expected"],"0.00")
+        self.assertTrue(rows[("0.01","-0.04")]["differs_per_line"])
+        self.assertTrue(rows[("-0.01","-0.03")]["differs_per_line"])
+
+    def test_exact_currency_scale(self):
+        from decimal import Decimal, ROUND_HALF_UP
+        for rate in ("0.125","0.20","0.000001","0.999999","1"):
+            for places in (0,2,3,6):
+                rows = business_checks.fee_vectors(rate, places)
+                self.assertLessEqual(len(rows),15)
+                for row in rows:
+                    total = sum(Decimal(s) for s in row["inputs"]) * Decimal(rate)
+                    expected = total.quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP)
+                    self.assertEqual(Decimal(row["expected"]), expected)
+
+    def test_out_of_scope_rate(self):
+        for rate in ("0","0.000000","9","-0.10","0.0000001","12.5%","1e-3",0.125,False):
+            with self.subTest(rate=rate), self.assertRaises(ValueError):
+                business_checks.fee_vectors(rate)
+
+    def test_calendar_vectors(self):
+        rows = business_checks.calendar_vectors("2026-04-01")
+        self.assertIn("2024-02-29",rows["before"])
+        self.assertIn("2027-01-01",rows["from"])
+        self.assertEqual(rows["from"][0],"2026-04-01")
+        self.assertEqual(rows["before"][-1],"2026-03-31")
+        rows = business_checks.calendar_vectors("2100-01-01")
+        self.assertIn("2096-02-29",rows["before"])
+        self.assertIn("2104-02-29",rows["from"])
+        with self.assertRaises(ValueError):
+            business_checks.calendar_vectors("2100-02-29")

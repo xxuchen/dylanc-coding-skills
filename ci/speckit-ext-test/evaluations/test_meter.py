@@ -157,3 +157,18 @@ class MeterTest(unittest.TestCase):
                          "tool":"spawn_agent","id":"c1"}})
         self.put(events)
         self.assertIsNone(self.summary()["tokens"])
+
+    def test_response_stream_accounting(self):
+        import local_usage
+        usage = {"input_tokens":20,"output_tokens":3,"input_tokens_details":{"cached_tokens":8},
+                 "total_tokens":23}
+        event = {"response":{"usage":usage}}
+        observed = dict(local_usage.observation(event),status="recorded")
+        self.assertEqual(local_usage.stats([observed])["tokens"],23)
+        self.assertIsNone(local_usage.stats([])["tokens"])
+        partial = local_usage.stats([observed,{"status":"unmetered"}])
+        self.assertEqual(partial["subtotal"],23)
+        self.assertIsNone(partial["tokens"])
+        usage["total_tokens"] += 8
+        with self.assertRaises(ValueError):
+            local_usage.observation(event)

@@ -144,3 +144,66 @@ def evaluate(run, case, native, hashes):
         return dict(row, status="PASS")
     except (OSError, KeyError, TypeError, ValueError, RecursionError):
         return dict(row, reason="unusable or mismatched observations")
+
+
+def fee_vectors(rate, places=2):
+    """Small exact examples for a signed flat rate and round-half-up once per group."""
+    from fractions import Fraction
+    k.require(type(rate) is str and re.fullmatch(r"(?:0[.][0-9]{1,6}|1(?:[.]0{1,6})?)", rate)
+              and type(places) is int and 0 <= places <= 6, "invalid rate or currency scale")
+    factor = Fraction(rate)
+    k.require(factor > 0, "positive rate required")
+    a, b = factor.numerator, factor.denominator
+
+    def rounded(units):
+        return (-1 if units < 0 else 1) * ((2 * abs(units) * a + b) // (2 * b))
+
+    def money(units):
+        return format(Decimal(units).scaleb(-places), "." + str(places) + "f")
+
+    # For a reduced rational rate with even denominator, half ties occur at
+    # odd multiples of b/2. Odd denominators have no exact half-unit case.
+    first = (b + 1) // 2
+    probes = [(0,), (1,), (first,), (first + b,), (-first,), (-first - b,),
+              (first, -first), (1, -first), (-first, 1), (first, first), (-first, -first)]
+    if first > 1:
+        probes += [(first - 1,), (first + 1,), (1, first - 1), (-1, 1 - first)]
+    result = []
+    for group in dict.fromkeys(probes):
+        expected = rounded(sum(group))
+        result.append({"inputs":[money(x) for x in group], "expected":money(expected),
+                       "differs_per_line":expected != sum(map(rounded, group))})
+    return result
+
+
+def calendar_vectors(cutover):
+    """Candidate calendar partitions, subject to the approved history and date range."""
+    from datetime import date, timedelta
+    from calendar import isleap
+    pivot = date.fromisoformat(cutover)
+    k.require(10 < pivot.year < 9990, "unsupported boundary year")
+    year = pivot.year
+    dates = {pivot - timedelta(days=1), pivot, pivot + timedelta(days=1),
+             date(year-1, 12, 31), date(year, 1, 1), date(year, 12, 31), date(year+1, 1, 1)}
+    for leap in (next(y for y in range(year, year-9, -1) if isleap(y)),
+                 next(y for y in range(year+1, year+10) if isleap(y))):
+        dates.add(date(leap,2,29))
+    return {"before":[d.isoformat() for d in sorted(dates) if d < pivot],
+            "from":[d.isoformat() for d in sorted(dates) if d >= pivot]}
+
+
+if __name__ == "__main__":
+    import argparse
+    import json
+    parser = argparse.ArgumentParser(description="Signed flat-rate examples for native tests")
+    parser.add_argument("--fee-rate", required=True, help="approved decimal multiplier, e.g. 0.125")
+    parser.add_argument("--places", type=int, default=2, help="same input/output currency scale")
+    parser.add_argument("--cutover", help="optional inclusive effective date YYYY-MM-DD")
+    args = parser.parse_args()
+    try:
+        output = fee_vectors(args.fee_rate, args.places)
+        if args.cutover:
+            output = {"fees":output, "calendar":calendar_vectors(args.cutover)}
+        print(json.dumps(output, separators=(",", ":")))
+    except ValueError as exc:
+        parser.error(str(exc))

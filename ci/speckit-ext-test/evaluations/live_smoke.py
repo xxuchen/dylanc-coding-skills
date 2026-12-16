@@ -13,6 +13,7 @@ from urllib.request import Request, urlopen
 
 import dispatch_fixture as fixture
 import meter
+import local_usage
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]/"skills"/"speckit-ext-test"/"scripts"))
 import business_checks
@@ -73,13 +74,13 @@ def exercise(root):
                 print("VERDICT",mode,compact["status"],"model_agreed",suggestion==compact["status"],flush=True)
 
 
-def configure(root):
+def configure(root, endpoint=BASE):
     home = root/"home"
     home.mkdir(mode=0o700)
     os.environ["CODEX_HOME"] = str(home)
     (home/"config.toml").write_text(
         'model_provider = "local_test"\n[model_providers.local_test]\nname = "Loopback"\n'
-        f'base_url = "{BASE}/v1"\nwire_api = "responses"\nrequires_openai_auth = false\n'
+        f'base_url = "{endpoint}/v1"\nwire_api = "responses"\nrequires_openai_auth = false\n'
         'request_max_retries = 0\nstream_max_retries = 0\n', encoding="utf8")
 
 
@@ -115,7 +116,6 @@ def codex_smoke(root):
 def cli_attempt(root, skill, arm):
     """Fresh native execution. Explicitly report attempts with no runnable tests."""
     root.mkdir()
-    configure(root)
     project = root/"project"
     project.mkdir()
 
@@ -145,18 +145,27 @@ def cli_attempt(root, skill, arm):
                     "use external services or run other agents. Report missing evidence honestly.")
     args = SimpleNamespace(project=project,task=task,output=root/"meter",model=MODEL,
                            name="attempt",sandbox="workspace-write",timeout=200)
-    receipt = meter.capture(args)
+    with local_usage.measure() as (url, rows):
+        configure(root, url)
+        receipt = meter.capture(args)
+    print("PROVIDER_USAGE",arm,local_usage.stats(rows),rows[:8],flush=True)
     plan = {"review_ref":"local-capability-trial", "task_sha256":receipt["task_sha256"],
             "attempts":[dict(file="attempt.jsonl",format="codex-exec",receipt="attempt.receipt.json")]}
     reading = meter.collect(args.output,plan)
-    commands = 0
+    commands, kinds = 0, []
     for line in (args.output/"attempt.jsonl").read_text(encoding="utf8").splitlines():
         try:
             msg = json.loads(line)
         except ValueError:
             continue
+        kind = msg.get("item",{}).get("type",msg["type"])
+        # Emit only recognized event labels, never raw tool, model or error content.
+        if kind in ("thread.started","turn.started","turn.completed","turn.failed","error",
+                    "command_execution","agent_message","tool_call","reasoning","file_change"):
+            kinds.append(kind)
         if msg["type"]=="item.completed" and msg["item"]["type"]=="command_execution":
             commands += 1
+    print("LAUNCH",arm,receipt["exit_code"],kinds[:20],flush=True)
     gates = list(project.glob(".specify/verification/runs/*/gate.json"))
     print("CLI_ATTEMPT",arm,git("rev-parse","HEAD^{tree}"), receipt["task_sha256"], receipt["raw_sha256"],
           reading["summary"]["tokens"], "commands", commands, "gate_files", len(gates),

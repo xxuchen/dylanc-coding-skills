@@ -55,3 +55,11 @@ For a reviewed sequence, keep duplicates and compare in order. `counts` checks l
 ```
 
 Use a reviewed reference independent of the output. Compare submitted and stored lines too. Arrays allow at most 512 scalar items each, within the 128 KiB artifact limit. Capture after the required persistence/settlement window. Do not call an incomplete observation a product defect. The terminal preview lists the first eight nonpassing checks and up to two field groups each. The local report retains all groups.
+
+### Generate challenging inputs once
+
+For a signed, proportional fee rounded once per group, run `python <skill>/scripts/business_checks.py --fee-rate 0.125 --places 2` with the approved multiplier and scale. A rate of 12.5% means 0.125. The result is at most 15 examples using exact integer arithmetic. Each row contains input amounts, the expected fee, and whether line-by-line rounding would differ. Use as data in a single native parameterized test. Run actual writes and reads. Check signed totals numerically and verify row presence separately. Do not apply these examples to incompatible rates, scales, currency limits or rounding policies.
+
+For a scoped state change, create the same reference in two legitimate scopes. Advance A, then B from its own earlier version, then try A's stale and future versions. Check both snapshots, history and events after each step. Use approved identifiers whose case, space or punctuation could collide after normalization. For ledgers, test the same lines in two orders and two query windows. Check that a read leaves all stored rows unchanged, including those outside the requested window.
+
+For an inclusive booking-date cutover, append `--cutover YYYY-MM-DD`. Use its `calendar.before` and `calendar.from` dates to challenge year boundaries, leap days and adjacent dates in the approved range. Apply the independently approved rate for each period. Exclude calendar examples outside the product lifetime. The `fees` array uses only the supplied rate.
