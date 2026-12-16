@@ -6,7 +6,7 @@ Default for new projects without an existing managed catalog. The index is optio
 
 Use one small optional file, .specify/verification/feature-index.json, version 1. Each feature has stable id, name, sources (project-relative nonsecret file -> actual SHA-256), tests (native test paths also present in sources), depends_on (known feature IDs this feature consumes), optional notes (short operation/source locator summary), optional unknowns (actual unresolved limitations). No copied complete specifications, requirement lifecycle, evidence logs, PASS/FRESH state or secrets. See assets/feature-index.example.json for shape only.
 
-Use one inventory call. For a bug use `bug=<slug>`. For `maintain all`, pass `all`.
+Use one inventory call. For a bug use `bug=<slug>`. For `maintain all`, pass `all`. Run real native regressions using this workflow. Reserve scripts/maintain.py for the legacy managed-catalog maintenance contract.
 
     python <skill>/scripts/preflight.py --root . --target <feature-id> --base <confirmed-ref>
 
