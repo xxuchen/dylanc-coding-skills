@@ -1,72 +1,43 @@
 # speckit-ext-test
 
-Spec-driven automated acceptance / 规格驱动自动化验收
+**v0.5.0-dev · 手动验收业务功能，输出测试报告和问题清单。**
 
-Version 0.5.0-dev — core-workflow convergence candidate: lightweight feature/source/test reuse, directed impact candidates, native execution, original browser-first and independent quality gates. Actual three-host and real-project evaluation remain pending. The v0.5.0-dev candidate is published on main; no formal release tag has been created. Real three-host and real-project evaluation remain pending.
+根据已确认的需求和代码变更，审查并补充测试用例，检查边界、异常、权限及关联功能。Web 项目用 Playwright 实际操作浏览器，按需核对接口和数据库记录。
 
-## Install and invoke
+**你确认缺陷后，手动启动 Spec Kit Bug 修复流程。** 测试 Skill 不改业务代码或已确认的规格，不自动提交、合并或部署。
 
-For reproducible trials, use the reviewed pinned checkout and copy this whole directory into an isolated agent skill directory; see [candidate installation, upgrade and rollback](../../docs/speckit-ext-test/v0.5.0/25_候选版本安装升级与开发交付.md). The repository default branch now contains v0.5.0-dev; the ordinary installer below resolves that branch head. Pin an exact commit for repeatable evaluation or rollback:
+## 怎么用
 
-    npx skills add xxuchen/dylanc-coding-skills --skill speckit-ext-test -g -a codex antigravity
+在开发或测试环境中使用，需要 Git 和 Python 3.10+。禁止操作生产环境或触发真实扣费、发货。
 
-Codex: `$speckit-ext-test 订单导出功能`; Antigravity/Grok Build: `/speckit-ext-test 订单导出功能` where the client exposes skill slash commands. Fallback: explicitly ask the agent to use speckit-ext-test. Examples:
+```powershell
+npx skills add xxuchen/dylanc-coding-skills --skill speckit-ext-test -g -a codex antigravity
+```
 
-    $speckit-ext-test 023-order-export
-    $speckit-ext-test bug=tracking-actor-dropped
-    $speckit-ext-test 全量回归
+在终端安装后，打开目标项目，在 Agent 对话中按需输入命令。
 
-Only explicit invocation is supported by the workflow. Codex policy disables implicit invocation; other clients rely on their own dispatch behavior and the explicit-request guard. No Spec Kit Hook is installed. Manual generation is independent: invoke speckit-ext-manual separately when an operation manual is needed. This test Skill never invokes manual generation automatically. No official commands are replaced. This is a community Skill, not an installable Specify CLI extension.
+| 什么时候用 | Codex 命令示例 | 做什么 |
+| --- | --- | --- |
+| 首次使用 | `$speckit-ext-test init` | 盘点工具，按授权准备依赖和配置 |
+| 检查环境 | `$speckit-ext-test doctor` | 只读检查，返回 `READY` 或 `BLOCKED`，不启动服务 |
+| 功能开发完成 | `$speckit-ext-test 订单导出` | 按功能名或模块名验收并回归 |
+| 指定需求 | `$speckit-ext-test spec=023-order-export` | 按 Spec ID 核对验收条件 |
+| Bug 修复后 | `$speckit-ext-test bug=excel-export-garbled` | 复测原问题和关联场景，不启动修复 |
+| 发布前 | `$speckit-ext-test all` | 全量回归，说明未覆盖范围 |
+| 测试资产过期 | `$speckit-ext-test maintain` | 检查索引和用例，执行回归并报告维护结果 |
 
-## First-time setup / 项目初始化
+把示例名称和标识换成项目中的实际值。Antigravity 和 Grok Build 支持斜杠命令时可用 `/speckit-ext-test 订单导出`。不带参数只显示用法。
 
-In the project, explicitly invoke:
+## 看结果，决定下一步
 
-    $speckit-ext-test init
-    $speckit-ext-test doctor
-    $speckit-ext-test 订单导出功能
+| 结果 | 含义与处理 |
+| --- | --- |
+| `PASS` | 本次代码快照在验收范围内达标，不代表上线授权 |
+| `FAIL` | 测试失败或质量指标未达标。核对问题清单，区分业务缺陷与测试脚本问题 |
+| `BLOCKED` | 缺少明确的验收依据、可用环境、必要证据或独立审核。补齐后重测 |
 
-`init` inventories manifests, reuses installed tools, adds only required compatible test dependencies with the native project package manager, reuses the existing non-production development configuration/services and performs actual availability checks. `doctor` is read-only and reports READY/BLOCKED with actionable missing components. It never installs dependencies. It may run reviewed read-only live probes against already running services; acceptance starts approved services before live readiness checks. Acceptance never silently installs tools. See [setup workflow](references/setup.md) for supported stacks, safety, migration and diagnostic commands.
+报告保存在 `.specify/verification/runs/<run-id>/`。查看 `report.generated.md` 了解操作、预期、实际结果和证据，最终判定以 `gate.json` 为准。
 
-After readiness, reuse or record a few useful feature paths, current Spec locators and native tests in the optional [lightweight feature index](references/core-workflow.md). Later runs inspect only relevant records, changed sources and dependency leads. Explicit `maintain` / `maintain all` / `maintain <feature-id>` uses the same actual verification workflow, without mandatory catalog publication, asset transactions or separate trust projection in new projects. Existing managed catalog/configured strict runtime policies retain their compatible path. Source matching never certifies current acceptance.
+[环境准备](references/setup.md) · [验收标准](references/quality-gates.md) · [报告模板](references/report-template.md) · [MIT 许可](LICENSE)
 
-Both init and doctor report the complete tool checklist first (requirement level, actual installation status, version/evidence, and action), then project status. Init publishes a preliminary checklist before changing dependencies or configuration, and refreshes it in the final response. See [reporting contract](references/tool-report.md) and [tool catalog](assets/tool-catalog.json). Local tool readiness is separate from real application readiness.
-
-## Browser-first Web acceptance
-
-Web projects must execute real Playwright current-feature, impacted regression, core smoke and exploratory scenarios even when Spec only defines unit/API tests. See [browser-first workflow](references/browser-first.md). The gate requires native JUnit, unique fresh trace/screenshot evidence and planned HTTP responses per browser case. Prefer headed locally, headless in CI. Old run plans must be regenerated; existing init configuration is retained.
-
-## Autonomous test design
-
-Before final execution, inventory and review candidate tests, keep/improve/replace/merge/exclude with rationale, generate additional tests, and independently review the complete plan. Four required files are frozen with the plan. See [test design review](references/test-design.md). Existing run plans must be regenerated for any new execution; initialization config is unchanged. An already-frozen legacy plan may only be inspected through read-only `reuse-check` when it already has an original PASS and matching content identity; it cannot be run or gated again. Legacy evidence without that identity requires fresh verification.
-
-## Prerequisites and artifacts
-
-- Git and Python 3.10+ for the evidence runner; application-specific test frameworks and a usable non-production development or test environment for real checks. Dev/test may share the database, schema and configuration; no isolation approval is required in default development mode. See [environment policy](references/environment-policy.md).
-- Run explicit init before acceptance; see assets/project-config.example.json. Existing v1 configurations are preserved and migrated explicitly. A unique run plan is frozen after test design, before real execution.
-- Artifacts: .specify/verification/runs/<run-id>/ with plan, snapshot, job logs, JUnit XML, review, metrics, gate.json and report.md. Keep raw artifacts local and free of secrets. Test assets remain in project test directories.
-- PASS / FAIL / BLOCKED. Independent design/review, real UI/API/DB as applicable, regression, coverage and project risk gates. Missing evidence blocks strict PASS.
-
-## Verify the runner itself
-
-    python -m unittest discover -s skills/speckit-ext-test/tests -v
-
-The suite tests evidence and program mechanisms, including local real-operation fixtures. It does not establish actual consumer-project correctness or real Agent behavior. Real installation, Windows/Linux compatibility and independent agent orchestration need pilot validation. The runner is not a sandbox or trusted attestation system. See references/quality-gates.md for limits.
-
-## Cloud validation / 云端验证
-
-[GitHub Actions](https://github.com/xxuchen/dylanc-coding-skills/actions/workflows/speckit-ext-test.yml) runs Windows/Linux self-tests and real browser/API/SQLite fixtures with injected defects and missing evidence. See [CI scope and local reproduction](../../ci/speckit-ext-test/README.md). Actual run results determine validation status; independent Agent and consumer-project pilots remain separate.
-
-## Official references
-
-[Spec Kit](https://github.com/github/spec-kit) · [Bug workflow](https://github.github.com/spec-kit/guides/bugfix.html) · [Codex Skills](https://developers.openai.com/codex/skills) · [Agent Skills](https://agentskills.io/specification) · [Playwright](https://playwright.dev/docs/intro)
-
-MIT, see LICENSE.
-
-## Git finish evidence reuse
-
-New strict PASS runs include an optional HEAD-independent content identity. The installed runner supports `python <installed-test-skill>/scripts/verify.py reuse-check --root <project-root> --run-id <exact-run-id>`. It is read-only and returns REUSE_CANDIDATE only if the committed clean working content and original reviewed evidence match. This does not relax strict run identity, certify external inputs, or run tests again. Missing, legacy or ineligible evidence requires fresh applicable verification. Upgrade both test and Git finish skills to use the bridge.
-
-## Development and evaluation boundary
-
-See [development delivery and installation](../../docs/speckit-ext-test/v0.5.0/25_候选版本安装升级与开发交付.md) and [phase-5 protocol](../../docs/speckit-ext-test/v0.5.0/24_阶段5评测启动与验收清单.md). The original 116 requirements remain a historical traceability baseline. The user-approved scope is now the 12 core capabilities and unchanged original quality/measurement goals; see [the unified six-stage baseline and release gates](../../docs/speckit-ext-test/v0.5.0/29_六阶段开发基线与发布门禁统一.md). The 80% Token reduction and 95% missed-defect reduction remain unmeasured until independent real paired evaluations. No automatic release, migration of frozen evidence or hidden-truth disclosure.
+生成客户手册需单独调用 [speckit-ext-manual](../speckit-ext-manual/README.md "This skill never invokes manual generation automatically.")。
