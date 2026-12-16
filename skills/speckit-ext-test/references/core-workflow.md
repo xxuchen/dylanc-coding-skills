@@ -23,7 +23,9 @@ Use the bundled standard-library helper instead of rewriting XML/coverage script
     python <skill>/scripts/evidence_metrics.py merge-junit --jest-json <run>/jest.json --output <run>/frontend.xml
     python <skill>/scripts/evidence_metrics.py changed-coverage --root . --base <confirmed-ref> --jacoco <run>/jacoco-raw.xml --pit <run>/pit-mutations.xml --write-metrics <run>/metrics.json
 
-`changed-coverage` computes honest changed-line/branch numerators and denominators from Git diff + JaCoCo XML / LCOV info and optional PIT `mutations.xml`, returning bounded missed-line samples without altering thresholds or fabricating coverage.
+`changed-coverage` includes non-ignored untracked sources alongside staged and committed additions. All executable lines reported for a new source count. Use the same reviewed `--path-prefix` scope for Git changes and instrumentation. Missing line data for a recognized new business source stops metric generation (exit 2). Keep acceptance BLOCKED until the report and scope agree. Preserve the original run when correcting instrumentation.
+
+`merge-junit` carries forward JUnit summary errors and Jest suite or run failures, even when no assertion ran in the failed suite. Keep the native runner exit code and raw reports. A successful conversion only confirms that the XML was written. The gate checks that XML and the job exit code independently.
 
 ## 2. Update without a second framework
 

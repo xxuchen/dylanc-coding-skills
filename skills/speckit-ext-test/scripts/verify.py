@@ -289,16 +289,20 @@ def parse_junit(path):
         tags = {tag(x) for x in case}
         result[key] = ("FAIL" if tags & {"failure", "error"} else
                        "SKIPPED" if "skipped" in tags else "PASS")
-    if not result:
-        raise ValueError("empty JUnit report")
     # Some producers report suite-level errors without a testcase.
     for suite in root.iter():
         if tag(suite) not in ("testsuite", "testsuites"):
             continue
-        for attr in ("failures", "errors", "skipped", "disabled"):
-            if int(suite.get(attr, "0")) > 0:
-                # Fail closed even if the producer omitted corresponding testcase details.
+        children = {tag(child) for child in suite}
+        for attr, element in (("failures", "failure"), ("errors", "error"),
+                              ("skipped", "skipped"), ("disabled", "disabled")):
+            count = int(suite.get(attr, "0"))
+            if count < 0:
+                raise ValueError("invalid JUnit outcome count")
+            if count or element in children:
                 result["[suite]::" + attr] = "FAIL" if attr in ("failures", "errors") else "SKIPPED"
+    if not result:
+        raise ValueError("empty JUnit report")
     return result
 
 

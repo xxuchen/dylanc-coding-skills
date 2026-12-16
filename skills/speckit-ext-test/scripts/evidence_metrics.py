@@ -7,6 +7,7 @@ and Git diffs; never alters thresholds, fabricates coverage, or grants PASS.
 import argparse
 import glob
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -18,32 +19,58 @@ import knowledge as k
 HUNK_RE = re.compile(r"\+(\d+)(?:,(\d+))?")
 SAFE_RUN_FILE = re.compile(r"^[A-Za-z0-9._-]+$")
 KILLED_STATUSES = {"KILLED", "TIMED_OUT", "MEMORY_ERROR"}
+JVM_SOURCES = {".java", ".kt", ".scala", ".groovy"}
+LCOV_SOURCES = {".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".mts", ".cts", ".vue",
+                ".c", ".cc", ".cpp", ".cxx", ".rs", ".dart", ".py"}
 
 
 def _changed_lines_by_file(root, base, path_prefixes=()):
-    """Return {posix_rel_path: set(line_numbers)} for added/modified lines since base."""
-    cmd = ["git", "-C", str(root), "diff", "--unified=0", base]
-    if path_prefixes:
-        cmd.append("--")
-        cmd.extend(path_prefixes)
-    proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
-    if proc.returncode != 0:
-        raise ValueError("git diff failed for base ref")
+    """Map paths to changed line numbers. None means all executable lines in a new file."""
+    if not base or base.startswith("-"):
+        raise ValueError("invalid base ref")
+    scope = ["--", *path_prefixes]
+    # Separate additions so large new files need neither a patch nor a line-number set.
+    # NUL-delimited paths preserve spaces and non-ASCII names before and after git add.
+    diff = ["--no-optional-locks", "-c", "core.quotePath=false", "diff",
+            "--no-ext-diff", "--no-textconv", "--no-color", "--dst-prefix=b/"]
+    try:
+        patch = k.git(root, *diff, "--diff-filter=a", "--unified=0", base, *scope)
+        added = k.git(root, *diff, "--diff-filter=A", "--name-only", "-z", base, *scope)
+        untracked = k.git(root, "ls-files", "--others", "--exclude-standard", "-z", *scope)
+    except (ValueError, subprocess.SubprocessError) as exc:
+        raise ValueError("git diff failed for base ref or working tree") from exc
     changed = {}
     cur = None
-    for line in proc.stdout.splitlines():
-        if line.startswith("+++ b/"):
-            cur = line[6:].replace("\\", "/")
+    for line in patch.split(b"\n"):
+        if line.startswith(b"diff --git "):
+            cur = None
+        elif line.startswith(b"+++ b/") and cur is None:
+            cur = os.fsdecode(line[6:].rstrip(b"\t"))
             changed.setdefault(cur, set())
-        elif line.startswith("@@ ") and cur:
-            match = HUNK_RE.search(line)
+        elif line.startswith(b"@@ ") and cur:
+            match = HUNK_RE.search(line.decode("utf-8", errors="replace"))
             if not match:
                 continue
             start = int(match.group(1))
             count = int(match.group(2)) if match.group(2) is not None else 1
             for nr in range(start, start + count):
                 changed[cur].add(nr)
-    return {path: lines for path, lines in changed.items() if lines}
+    result = {path: lines for path, lines in changed.items() if lines}
+    for raw in (added, untracked):
+        for name in raw.split(b"\0"):
+            if name and not name.startswith(b".specify/verification/"):
+                result[os.fsdecode(name)] = None
+    return result
+
+
+def _require_new_sources(changed, measured, extensions):
+    """An absent file has an unknown denominator. Never infer full coverage from its peers."""
+    missing = [path for path, lines in changed.items()
+               if lines is None and path not in measured and Path(path).suffix.lower() in extensions
+               and not k.TEST_NAME.search(path) and not path.endswith((".d.ts", ".d.mts", ".d.cts"))]
+    if missing:
+        raise ValueError(f"missing coverage for {len(missing)} new source file(s). "
+                         "Check instrumentation and the approved --path-prefix scope")
 
 
 def _match_source_path(changed, suffix):
@@ -58,8 +85,8 @@ def jacoco_changed_coverage(jacoco_xml, changed):
     root = tree.getroot()
     line_cov = line_miss = branch_cov = branch_miss = 0
     missed_samples = []
-    matched_files = []
-    for pkg in root.findall("package"):
+    matched_files = set()
+    for pkg in root.iter("package"):
         pname = pkg.attrib.get("name", "").strip("/")
         for sf in pkg.findall("sourcefile"):
             sname = sf.attrib.get("name", "")
@@ -67,16 +94,17 @@ def jacoco_changed_coverage(jacoco_xml, changed):
             matched = _match_source_path(changed, rel)
             if not matched:
                 continue
-            matched_files.append(matched)
             target_lines = changed[matched]
             for row in sf.findall("line"):
                 nr = int(row.attrib["nr"])
-                if nr not in target_lines:
+                if target_lines is not None and nr not in target_lines:
                     continue
                 ci = int(row.attrib.get("ci", 0))
                 mi = int(row.attrib.get("mi", 0))
                 cb = int(row.attrib.get("cb", 0))
                 mb = int(row.attrib.get("mb", 0))
+                if ci or mi:
+                    matched_files.add(matched)
                 if ci > 0:
                     line_cov += 1
                 elif mi > 0:
@@ -85,10 +113,11 @@ def jacoco_changed_coverage(jacoco_xml, changed):
                         missed_samples.append(f"{matched}:{nr}")
                 branch_cov += cb
                 branch_miss += mb
+    _require_new_sources(changed, matched_files, JVM_SOURCES)
     return {
         "changed_line": {"numerator": line_cov, "denominator": line_cov + line_miss},
         "changed_branch": {"numerator": branch_cov, "denominator": branch_cov + branch_miss},
-        "matched_files": sorted(set(matched_files)),
+        "matched_files": sorted(matched_files),
         "missed_line_samples": missed_samples,
     }
 
@@ -97,7 +126,7 @@ def lcov_changed_coverage(lcov_path, changed):
     """Compute changed-line and changed-branch coverage from an LCOV info file."""
     line_cov = line_miss = branch_cov = branch_miss = 0
     missed_samples = []
-    matched_files = []
+    matched_files = set()
     cur_file = None
     cur_lines = set()
     for raw in Path(lcov_path).read_text(encoding="utf-8", errors="replace").splitlines():
@@ -105,13 +134,10 @@ def lcov_changed_coverage(lcov_path, changed):
             sf = raw[3:].strip().replace("\\", "/")
             cur_file = _match_source_path(changed, sf)
             if not cur_file:
-                for p in changed:
-                    if sf.endswith("/" + p) or sf == p:
-                        cur_file = p
-                        break
+                # An absolute LCOV path can match both x.ts and src/x.ts.
+                cur_file = max((p for p in changed if sf.endswith("/" + p) or sf == p),
+                               key=len, default=None)
             cur_lines = changed.get(cur_file, set()) if cur_file else set()
-            if cur_file:
-                matched_files.append(cur_file)
         elif raw == "end_of_record":
             cur_file = None
             cur_lines = set()
@@ -119,7 +145,8 @@ def lcov_changed_coverage(lcov_path, changed):
             parts = raw[3:].split(",")
             if len(parts) >= 2:
                 nr, hits = int(parts[0]), int(parts[1])
-                if nr in cur_lines:
+                if cur_lines is None or nr in cur_lines:
+                    matched_files.add(cur_file)
                     if hits > 0:
                         line_cov += 1
                     else:
@@ -131,15 +158,16 @@ def lcov_changed_coverage(lcov_path, changed):
             if len(parts) >= 4:
                 nr = int(parts[0])
                 taken = parts[3].strip()
-                if nr in cur_lines:
+                if cur_lines is None or nr in cur_lines:
                     if taken not in ("-", "0"):
                         branch_cov += 1
                     else:
                         branch_miss += 1
+    _require_new_sources(changed, matched_files, LCOV_SOURCES)
     return {
         "changed_line": {"numerator": line_cov, "denominator": line_cov + line_miss},
         "changed_branch": {"numerator": branch_cov, "denominator": branch_cov + branch_miss},
-        "matched_files": sorted(set(matched_files)),
+        "matched_files": sorted(matched_files),
         "missed_line_samples": missed_samples,
     }
 
@@ -157,24 +185,39 @@ def merge_junit_xml(input_paths, output_path):
     if not input_paths:
         raise ValueError("no JUnit XML inputs matched")
     container = ET.Element("testsuites")
-    suite_count = 0
     for path in sorted(input_paths):
         root = ET.parse(path).getroot()
-        if root.tag == "testsuite":
+        tag = root.tag.rsplit("}", 1)[-1]
+        if tag == "testsuite":
             container.append(root)
-            suite_count += 1
-        elif root.tag == "testsuites":
-            for child in list(root):
-                if child.tag == "testsuite":
-                    container.append(child)
-                    suite_count += 1
+        elif tag == "testsuites":
+            # A setup error may exist only on the wrapper. Preserve its outcome
+            # when flattening, including reports without a single test case.
+            for key in ("errors", "failures", "skipped", "disabled"):
+                value = int(root.get(key, "0"))
+                if value < 0:
+                    raise ValueError("invalid JUnit outcome count")
+                if value:
+                    container.set(key, str(int(container.get(key, "0")) + value))
+            container.extend(root)
         else:
             raise ValueError(f"unsupported JUnit root tag: {root.tag}")
-    if suite_count == 0:
-        raise ValueError("no <testsuite> elements found in JUnit inputs")
+    suite_count = sum(node.tag.rsplit("}", 1)[-1] == "testsuite" for node in container.iter())
+    # Native Node reports can put test cases directly under <testsuites>.
+    direct = {"testcase", "error", "failure", "skipped", "disabled"}
+    if not suite_count and not container.attrib and not any(
+            child.tag.rsplit("}", 1)[-1] in direct for child in container):
+        raise ValueError("no suites, test cases or outcomes in JUnit inputs")
     Path(output_path).parent.mkdir(parents=True, exist_ok=True)
     ET.ElementTree(container).write(output_path, encoding="utf-8", xml_declaration=True)
     return {"suites": suite_count, "output": Path(output_path).name}
+
+
+def _jest_count(data, key):
+    count = data.get(key, 0)
+    if type(count) is not int or count < 0:
+        raise ValueError("invalid Jest " + key)
+    return count
 
 
 def jest_json_to_junit(jest_json_path, output_path):
@@ -183,18 +226,30 @@ def jest_json_to_junit(jest_json_path, output_path):
     container = ET.Element("testsuites")
     suite_count = 0
     case_count = 0
+    failed_suites = 0
+    total_failures = total_errors = 0
     for suite_res in data.get("testResults", []):
         rel_name = Path(suite_res.get("name", "jest")).name
         assertions = suite_res.get("assertionResults", [])
         failures = sum(1 for a in assertions if a.get("status") == "failed")
         skipped = sum(1 for a in assertions if a.get("status") not in ("passed", "failed"))
+        failures = max(failures, _jest_count(suite_res, "numFailingTests"))
+        status = suite_res.get("status")
+        # Import, setup and teardown errors can occur outside any assertion.
+        suite_failed = status in ("failed", "error") or bool(suite_res.get("failureMessage"))
+        errors = int(suite_res.get("testExecError") is not None or (not failures and suite_failed))
+        if status in ("pending", "skipped", "disabled"):
+            skipped = max(skipped, 1)
+        failed_suites += int(bool(failures or errors))
+        total_failures += failures
+        total_errors += errors
         ts = ET.SubElement(
             container,
             "testsuite",
             name=rel_name,
             tests=str(len(assertions)),
             failures=str(failures),
-            errors="0",
+            errors=str(errors),
             skipped=str(skipped),
         )
         suite_count += 1
@@ -212,7 +267,19 @@ def jest_json_to_junit(jest_json_path, output_path):
                 fail.text = "\n".join(a.get("failureMessages") or [])
             elif a.get("status") != "passed":
                 ET.SubElement(tc, "skipped")
-    if suite_count == 0:
+    # Preserve run-level failures (e.g. failed global setup or a snapshot check)
+    # without synthesizing passing or failing test cases.
+    total_failures = max(total_failures, _jest_count(data, "numFailedTests"))
+    total_errors = max(total_errors, _jest_count(data, "numRuntimeErrorTestSuites"))
+    unreported = _jest_count(data, "numFailedTestSuites") - failed_suites
+    total_errors = max(total_errors, unreported)
+    if data.get("wasInterrupted"):
+        container.set("skipped", "1")
+    elif data.get("success") is False and not (total_failures or total_errors):
+        total_errors = 1
+    container.set("errors", str(total_errors))
+    container.set("failures", str(total_failures))
+    if not suite_count and not (total_errors or total_failures or data.get("wasInterrupted")):
         raise ValueError("no Jest testResults found")
     Path(output_path).parent.mkdir(parents=True, exist_ok=True)
     ET.ElementTree(container).write(output_path, encoding="utf-8", xml_declaration=True)
