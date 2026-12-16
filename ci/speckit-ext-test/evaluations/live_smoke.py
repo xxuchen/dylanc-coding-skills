@@ -148,10 +148,14 @@ def cli_attempt(root, skill, arm):
     with local_usage.measure() as (url, rows):
         configure(root, url)
         receipt = meter.capture(args)
-    print("PROVIDER_USAGE",arm,local_usage.stats(rows),rows[:8],flush=True)
+    provider = local_usage.stats(rows)
+    print("PROVIDER_USAGE",arm,provider,rows[:8],flush=True)
     plan = {"review_ref":"local-capability-trial", "task_sha256":receipt["task_sha256"],
             "attempts":[dict(file="attempt.jsonl",format="codex-exec",receipt="attempt.receipt.json")]}
     reading = meter.collect(args.output,plan)
+    cli_tokens = reading["summary"]["tokens"]
+    if cli_tokens and provider["tokens"] and cli_tokens != provider["tokens"]:
+        raise RuntimeError("CLI and provider counters disagree")
     commands, kinds = 0, []
     for line in (args.output/"attempt.jsonl").read_text(encoding="utf8").splitlines():
         try:

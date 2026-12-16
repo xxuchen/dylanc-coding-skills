@@ -172,3 +172,12 @@ class MeterTest(unittest.TestCase):
         usage["total_tokens"] += 8
         with self.assertRaises(ValueError):
             local_usage.observation(event)
+
+    def test_incomplete_response_still_costs_tokens(self):
+        import local_usage
+        usage = dict(input_tokens=5020,output_tokens=768,total_tokens=5788)
+        last = dict(type="response.incomplete",response={"usage":usage})
+        summary = local_usage.stats([local_usage.terminal(last)])
+        self.assertEqual(summary["tokens"],5788)
+        self.assertEqual(summary["completed"],0)
+        self.assertEqual(local_usage.terminal(dict(type="response.created")), {})

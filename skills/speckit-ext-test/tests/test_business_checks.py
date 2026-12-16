@@ -176,3 +176,14 @@ class FeeVectors(unittest.TestCase):
         self.assertIn("2104-02-29",rows["from"])
         with self.assertRaises(ValueError):
             business_checks.calendar_vectors("2100-02-29")
+
+    def test_compose_boundary_inputs_in_one_call(self):
+        p = subprocess.run([sys.executable,business_checks.__file__,"--fee-rate","0.125",
+                            "--cutover","2026-04-01","--boundaries"],capture_output=True,text=True)
+        self.assertEqual(p.returncode,0,p.stderr)
+        bundle = json.loads(p.stdout)
+        self.assertIn("2027-01-01",bundle["calendar"]["from"])
+        self.assertTrue(bundle["fees"])
+        self.assertEqual(bundle["boundaries"],business_checks.boundaries())
+        self.assertEqual(len(bundle["boundaries"]["keys"]),4)
+        self.assertIn(1000,bundle["boundaries"]["magnitudes"])

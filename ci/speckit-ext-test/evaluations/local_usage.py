@@ -8,6 +8,13 @@ from threading import Thread
 from meter import count, require
 
 
+def terminal(event):
+    kind = event.get("type")
+    if kind in {"response.completed","response.incomplete","response.failed"}:
+        return dict(observation(event),status="recorded",terminal=kind)
+    return {}
+
+
 def observation(event):
     response = event["response"]
     usage = response["usage"]
@@ -49,8 +56,7 @@ def measure():
                     if line.startswith(b"data:"):
                         try:
                             event = json.loads(line[5:])
-                            if event.get("type") == "response.completed":
-                                row.update(observation(event),status="recorded")
+                            row.update(terminal(event))
                         except (AttributeError,KeyError,TypeError,ValueError):
                             pass
                     self.wfile.write(line)
@@ -74,4 +80,5 @@ def stats(rows):
     # Include errored launches. An absent raw count is never a zero-cost call.
     known = [r["total"] for r in rows if r["status"] == "recorded"]
     return {"requests":len(rows), "observed":len(known), "subtotal":sum(known),
+            "completed":sum(r.get("terminal")=="response.completed" for r in rows),
             "tokens":sum(known) if rows and len(known)==len(rows) else None}

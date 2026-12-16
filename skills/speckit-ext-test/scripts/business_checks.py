@@ -192,18 +192,37 @@ def calendar_vectors(cutover):
             "from":[d.isoformat() for d in sorted(dates) if d >= pivot]}
 
 
+def boundaries():
+    """Small illustrative seeds. Apply only inside the approved input domain."""
+    prefix = "ref" + "0" * 13
+    return {
+        "distinct_pairs":[["A","a"],["01","1"],[prefix+"1",prefix+"2"]],
+        "keys":[["A","x","p"],["A","y","p"],["B","x","p"],["A","x","q"]],
+        "events":[["A",1],["B",1],["A",2],["B",2],["A",3]],
+        "sequences":[["x","x","y"],["y","x","y"],["x","y","y"]],
+        "magnitudes":[n+d for n in (10,100,1000,10000) for d in (-1,0,1)]
+    }
+
+
 if __name__ == "__main__":
     import argparse
     import json
     parser = argparse.ArgumentParser(description="Signed flat-rate examples for native tests")
-    parser.add_argument("--fee-rate", required=True, help="approved decimal multiplier, e.g. 0.125")
+    parser.add_argument("--boundaries", action="store_true", help="include key, sequence and quantity inputs")
+    parser.add_argument("--fee-rate", help="approved decimal multiplier, e.g. 0.125")
     parser.add_argument("--places", type=int, default=2, help="same input/output currency scale")
     parser.add_argument("--cutover", help="optional inclusive effective date YYYY-MM-DD")
     args = parser.parse_args()
     try:
-        output = fee_vectors(args.fee_rate, args.places)
-        if args.cutover:
-            output = {"fees":output, "calendar":calendar_vectors(args.cutover)}
+        if args.fee_rate is None and (not args.boundaries or args.cutover):
+            parser.error("specify --fee-rate for fees and calendar or --boundaries for general inputs")
+        output = fee_vectors(args.fee_rate, args.places) if args.fee_rate is not None else []
+        if args.cutover or args.boundaries:
+            output = {"fees": output} if args.fee_rate else {}
+            if args.cutover:
+                output["calendar"] = calendar_vectors(args.cutover)
+            if args.boundaries:
+                output["boundaries"] = boundaries()
         print(json.dumps(output, separators=(",", ":")))
     except ValueError as exc:
         parser.error(str(exc))
