@@ -117,8 +117,9 @@ def identifier(value):
     return value
 
 
-def inspect_config(root):
-    config = read(safe(root, CONFIG))
+def inspect_config(root, config=None):
+    if config is None:
+        config = read(safe(root, CONFIG))
     blockers, probes, required = [], {}, set()
     if config.get("version") != 2:
         raise ValueError("explicit v2 config migration required")
@@ -172,8 +173,8 @@ def inspect_config(root):
     return blockers, probes, required
 
 
-def doctor(root, selected, probe_all=False):
-    blockers, probes, required = inspect_config(root)
+def doctor(root, selected, probe_all=False, config=None):
+    blockers, probes, required = inspect_config(root, config)
     result = {"status": "BLOCKED", "config": CONFIG, "blockers": blockers,
               "required_probes": sorted(required), "executed_probe": None}
     if not selected and not probe_all:

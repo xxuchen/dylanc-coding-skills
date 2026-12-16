@@ -94,3 +94,28 @@ The evaluation infrastructure currently contains 81 standard-library unit tests:
 The initial 79-test suite passed on Ubuntu 24.04 and Windows, each with Python 3.10 and 3.12. Two additional negative tests now verify that claimed coverage without valid mandatory evidence or a required browser pass is excluded from effective coverage. The updated 81-test suite passed in the latest full CI. This is a development verification result only. It does not establish real Agent quality, independent hidden-oracle validity, actual host Token completeness, or release readiness.
 
 Final full CI after the coverage correction: [run 49503178774](https://github.com/xxuchen/dylanc-coding-skills/actions/runs/49503178774). All six jobs passed. The 302 Skill tests and 81 evaluation tests passed in all four OS/Python combinations; both Windows and Ubuntu runtime fixture jobs passed.
+
+## Host metering
+
+Use a fresh private evidence directory **outside** the test project for each arm. Keep raw streams and stderr private. In the normal host shell, replace the model and paths with the frozen ones.
+
+```powershell
+python ci/speckit-ext-test/evaluations/meter.py capture --project $Project --task $TaskFile --output $PrivateArm --name designer --model $Model --sandbox workspace-write
+python ci/speckit-ext-test/evaluations/meter.py collect --plan "$PrivateArm/plan.json" --output "$PrivateArm/usage.json"
+```
+
+Capture invokes Codex CLI directly, defaults to read-only and never changes authentication or approval policy. Every launch uses a new name. Keep interrupted launches and add each separately launched reviewer and retry. Register expected roles before starting. Example plan for a single CLI smoke, with the prompt SHA-256 and real review reference supplied by the evaluator:
+
+```json
+{"task_sha256":"<task SHA-256>","review_ref":"<review reference>",
+ "attempts":[{"file":"designer.jsonl","receipt":"designer.receipt.json","format":"codex-exec"}]}
+```
+
+Every attempt is a separate JSONL file in that directory. Record a distinct task digest for reviewer prompts via separate directories if they differ. The collector writes baseline-compatible usage with hashes and reports the measured subtotal. Review completeness separately before using any number. Add all directories and all participants once, never mix a rollout and its CLI export. Missing or inconsistent usage means unknown total. Do not compare a subset of successful attempts.
+
+- `codex-exec` consumes finished turns. Cached input and reasoning are subsets. An unresolved child or an unsuccessful turn prevents a complete measurement.
+- `codex-session` accepts fresh session exports with task boundaries and matching cumulative and last-call token deltas. Repeated identical snapshots add nothing. Forks, missing deltas and unresolved child provenance require another source.
+- `antigravity` accepts only per-generation records with a stable call_id or id and usage at the top level or inside message. Only use it after confirming input excludes cache reads and there is no separate cache-write cost. Supply session_id and an independently obtained, ordered expected_ids array.
+- `chat-completions` consumes complete, non-streaming responses with prompt, completion and total counters. Supply session_id and ordered expected_ids.
+
+The result cannot attest to unreported provider-side retries or host configuration. Archive protected raw evidence for scored comparisons. The opt-in live_smoke.py uses a local model on loopback and disposable public dispatch fixtures. It measures the reporting step and CLI transport only. Neither those results nor the fault injection development set qualify for the blind acceptance targets.

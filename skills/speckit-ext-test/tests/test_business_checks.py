@@ -112,3 +112,28 @@ class BusinessChecks(unittest.TestCase):
         for raw in (good.replace("Demo::works", "Other"), '{"case":"Other",' + good[1:],
                     good.replace("200", "NaN"), "", "{}", "[]"):
             self.assertEqual(self.observe(raw), "BLOCKED")
+
+    def test_order_duplicates_and_exact_totals(self):
+        self.rule.update(ordered=[["route", "persisted"]], counts={"route": 3, "charges": 3, "drops": 0},
+                         sum_half_up=[dict(parts="charges", total="total", places=2)])
+        business_checks.bindings({"cases": [self.case]}, {"api": self.h.job})
+        self.values.update(route=["A","B","A"], persisted=["A","B","A"], charges=["0.005","0.005","-0.015"],
+                           total="-0.01", drops=[])
+        for changes, status in [({}, "PASS"), ({"persisted":["A","A","B"]}, "FAIL"),
+                                ({"persisted":["A","B"]}, "FAIL"), ({"total":"0.00"}, "FAIL"),
+                                ({"charges":[0.005,"0.005","-0.015"]}, "BLOCKED"),
+                                ({"drops":["duplicate"]}, "FAIL"), ({"total":"NaN"}, "BLOCKED"),
+                                ({"route":[True,2,3],"persisted":[1,2,3]}, "FAIL"),
+                                ({"persisted":[[1]]}, "BLOCKED"), ({"total":1}, "BLOCKED"),
+                                ({"total":"bad", "saved.pro":"wrong"}, "FAIL")]:
+            with self.subTest(changes=changes):
+                self.assertEqual(self.observe(json.dumps({"case": "Demo::works",
+                    "values":dict(self.values, **changes)})), status)
+
+    def test_ambiguous_rules(self):
+        for change in (dict(ordered=[["a","b"]]), dict(counts={"a":True}),
+                       dict(counts={"old.po":1}), dict(ordered=[["a","a"]],counts={"a":2}),
+                       dict(sum_half_up=[dict(parts="a",total="total",places=True)],counts={"a":2})):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                case = dict(self.case, outcome=dict(self.rule, **change))
+                business_checks.bindings({"cases":[case]}, {"api":self.h.job})

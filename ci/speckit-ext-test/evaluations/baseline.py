@@ -85,6 +85,7 @@ def normalize_usage(data, evidence_root):
     root = Path(evidence_root).resolve(strict=True)
     seen = set()
     subtotal = 0
+    evidence_hashes = {}
     for event in rows:
         require(isinstance(event, dict), "invalid usage event")
         key = event.get("call_id")
@@ -102,7 +103,9 @@ def normalize_usage(data, evidence_root):
         raw = root / ref
         require(raw.is_file() and not raw.is_symlink() and raw.resolve().is_relative_to(root),
                 "raw usage evidence missing or unsafe")
-        require(event.get("raw_sha256") == sha(raw), "raw usage evidence hash mismatch")
+        if raw not in evidence_hashes:
+            evidence_hashes[raw] = sha(raw)
+        require(event.get("raw_sha256") == evidence_hashes[raw], "raw usage evidence hash mismatch")
         subtotal += event["input_tokens"] + event["output_tokens"]
     missing = sorted(set(expected) - seen)
     measured = data["complete"] and bool(expected) and not missing

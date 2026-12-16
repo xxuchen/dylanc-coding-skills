@@ -92,6 +92,18 @@ def case_results(run,plan,jobs,gate):
     return cases
 
 
+def outcome_issues(checks):
+    # Only field labels, with a fixed preview budget. The local report retains every issue.
+    issues = [c for c in checks if c["status"] != "PASS"]
+    rows = []
+    for check in issues[:8]:
+        fields = check.get("fields", []) + check.get("missing", [])
+        rows.append({"id":check["case_id"], "status":check["status"], "artifact":check["artifact"],
+                     "reason":check["reason"], "groups":len(fields),
+                     "labels":[[label[:48] for label in g[:3]] for g in fields[:2]]})
+    return {"items":rows, "total":len(issues), "omitted":len(issues)-len(rows)}
+
+
 def compact(plan,gate,run):
     jobs = gate["job_statuses"]
     nonpass = [{"id":k,"status":v} for k,v in jobs.items() if v!="PASS"]
@@ -103,6 +115,7 @@ def compact(plan,gate,run):
     return {"status":gate["status"],"run_id":run.name,"snapshot":gate["snapshot"],
             "counts":gate["counts"],"test_design":gate["test_design"],"runtime_identity":gate.get("runtime_identity","NOT_BOUND"),"nonpassing_jobs":page(nonpass),
             "nonpassing_browser":page(browser),"failed_metrics":page(metrics),
+            "business_issues":outcome_issues(gate.get("business_checks", [])),
             "failure_count":len(gate["failures"]),"blocked_count":len(gate["blocked"]),
             "full_gate":"gate.json","local_report":"report.generated.md",
             "note":"Summary only. Review full gate, native artifacts and semantic evidence; no new acceptance decision."}

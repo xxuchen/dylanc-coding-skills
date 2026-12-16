@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One bounded inventory for incremental acceptance. Never runs project commands."""
+"""One bounded inventory for incremental acceptance. Live probes require an explicitly reviewed configuration digest."""
 import argparse
 import json
 from pathlib import Path
@@ -126,6 +126,27 @@ def seed(root, target, origin_id, new_id):
             "changed_sources": len(changed), "inspect_source_ids": [str(i)[:64] for i in changed[:10]]}
 
 
+def reviewed_probes(root, digest):
+    # Bind execution to the reviewed bytes. Never auto-trust a hash from the checkout.
+    path = r.safe_path(root, setup.CONFIG)
+    k.require(path.is_file() and path.stat().st_size <= k.MAX_BYTES, "invalid probe configuration")
+    raw = path.read_bytes()
+    k.require(r.sha(raw) == digest, "reviewed probe configuration changed")
+
+    def unique(entries):
+        obj = dict(entries)
+        k.require(len(obj) == len(entries), "duplicate probe field")
+        return obj
+
+    config = json.loads(raw.decode("utf-8"), object_pairs_hook=unique)
+    result = setup.doctor(root, None, probe_all=True, config=config)
+    k.require(r.digest(path) == digest, "configuration changed during probes")
+    tested = result.get("executed_probes", [])
+    problems = [p["id"] for p in tested if p["status"] != "PASS"]
+    return {"status":result["status"], "attempted":len(tested),
+            "failed":problems[:12], "failed_count":len(problems)}
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--root", default=".")
@@ -133,11 +154,20 @@ def main():
     p.add_argument("--base")
     p.add_argument("--offset", type=int, default=0)
     p.add_argument("--from-run")
+    p.add_argument("--probe-config-sha256", help="only for explicitly reviewed safe probes, first page")
     p.add_argument("--run-id")
     args = p.parse_args()
     try:
         root = k.project(args.root)
         result = inventory(root, args.target, args.base, args.offset)
+        if args.probe_config_sha256 is not None:
+            k.require(args.offset == 0 and result["config"] == "static_only", "inspect config first")
+            result["readiness"] = reviewed_probes(root, args.probe_config_sha256)
+            result["probes_run"] = bool(result["readiness"]["attempted"])
+            if result["readiness"]["status"] != "READY":
+                result["status"] = "BLOCKED"
+                print(compact(result))
+                return 2
         if args.from_run is not None or args.run_id is not None:
             k.require(args.offset == 0 and args.from_run and args.run_id, "specify both run IDs on page one")
             result["draft"] = seed(root, args.target, args.from_run, args.run_id)

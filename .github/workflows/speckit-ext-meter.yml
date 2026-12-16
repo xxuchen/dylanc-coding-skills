@@ -1,0 +1,48 @@
+name: Test native usage on loopback
+on:
+  push:
+    branches: [perf/test-incremental-verification]
+    paths:
+      - '.github/workflows/speckit-ext-meter.yml'
+      - 'ci/speckit-ext-test/evaluations/live_smoke.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  loopback:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify pinned CPU inference dependencies
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 2 --max-time 120 https://github.com/ggml-org/llama.cpp/releases/download/b13373/llama-b13373-bin-ubuntu-x64.tar.gz -o engine.tgz
+          echo '768a44402d4e9703e71533fd314de9a211e343cfe1663751ec8cc1f40c38636c  engine.tgz' | sha256sum --check
+          curl -fsSL --retry 2 --max-time 120 https://github.com/openai/codex/releases/download/rust-v0.178.0/codex-x86_64-unknown-linux-musl.tar.gz -o cli.tgz
+          echo '0509630fd2a65c6dd96b3bb6fdd7e3922c78899b324be86748f6fc3535b8705f  cli.tgz' | sha256sum --check
+          curl -fsSL --retry 2 --max-time 180 https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF/resolve/main/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf -o model.gguf
+          echo '1d9614638d18024d0fbb36575a15f1302a3adf044df10345688ec4f6e1c4ff32  model.gguf' | sha256sum --check
+          mkdir engine cli
+          tar xzf engine.tgz -C engine
+          tar xzf cli.tgz -C cli
+          mv cli/codex-x86_64-unknown-linux-musl cli/codex
+      - name: Measure local responses and the Codex JSONL stream
+        shell: bash
+        run: |
+          set -euo pipefail
+          server=$(find "$RUNNER_TEMP/engine" -name llama-server -type f -print -quit)
+          test -x "$server"
+          export LD_LIBRARY_PATH="$(dirname "$server")"
+          export PATH="$RUNNER_TEMP/cli:$PATH"
+          codex --version
+          "$server" -m "$RUNNER_TEMP/model.gguf" -a local-coder --host 127.0.0.1 --port 18431 -c 32768 -np 1 -n 64 --threads 4 >"$RUNNER_TEMP/engine.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          python3 -B ci/speckit-ext-test/evaluations/live_smoke.py

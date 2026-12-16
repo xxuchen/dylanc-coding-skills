@@ -42,4 +42,16 @@ Add edit.json to the same job's artifacts. During this run the native test must 
 {"case":"Order::edit","values":{"before.po":"P1","input.po":"P2","before.pro":"C1","read.po":"P2","db.po":"P2","read.pro":"C1","db.pro":"C1","http":200,"rows":1}}
 ```
 
-Use flat scalar labels, stable synthetic IDs and consistent types. Keep secrets out. The gate checks artifact identity and integrity. Missing or ambiguous inputs block. The optional distinct groups guard fixture validity. Each required same group compares actual fields, optional equals binds reviewed literal expectations. A confirmed discrepancy fails even with passing JUnit. The gate cannot establish that observations came from real operations. Independently inspect the native driver, data origin and evidence. Never substitute hand-authored values for actual output.
+Use flat scalar fields or bounded arrays of scalars, stable synthetic IDs and consistent types. Keep secrets out. The gate checks artifact identity and integrity. Missing or ambiguous inputs block. The optional distinct groups guard fixture validity. Each required same group compares actual fields, optional equals binds reviewed literal expectations. A confirmed discrepancy fails even with passing JUnit. The gate cannot establish that observations came from real operations. Independently inspect the native driver, data origin and evidence. Never substitute hand-authored values for actual output.
+
+For a reviewed sequence, keep duplicates and compare in order. `counts` checks lengths including zero, `ordered` requires a nonempty reference with a reviewed length. For approved round-once totals, `sum_half_up` adds exact signed decimal strings, rounds the sum once at `places` (0–6) and compares the stored amount. Use a separate native oracle for other policies. Example additions to the same outcome object, retaining `same`:
+
+```json
+{
+  "counts": {"input.stops": 4, "debits": 1, "denied.events": 0, "quote.lines": 3},
+  "ordered": [["input.stops", "manifest.stops", "db.stops"]],
+  "sum_half_up": [{"parts": "quote.lines", "total": "db.total", "places": 2}]
+}
+```
+
+Use a reviewed reference independent of the output. Compare submitted and stored lines too. Arrays allow at most 512 scalar items each, within the 128 KiB artifact limit. Capture after the required persistence/settlement window. Do not call an incomplete observation a product defect. The terminal preview lists the first eight nonpassing checks and up to two field groups each. The local report retains all groups.

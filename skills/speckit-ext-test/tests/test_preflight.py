@@ -112,3 +112,35 @@ class DraftTests(unittest.TestCase):
         (self.h.run_dir / "test-matrix.json").write_text("{}")
         with self.assertRaises(ValueError):
             preflight.seed(self.root, "fixture", "test", "next")
+
+
+class ProbeBundle(unittest.TestCase):
+    def test_allow_only_exact_reviewed_config_and_first_page(self):
+        h = test_feature_index.FeatureIndexTests()
+        h.setUp()
+        self.addCleanup(h.doCleanups)
+        root = h.root.resolve()
+        config = root / preflight.setup.CONFIG
+        marker = root / "ran.txt"
+        raw = {"version":2, "environment":{"name":"dev"},
+               "readiness":{"assessment_complete":True,"capabilities":[
+                 {"id":"test","required":True,"reason":"probe","probe_ids":["probe"]}],
+                 "probes":[{"id":"probe","kind":"health","argv":[sys.executable, "-c",
+                    "from pathlib import Path; Path('ran.txt').touch(); print('PRIVATE')"]}]}}
+        config.write_text(json.dumps(raw), encoding="utf-8")
+        digest = preflight.r.digest(config)
+        cmd = [sys.executable,preflight.__file__,"--root",str(root),"--target","quote",
+               "--base",h.base,"--probe-config-sha256"]
+        for args in (["wrong"],[digest,"--offset","1"]):
+            self.assertEqual(subprocess.run(cmd+args,capture_output=True).returncode,2)
+            self.assertFalse(marker.exists())
+        p = subprocess.run(cmd+[digest],capture_output=True,text=True)
+        self.assertEqual(p.returncode,0,p.stderr)
+        self.assertEqual(json.loads(p.stdout)["readiness"]["status"],"READY")
+        self.assertTrue(marker.is_file())
+        self.assertNotIn("PRIVATE",p.stdout)
+        raw["readiness"]["probes"][0]["argv"][-1] = "raise SystemExit(1)"
+        config.write_text(json.dumps(raw), encoding="utf-8")
+        p = subprocess.run(cmd+[preflight.r.digest(config)],capture_output=True,text=True)
+        self.assertEqual(p.returncode,2)
+        self.assertEqual(json.loads(p.stdout)["status"],"BLOCKED")
