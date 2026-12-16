@@ -23,6 +23,7 @@ CASES = {
     "healthy": ("none", "PASS", 0),
     "ui_defect": ("ui", "FAIL", 1),
     "data_defect": ("data", "FAIL", 1),
+    "silent_bulk_clamp": ("clamp", "FAIL", 1),
     "missing_mapping": ("none", "BLOCKED", 2),
     "missing_job": ("none", "BLOCKED", 2),
     "missing_review": ("none", "BLOCKED", 2),
@@ -112,13 +113,13 @@ def fixture(name, fault, expected, code, output):
                     "environment": "loopback development HTTP and SQLite reused for test checks",
                     "core_workflow": True, "requirements": {
                         "FR-001": ref("missing_case") if name == "missing_mapping" else browser,
-                        "FR-002": api, "FR-003": invalid},
+                        "FR-002": api + ref("test_bulk_order"), "FR-003": invalid},
                     "scenarios": {"SC-001": browser, "SC-002": invalid + exploratory, "SC-003": regression},
                     "regressions": {"REG-001": regression},
                     "jobs": [{"id": "e2e", "argv": [sys.executable, "-m", "pytest", "-p", "no:cacheprovider",
                                                    "test_app.py", "-q", "--junitxml=" + str(run / "e2e.xml")],
                               "cwd": ".", "timeout": 120, "junit": "e2e.xml",
-                              "artifacts": [category + ext for category in ("current", "related", "smoke", "exploratory") for ext in (".zip", ".png")]}], "metrics": {},
+                              "artifacts": ["bulk.json"] + [category + ext for category in ("current", "related", "smoke", "exploratory") for ext in (".zip", ".png")]}], "metrics": {},
                     "applicability": "Fixture gate mechanics only; production coverage/security/independence not assessed."}
             base_url = env["FIXTURE_BASE_URL"]
             browser_cases = []
@@ -154,7 +155,13 @@ def fixture(name, fault, expected, code, output):
             # inapplicability rather than silently omitting core metrics.
             approve_fixture_quality(run, plan)
             put(run / "plan.json", plan)
-            prepare_design(root, run, plan, "spec.md")
+            matrix = prepare_design(root, run, plan, "spec.md")
+            bulk = next(c for c in matrix["cases"] if c["case"] == "test_app::test_bulk_order")
+            bulk.update(title="Bulk order", steps="Order 100 items, reload and query SQLite",
+                        expected="One row, quantity 100", assertion="Compare submitted, returned and stored quantities",
+                        outcome={"artifact": "bulk.json", "same": [["request.qty", "response.qty", "detail.qty", "db.qty"]],
+                                 "equals": {"db.rows": 1, "request.qty": 100}})
+            put(run / "test-matrix.json", matrix)
             review = dict.fromkeys(("independent_design", "independent_review", "scope_complete",
                                      "assertions_valid", "environment_safe", "applicability_valid",
                                      "metrics_valid", "source_approved", "browser_reviewed"), True)
@@ -168,7 +175,7 @@ def fixture(name, fault, expected, code, output):
             command(root, VERIFY, "freeze", "--run-id", name, env=env)
             if name != "missing_job":
                 command(root, VERIFY, "run", "--run-id", name, "--job", "e2e", env=env,
-                        expected=1 if fault != "none" else 0)
+                        expected=1 if fault in ("data", "ui") else 0)
                 # Simulate a distinct post-execution reviewer artifact. This is
                 # synthetic gate-mechanics evidence, not a real independent review.
                 (run / "final-review.md").write_text(
@@ -181,6 +188,14 @@ def fixture(name, fault, expected, code, output):
             command(root, VERIFY, "gate", "--run-id", name, env=env, expected=code)
             result = json.loads((run / "gate.json").read_text(encoding="utf-8"))
             assert result["status"] == expected, result
+            if name in ("healthy", "silent_bulk_clamp"):
+                import xml.etree.ElementTree as ET
+                xml = ET.parse(run / "e2e.xml")
+                assert not any(e.tag in ("failure", "error", "skipped") for e in xml.iter())
+                assert result["business_checks"][0]["status"] == expected, result
+                if fault == "clamp":
+                    assert result["business_checks"][0]["fields"] == bulk["outcome"]["same"], result
+                    assert any("business value mismatch" in why for why in result["failures"])
             if name == "ui_defect" or name == "data_defect":
                 # Ensure the actual intended test fails, not just any infrastructure error.
                 import xml.etree.ElementTree as ET

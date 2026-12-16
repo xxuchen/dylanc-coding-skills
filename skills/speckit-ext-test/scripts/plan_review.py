@@ -1,6 +1,8 @@
 """Structural pre-execution test-design review. Semantic judgments remain with reviewers."""
 import json
 
+import business_checks
+
 FILES = ("test-case-review.md", "test-plan.md", "test-matrix.json", "test-plan-review.md")
 GROUPS = ("requirements", "scenarios", "regressions")
 ACTIONS = {"keep", "improve", "replace", "merge", "exclude", "unresolved"}
@@ -85,6 +87,7 @@ def validate(root, run, plan, safe, digest):
         require(pair in planned and pair not in native, "unplanned or duplicate native case: " + key)
         native[pair] = key
     require(set(native) == planned, "final cases do not match all planned native cases")
+    business_checks.bindings(data, {job["id"]: job for job in plan["jobs"]})
     scope = {}
     require(isinstance(data.get("coverage"), list), "coverage must be an array")
     for row in data["coverage"]:

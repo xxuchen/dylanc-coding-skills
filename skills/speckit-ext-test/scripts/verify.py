@@ -12,6 +12,7 @@ import stat
 import sys
 import xml.etree.ElementTree as ET
 import browser_gate
+import business_checks
 import plan_review
 import assets
 import runtime
@@ -441,6 +442,8 @@ def execute(root, run, job, seal):
 
 def gate(root, run, plan, jobs, seal):
     failures, blocked, cases, statuses, input_hashes = [], [], {}, {}, {}
+    checks = business_checks.bindings(read(run / "test-matrix.json"), jobs)
+    outcomes = []
     passed_raw_artifacts = {}
     reuse_ok = bool(seal.get("reuse_content"))
     for key, job in jobs.items():
@@ -503,6 +506,18 @@ def gate(root, run, plan, jobs, seal):
                     blocked.append(key+": runtime target usage evidence missing or inconsistent")
                     if not failed:
                         statuses[key]="BLOCKED"
+            for case in checks.get(key, []):
+                outcome = business_checks.evaluate(run, case, cases[key], r["artifacts"])
+                outcomes.append(outcome)
+                if outcome["status"] != "PASS":
+                    reason = key + "/" + case["id"] + ": " + outcome["reason"] + " (" + outcome["artifact"] + ")"
+                    if outcome["status"] == "FAIL":
+                        failures.append(reason)
+                        statuses[key] = "FAIL"
+                    else:
+                        blocked.append(reason)
+                        if statuses[key] == "PASS":
+                            statuses[key] = "BLOCKED"
             if statuses[key] == "PASS":
                 passed_raw_artifacts.update({name: r["artifacts"][name] for name in job.get("artifacts", [])})
         except (OSError, ValueError, KeyError, TypeError, ET.ParseError) as e:
@@ -609,6 +624,10 @@ def gate(root, run, plan, jobs, seal):
             "design_source_sha256": seal["design_source_sha256"],
             "failures": failures, "blocked": blocked, "input_hashes": input_hashes,
             "evaluated_at": stamp()}
+    if checks:
+        result["business_checks"] = outcomes
+        counts["business_checks"] = {"passed": sum(x["status"] == "PASS" for x in outcomes),
+                                     "total": sum(len(v) for v in checks.values())}
     if seal.get("quality_binding") is not None:
         result["quality_binding"] = seal["quality_binding"]
     if seal.get("diagnostic_binding") is not None:

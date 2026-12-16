@@ -1,0 +1,113 @@
+"""Native JUnit passes in these cases. Only the independent field checks vary."""
+import json
+from pathlib import Path
+import subprocess
+import sys
+import unittest
+
+import test_verify
+from design_fixture import prepare_design
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import business_checks
+import reconcile
+
+
+class BusinessChecks(unittest.TestCase):
+    def setUp(self):
+        self.h = test_verify.GateTests()
+        self.h.setUp()
+        self.addCleanup(self.h.doCleanups)
+        self.run = self.h.run_dir
+        self.rule = {"artifact": "edit.json",
+                     "distinct": [["new.po", "old.po", "old.pro"]],
+                     "same": [["new.po", "saved.po", "view.po"], ["old.pro", "saved.pro"]],
+                     "equals": {"status": 200, "writes": 1}}
+        self.values = {"new.po": "sensitive-NEW", "old.po": "OLD", "old.pro": "C",
+                       "saved.po": "sensitive-NEW", "view.po": "sensitive-NEW", "saved.pro": "C",
+                       "status": 200, "writes": 1}
+        self.case = {"id": "TC-1", "job": "api", "case": "Demo::works", "outcome": self.rule}
+        self.h.job["artifacts"].append("edit.json")
+
+    def run_case(self, changes=None, expect_freeze=True):
+        self.values.update(changes or {})
+        raw = json.dumps({"case": self.case["case"], "values": self.values})
+        self.h.job["argv"][-1] += "; Path(" + repr(str(self.run / "edit.json")) + ").write_text(" + repr(raw) + ")"
+        self.h.put("plan.json", self.h.plan)
+        m = prepare_design(self.h.root, self.run, self.h.plan, "spec.md")
+        m["cases"][0]["outcome"] = self.rule
+        self.h.put("test-matrix.json", m)
+        proc = self.h.call("freeze")
+        if not expect_freeze:
+            self.assertNotEqual(proc.returncode, 0)
+            return
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.h.run_job()
+
+    def finish(self, status):
+        p = subprocess.run([sys.executable, str(test_verify.SCRIPT.with_name("report.py")), "finish",
+                            "--root", str(self.h.root), "--run-id", "test"], capture_output=True, text=True)
+        self.assertEqual(p.returncode, {"PASS": 0, "FAIL": 1, "BLOCKED": 2}[status], p.stderr + p.stdout)
+        self.assertEqual(json.loads(p.stdout)["status"], status)
+        report = (self.run / "report.generated.md").read_text(encoding="utf-8")
+        gate = (self.run / "gate.json").read_text(encoding="utf-8")
+        self.assertNotIn("sensitive-NEW", p.stdout + report + gate)
+        self.assertEqual(json.loads(gate)["job_statuses"]["api"], status)
+        return report
+
+    def test_correct_order(self):
+        self.run_case()
+        self.assertIn("业务数据核对", self.finish("PASS"))
+
+    def test_http_200_and_green_junit_but_carrier_number_corrupted(self):
+        self.run_case({"saved.pro": self.values["new.po"]})
+        report = self.finish("FAIL")
+        self.assertIn("saved.pro", report)
+        self.assertIn("business value mismatch", report)
+
+    def test_tampered_observation(self):
+        self.run_case()
+        self.h.put("edit.json", {})
+        self.assertIn("artifact changed", self.finish("BLOCKED"))
+
+    def test_unbound_artifact_rejected_before_execution(self):
+        self.rule["artifact"] = "other.json"
+        self.run_case(expect_freeze=False)
+
+    def test_status_only_and_self_comparison_rejected(self):
+        for groups in ([], [["old.pro", "old.pro"]]):
+            self.rule["same"] = groups
+            with self.assertRaises(ValueError):
+                business_checks.bindings({"cases": [self.case]}, {"api": self.h.job})
+
+    def observe(self, raw, native="PASS"):
+        file = self.run / "edit.json"
+        file.write_text(raw, encoding="utf-8")
+        return business_checks.evaluate(self.run, self.case, {"Demo::works": native},
+                                        {file.name: reconcile.digest(file)})["status"]
+
+    def test_controls(self):
+        for updates, expected in [({}, "PASS"), ({"saved.po": "OLD"}, "FAIL"),
+                                  ({"view.po": "OLD"}, "FAIL"), ({"writes": True}, "FAIL"),
+                                  ({"old.pro": "OLD"}, "BLOCKED"), ({"status": 500}, "FAIL")]:
+            with self.subTest(updates=updates):
+                raw = json.dumps({"case": "Demo::works", "values": dict(self.values, **updates)})
+                self.assertEqual(self.observe(raw), expected)
+        del self.values["saved.po"]
+        self.assertEqual(self.observe(json.dumps({"case": "Demo::works", "values": self.values})), "BLOCKED")
+        self.values["saved.pro"] = "wrong"
+        self.assertEqual(self.observe(json.dumps({"case": "Demo::works", "values": self.values})), "FAIL")
+
+    def test_denial_cannot_write(self):
+        self.rule = {"artifact": "edit.json", "same": [["before", "after"]], "equals": {"status": 403}}
+        self.case["outcome"] = self.rule
+        for status, after, expected in [(403, "a", "PASS"), (200, "a", "FAIL"), (403, "b", "FAIL")]:
+            self.assertEqual(self.observe(json.dumps({"case": "Demo::works", "values": {
+                "before": "a", "after": after, "status": status}})), expected)
+
+    def test_reject_ambiguous_and_wrong_case_evidence(self):
+        good = json.dumps({"case": "Demo::works", "values": self.values})
+        self.assertEqual(self.observe(good, "SKIPPED"), "BLOCKED")
+        for raw in (good.replace("Demo::works", "Other"), '{"case":"Other",' + good[1:],
+                    good.replace("200", "NaN"), "", "{}", "[]"):
+            self.assertEqual(self.observe(raw), "BLOCKED")

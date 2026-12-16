@@ -20,3 +20,26 @@ Approved business requirements, effective historical amendments, contracts, cons
 The matrix sources use project-relative real file paths and locator, kind (spec/contract/history/existing-test/implementation/impact/exploration/policy), candidate_count and no_candidates_reason if zero. For exploratory/impact observations cite actual project sources and document the observation in the MD files. Cases have unique IDs and native job/case pairs, title, steps, expected, assertion, reason, origin (reused/modified/new), source_ids. All native cases referenced by plan requirements/scenarios/regressions and browser cases must be represented exactly once. Every obligation has an exact coverage row; same case can cover multiple obligations. Candidate rows have source_id, locator, title, action, reason, obligations (group/id), final case_ids; exclude requires exclusion_reason (out-of-scope/redundant/invalid). In-scope invalid/redundant exclusions require replacement. Keep references reused cases, improve/replace reference modified/new cases. New cases need source basis and rationale. Record all obligations a candidate covers, including those replaced; unresolved blocks freeze. Empty candidate inventory is valid only with source-specific zero reasons and independently reviewed complete inventory.
 
 The pre-execution review object requires APPROVED, zero open blockers, different designer/reviewer identities and all named checks true. The final post-execution review separately requires a reviewer identity distinct from the test designer, explicit session/context provenance and newly created evidence outside the four frozen pre-execution design artifacts. Identity and provenance are declared facts, not cryptographic proof of a genuine independent agent/session; if independent context is unavailable, strict acceptance remains BLOCKED. The runner checks structure, paths, counts, exact coverage and hashes the four design files plus cited source files (including ignored sources). Requirements need an authoritative Spec/contract/history/policy source; report actual case origins and dispositions. It cannot prove that all sources were discovered or business expectations are correct. Do not claim those from JSON alone. Existing v0.3 plans require regeneration; init/doctor unchanged.
+
+## Business outcomes
+
+For a critical write or denial, identify a plausible defect that could leave the old test green. Use observably different inputs and compare the result with an independent approved expectation. For a changed field also check a protected neighbor and a downstream read. For a rejected operation verify unchanged state. For retries count actual side effects. Choose only applicable checks. Keep the regression in native project tests. Prove it fails on a controlled bad observation or a safe pre-fix build and passes on the correct control. Never alter the business application to inject a fault during acceptance.
+
+If native assertions are weak, extend the native test or bind an independent comparison to the matrix case. Example for editing a PO while preserving a carrier PRO:
+
+```json
+"outcome": {
+  "artifact": "edit.json",
+  "distinct": [["before.po", "input.po", "before.pro"]],
+  "same": [["input.po", "read.po", "db.po"], ["before.pro", "read.pro", "db.pro"]],
+  "equals": {"http": 200, "rows": 1}
+}
+```
+
+Add edit.json to the same job's artifacts. During this run the native test must capture one JSON file per case from real observations, using its exact JUnit identity. Example shape only:
+
+```json
+{"case":"Order::edit","values":{"before.po":"P1","input.po":"P2","before.pro":"C1","read.po":"P2","db.po":"P2","read.pro":"C1","db.pro":"C1","http":200,"rows":1}}
+```
+
+Use flat scalar labels, stable synthetic IDs and consistent types. Keep secrets out. The gate checks artifact identity and integrity. Missing or ambiguous inputs block. The optional distinct groups guard fixture validity. Each required same group compares actual fields, optional equals binds reviewed literal expectations. A confirmed discrepancy fails even with passing JUnit. The gate cannot establish that observations came from real operations. Independently inspect the native driver, data origin and evidence. Never substitute hand-authored values for actual output.

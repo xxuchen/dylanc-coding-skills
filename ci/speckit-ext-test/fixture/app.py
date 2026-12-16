@@ -27,7 +27,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--db", required=True)
     parser.add_argument("--port-file", required=True)
-    parser.add_argument("--fault", choices=("none", "ui", "data"), default="none")
+    parser.add_argument("--fault", choices=("none", "ui", "data", "clamp"), default="none")
     args = parser.parse_args()
     db = Path(args.db)
     with sqlite3.connect(db) as conn:
@@ -72,8 +72,9 @@ def main():
                 self.reply(400, {"error": "invalid order"})
                 return
             with sqlite3.connect(db) as conn:
+                stored = min(quantity, 99) if args.fault == "clamp" else quantity
                 cur = conn.execute("INSERT INTO orders(item,quantity) VALUES (?,?)",
-                                   (item, quantity + (1 if args.fault == "data" else 0)))
+                                   (item, stored + (1 if args.fault == "data" else 0)))
                 order_id = cur.lastrowid
             self.reply(201, {"id": order_id, "item": item, "quantity": quantity})
 

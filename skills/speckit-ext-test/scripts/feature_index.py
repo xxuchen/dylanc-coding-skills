@@ -99,11 +99,12 @@ def dependency_cycles(rows):
                 cycles.add(tuple(sorted(path[positions[neighbor]:])))
     return [list(group) for group in sorted(cycles)]
 
-def query(root, target, base=None):
+def query(root, target, base=None, *, delta=None):
     rows = load(root)
     selected = set(rows) if target == "all" else {
         i for i, row in rows.items() if target in (i, row["name"])}
-    delta = r.git_changes(root, base)
+    if delta is None:
+        delta = r.git_changes(root, base)
     changed = set(delta["changes"]) - {INDEX}
     mapped = set().union(*(set(row["sources"]) for row in rows.values()))
     direct = {i for i, row in rows.items() if changed & set(row["sources"])}

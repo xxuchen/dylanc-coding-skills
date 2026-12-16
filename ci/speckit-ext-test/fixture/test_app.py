@@ -1,5 +1,6 @@
 """Executable acceptance cases derived from fixture/spec.md."""
 from contextlib import contextmanager
+import json
 import os
 from pathlib import Path
 import sqlite3
@@ -88,6 +89,25 @@ def test_api_and_database():
             assert data["item"] == "api-item" and data["quantity"] == 7
             assert rows("api-item") == [("api-item", 7)]
             assert api.get(BASE + "/api/orders/" + str(data["id"])).json() == data
+        finally:
+            api.dispose()
+
+
+def test_bulk_order():
+    """A green transport check. Verify the business result independently in the gate."""
+    with sync_playwright() as p:
+        api = p.request.new_context()
+        try:
+            payload = {"item": "bulk-item", "quantity": 100}
+            response = api.post(BASE + "/api/orders", data=payload)
+            assert response.status == 201
+            order = response.json()
+            detail = api.get(BASE + "/api/orders/" + str(order["id"])).json()
+            stored = rows(payload["item"])
+            observations = {"request.qty": payload["quantity"], "response.qty": order["quantity"],
+                            "detail.qty": detail["quantity"], "db.qty": stored[0][1], "db.rows": len(stored)}
+            (EVIDENCE / "bulk.json").write_text(json.dumps(
+                {"case": "test_app::test_bulk_order", "values": observations}), encoding="utf-8")
         finally:
             api.dispose()
 

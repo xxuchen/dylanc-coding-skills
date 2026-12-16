@@ -150,6 +150,10 @@ def render(run,plan,jobs,gate,matrix):
         "## 失败与阻塞（完整清单）",
         *["- FAIL: "+cell(x) for x in gate["failures"]],
         *["- BLOCKED: "+cell(x) for x in gate["blocked"]],
+        *(["## 业务数据核对", table(["用例", "判定", "原因", "差异或缺失字段", "证据"],
+           [(x["case_id"], x["status"], x.get("reason", ""),
+             json.dumps(x.get("fields", []) + x.get("missing", []), ensure_ascii=False), x["artifact"])
+            for x in gate["business_checks"]])] if gate.get("business_checks") else []),
         "## 待语义审查与补充",
         "实际业务值、UI/API/DB及外部模拟边界、浏览器模式、环境身份、未覆盖范围、缺陷复现与风险、独立审查发现、清理结果须由 Agent 根据本轮真实证据核实补充。程序未推断这些事实。生成文件不得直接分享；先审查敏感内容。PASS 仅为原始门禁所覆盖的快照与范围，不是新验收或上线授权。"]
     return "\n\n".join(output)+"\n"
@@ -273,7 +277,7 @@ def execute_plan(root,run):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action",choices=("prepare","execute","gate","summary","render","log-index"))
+    parser.add_argument("action",choices=("prepare","execute","gate","finish","summary","render","log-index"))
     parser.add_argument("--root",default=".")
     parser.add_argument("--run-id",required=True)
     parser.add_argument("--job")
@@ -288,10 +292,11 @@ def main():
             value,code=execute_plan(root,run)
             print(json.dumps(value,ensure_ascii=True))
             return code
-        if args.action=="gate":
+        if args.action in ("gate", "finish"):
             value,code=capture_gate(root,run)
-            print(json.dumps(value,ensure_ascii=True))
-            return code
+            if args.action == "gate" or not (run / "gate.json").is_file():
+                print(json.dumps(value,ensure_ascii=True))
+                return code
         if args.action=="log-index":
             key=verify.ident(args.job)
             plan=verify.read(run/"plan.json")
@@ -305,7 +310,7 @@ def main():
         plan,jobs,seal,gate=verified_gate(root,run)
         gate_hash=verify.digest(run/"gate.json")
         value=compact(plan,gate,run)
-        if args.action=="render":
+        if args.action in ("render", "finish"):
             matrix=verify.read(run/"test-matrix.json")
             document=render(run,plan,jobs,gate,matrix)
             verify.frozen(root,run)

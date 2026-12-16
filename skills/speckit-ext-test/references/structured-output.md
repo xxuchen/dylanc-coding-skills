@@ -20,7 +20,9 @@ mappings projects coverage into the three plan maps; merge into the actual revie
 
 ## Compact result and local evidence
 
-After final independent review, run the original gate through the compact wrapper, or use the legacy gate command directly:
+After final independent review run `python <skill>/scripts/report.py finish --root . --run-id <id>` once. This combines gate and render and retains the gate exit status (0 pass, 1 fail, 2 blocked). If gate.json already exists, use render or summary, never rerun a recorded gate. If rendering fails, inspect gate.json and the local log and preserve recorded failures.
+
+The separate gate command remains available:
 
     python <skill>/scripts/report.py gate --root . --run-id <id>
 

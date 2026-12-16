@@ -109,6 +109,10 @@ def documents(plan, data, approved):
                 ("tools","工具及运行准备"),("browser_mode","浏览器模式及原因"))) +
         "\n\n## 业务用例\n\n" + cases_table + "\n\n## 义务映射\n\n" + coverage +
         "\n\n执行命令及证据位置以 plan.json 为准。\n")
+    outcomes = [(x["id"], json.dumps(x["outcome"], ensure_ascii=False))
+                for x in cases.values() if "outcome" in x]
+    if outcomes:
+        plan_doc += "\n## 业务数据核对\n\n" + table(["用例", "核对规则"], outcomes) + "\n"
     output = {"test-case-review.md": case_doc, "test-plan.md": plan_doc}
     if approved:
         # Review comes from the independent reviewer, never from this renderer.
