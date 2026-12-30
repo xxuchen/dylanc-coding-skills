@@ -1,6 +1,6 @@
 # DylanC Coding Skills 安装与使用教程
 
-版本：speckit-ext-test v0.5.0-dev+conservative.2（main） / speckit-ext-git-finish v0.1.5 / speckit-ext-manual v0.2.0-dev
+版本：speckit-ext-test v0.5.0-dev+conservative.2（main） / speckit-ext-git-finish v0.1.5 / speckit-ext-manual v0.2.0-dev / speckit-ext-rules v0.2.0
 更新日期：2026-12-31
 
 仓库：https://github.com/xxuchen/dylanc-coding-skills
@@ -9,13 +9,14 @@
 
 | Skill | 用途 |
 | --- | --- |
+| speckit-ext-rules | 从当前实现提取业务规则，供 Codex 普通开发及其中的 Spec Kit 按需查阅 |
 | speckit-ext-test | 基于已确认 Spec 的真实功能测试、回归测试和质量验收 |
 | speckit-ext-git-finish | 本地 Git 提交、合并前后验证、合并及临时分支清理 |
 | speckit-ext-manual | 根据当前已实现功能生成或更新客户操作手册 |
 
-三个 Skill 独立维护、按需安装，不修改 Spec Kit 官方命令。测试与 Git 收尾用于开发验收；操作手册按需单独调用，不依赖测试 PASS，也不会自动触发。
+四个 Skill 独立维护、按需安装，不修改 Spec Kit 官方命令。测试与 Git 收尾用于开发验收；操作手册按需单独调用，不依赖测试 PASS，也不会自动触发。
 
-安装命令在 PowerShell 7 或 Bash 中执行；Skill 调用命令在 Coding Agent 对话框中输入。安装器为 Vercel Skills CLI，要求 Node.js 22.20 或更高版本；测试 Skill 的证据脚本要求 Git 和 Python 3.10+。应用本身还需相应运行环境及测试组件。
+安装命令在 PowerShell 7 或 Bash 中执行；Skill 调用命令在 Coding Agent 对话框中输入。安装器为 Vercel Skills CLI，要求 Node.js 22.20 或更高版本；测试 Skill 的证据脚本要求 Git 和 Python 3.10+。规则库使用 Python 3.10+ 标准库，分析 Git 仓库时需可用的 Git 命令。应用本身还需相应运行环境及测试组件。
 
 ```powershell
 node -v
@@ -34,7 +35,7 @@ npx skills add xxuchen/dylanc-coding-skills --list
 
 本页的安装命令使用仓库默认分支 `main`。需要可复现的试点或新旧对照时，按[固定版本安装、升级与回滚指南](docs/speckit-ext-test/v0.5.0/25_候选版本安装升级与开发交付.md)固定 SHA 并隔离安装，避免与旧版冲突。
 
-三个 Skill 均停止支持 Claude Code。手册和 Git 收尾在入口指令中停止，测试 Skill 还在命令行检查宿主标记。其他宿主的模型选择不受影响。
+规则库按 Codex 使用方式接入。测试、手册和 Git 收尾均停止支持 Claude Code。手册和 Git 收尾在入口指令中停止，测试 Skill 还在命令行检查宿主标记。其他宿主的模型选择不受影响。
 
 以下命令安装至 Codex 和 Antigravity，Grok Build Agents Window 可发现共享目录。Grok Build Terminal UI 建议按第 3 节单独确认安装位置。安装时审查提示及目标路径。
 
@@ -58,6 +59,10 @@ npx skills add xxuchen/dylanc-coding-skills --skill speckit-ext-test -g -a codex
 npx skills add xxuchen/dylanc-coding-skills --skill speckit-ext-git-finish -g -a codex antigravity
 ```
 
+```powershell
+npx skills add xxuchen/dylanc-coding-skills --skill speckit-ext-rules -g -a codex
+```
+
 ### 2.3 在项目中安装所有 Skill
 
 先进入目标项目根目录；-p 显式指定项目级安装，避免全局配置影响安装范围。
@@ -76,6 +81,10 @@ npx skills add xxuchen/dylanc-coding-skills --skill speckit-ext-test -p -a codex
 
 ```powershell
 npx skills add xxuchen/dylanc-coding-skills --skill speckit-ext-git-finish -p -a codex antigravity
+```
+
+```powershell
+npx skills add xxuchen/dylanc-coding-skills --skill speckit-ext-rules -p -a codex
 ```
 
 ### 2.5 安装参数
@@ -111,6 +120,7 @@ Codex 也可通过原生 Skill 安装器按目录安装（在 Agent 对话框内
 $skill-installer install https://github.com/xxuchen/dylanc-coding-skills/tree/main/skills/speckit-ext-test
 $skill-installer install https://github.com/xxuchen/dylanc-coding-skills/tree/main/skills/speckit-ext-git-finish
 $skill-installer install https://github.com/xxuchen/dylanc-coding-skills/tree/main/skills/speckit-ext-manual
+$skill-installer install https://github.com/xxuchen/dylanc-coding-skills/tree/main/skills/speckit-ext-rules
 ```
 
 检查全局和项目安装：
@@ -398,6 +408,7 @@ npx skills remove speckit-ext-test
 
 | 操作 | Codex 命令 |
 | --- | --- |
+| 提取或更新规则库 | $speckit-ext-rules |
 | 首次初始化 | $speckit-ext-test init |
 | 环境诊断 | $speckit-ext-test doctor |
 | 功能验收 | $speckit-ext-test 需求名称 |
@@ -442,3 +453,41 @@ $speckit-ext-manual spec=023-order-export
 不需要先执行 speckit-ext-test，也不需要 init、test binding、Spec Kit Extension 或 Hook。测试 Skill 不会自动调用手册 Skill；需要手册时由用户单独明确调用。需要 Word/PDF 时可通过 format=docx 或 format=pdf 指定，转换依赖缺失时保留 Markdown 并报告。
 
 精简版需求为 20 项，验收状态见 [功能需求](skills/speckit-ext-manual/references/requirements.md) 和 [验收矩阵](skills/speckit-ext-manual/references/acceptance-matrix.md)。真实业务项目和 Agent 客户端验收完成前，保持开发预览状态。
+
+## 10. speckit-ext-rules
+
+在项目根目录打开 Codex，执行一次
+
+```text
+$speckit-ext-rules
+```
+
+首次运行从当前代码、SQL 和实际生效的配置提取业务行为。之后用同一命令同步变化和受影响的关联规则。0.1.0 的旧库首次升级时会全量复核一次，保留编号和人工决定。静态分析无法确认的线上开关和外部行为会列为待核实事项。
+
+默认索引位于 docs/业务规则/RULES.generated.md，基线位于同目录的 .speckit-ext-rules/state.json。两者应成对保存。已有项目可复用规则目录。保存成功时会在项目根 AGENTS.md 的独立区块中加入查阅指引。若存在非空 AGENTS.override.md，优先写入该文件。不会改动全局指引或 Spec Kit 模板。若指定只生成规则库，工具会跳过接入。
+
+### 日常开发
+
+新开 Codex 会话后，直接描述需求或运行 Spec Kit 命令即可。例如任选一条
+
+```text
+将非自提订单的免邮门槛改为券后满 150 元，自提保持现状。
+$speckit-specify 将非自提订单的免邮门槛改为券后满 150 元，自提保持现状。
+```
+
+Codex 按功能、规则编号和源码路径检索相关条目，回查源码，在回复或相应规格中引用命中编号并说明影响及回归场景。假设旧原则写 100 元，旧库记 120 元，当前代码为 130 元，本次要求 150 元。开发时应记录现状 130 元、目标 150 元，重点覆盖 130 元至不足 150 元的订单。旧资料仅作参考。未匹配到规则时直接查代码，不能据此推断该业务没有约束。
+
+日常开发只读查阅。需要更新库时再次运行建库命令。项目指引属于默认工作约定，生效依赖 Codex 加载该项目文件，可能受子目录指令、大小上限和启动位置影响。入口接入失败时会保留已生成的规则库并指出原因。其他宿主需自行接入。
+
+### 维护命令
+
+| Codex 输入 | 用途 |
+| --- | --- |
+| $speckit-ext-rules | 自动选择全量或增量 |
+| $speckit-ext-rules full | 强制全量复核 |
+| $speckit-ext-rules incremental | 按基线更新，无基线时全量 |
+| $speckit-ext-rules review BR-FEE-001 | 只读复核指定规则 |
+| $speckit-ext-rules approve BR-FEE-001 券后满 150 元免邮 | 记录明确的业务决定，单独比对当前实现 |
+| $speckit-ext-rules withdraw BR-FEE-001 口径待复核 | 撤回确认并保留历史 |
+
+示例编号请替换为项目实际编号。更多细节见[操作协议](skills/speckit-ext-rules/references/protocol.md)。
