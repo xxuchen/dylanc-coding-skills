@@ -26,10 +26,10 @@
 
 ## 安装
 
-以下命令指定 `master` 分支，将三个 Skill 全局安装到 Codex 和 Antigravity。需要 Node.js 和 npm。
+以下命令从默认分支 `main` 将三个 Skill 全局安装到 Codex 和 Antigravity。需要 Node.js 和 npm。
 
 ```powershell
-npx skills add https://github.com/xxuchen/dylanc-coding-skills/tree/master --skill '*' -g -a codex antigravity
+npx skills add xxuchen/dylanc-coding-skills --skill '*' -g -a codex antigravity
 ```
 
 只装测试工具时，将 `'*'` 换成 `speckit-ext-test`。其他安装方式见[使用教程](tutorial.md)。

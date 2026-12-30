@@ -1,6 +1,6 @@
 # DylanC Coding Skills 安装与使用教程
 
-版本：speckit-ext-test v0.5.0-dev+conservative.2（master） / speckit-ext-git-finish v0.1.5 / speckit-ext-manual v0.2.0-dev
+版本：speckit-ext-test v0.5.0-dev+conservative.2（main） / speckit-ext-git-finish v0.1.5 / speckit-ext-manual v0.2.0-dev
 更新日期：2026-12-31
 
 仓库：https://github.com/xxuchen/dylanc-coding-skills
@@ -27,12 +27,12 @@ python --version
 查看仓库中可安装的 Skill：
 
 ```powershell
-npx skills add https://github.com/xxuchen/dylanc-coding-skills/tree/master --list
+npx skills add xxuchen/dylanc-coding-skills --list
 ```
 
 ## 2. 四种安装方式
 
-本页的安装命令显式选择 master。省略分支时会使用仓库默认分支，版本可能不同。需要可复现的试点或新旧对照时，按[固定版本安装、升级与回滚指南](docs/speckit-ext-test/v0.5.0/25_候选版本安装升级与开发交付.md)固定 SHA 并隔离安装，避免与旧版冲突。
+本页的安装命令使用仓库默认分支 `main`。需要可复现的试点或新旧对照时，按[固定版本安装、升级与回滚指南](docs/speckit-ext-test/v0.5.0/25_候选版本安装升级与开发交付.md)固定 SHA 并隔离安装，避免与旧版冲突。
 
 三个 Skill 均停止支持 Claude Code。手册和 Git 收尾在入口指令中停止，测试 Skill 还在命令行检查宿主标记。其他宿主的模型选择不受影响。
 
@@ -43,7 +43,7 @@ npx skills add https://github.com/xxuchen/dylanc-coding-skills/tree/master --lis
 适合个人电脑的所有项目；通配符表示仓库中所有可发现的 Skill。
 
 ```powershell
-npx skills add https://github.com/xxuchen/dylanc-coding-skills/tree/master --skill '*' -g -a codex antigravity
+npx skills add xxuchen/dylanc-coding-skills --skill '*' -g -a codex antigravity
 ```
 
 ### 2.2 全局安装单个 Skill
@@ -51,11 +51,11 @@ npx skills add https://github.com/xxuchen/dylanc-coding-skills/tree/master --ski
 根据需求任选一条：
 
 ```powershell
-npx skills add https://github.com/xxuchen/dylanc-coding-skills/tree/master --skill speckit-ext-test -g -a codex antigravity
+npx skills add xxuchen/dylanc-coding-skills --skill speckit-ext-test -g -a codex antigravity
 ```
 
 ```powershell
-npx skills add https://github.com/xxuchen/dylanc-coding-skills/tree/master --skill speckit-ext-git-finish -g -a codex antigravity
+npx skills add xxuchen/dylanc-coding-skills --skill speckit-ext-git-finish -g -a codex antigravity
 ```
 
 ### 2.3 在项目中安装所有 Skill
@@ -63,7 +63,7 @@ npx skills add https://github.com/xxuchen/dylanc-coding-skills/tree/master --ski
 先进入目标项目根目录；-p 显式指定项目级安装，避免全局配置影响安装范围。
 
 ```powershell
-npx skills add https://github.com/xxuchen/dylanc-coding-skills/tree/master --skill '*' -p -a codex antigravity
+npx skills add xxuchen/dylanc-coding-skills --skill '*' -p -a codex antigravity
 ```
 
 ### 2.4 在项目中安装单个 Skill
@@ -71,11 +71,11 @@ npx skills add https://github.com/xxuchen/dylanc-coding-skills/tree/master --ski
 在目标项目根目录根据需求任选一条：
 
 ```powershell
-npx skills add https://github.com/xxuchen/dylanc-coding-skills/tree/master --skill speckit-ext-test -p -a codex antigravity
+npx skills add xxuchen/dylanc-coding-skills --skill speckit-ext-test -p -a codex antigravity
 ```
 
 ```powershell
-npx skills add https://github.com/xxuchen/dylanc-coding-skills/tree/master --skill speckit-ext-git-finish -p -a codex antigravity
+npx skills add xxuchen/dylanc-coding-skills --skill speckit-ext-git-finish -p -a codex antigravity
 ```
 
 ### 2.5 安装参数
@@ -101,16 +101,16 @@ npx skills add https://github.com/xxuchen/dylanc-coding-skills/tree/master --ski
 Grok Build Terminal UI 可使用以下命令安装全部 Skill；仅安装单个时将 '*' 替换为具体名称。全局或项目级二选一，避免重复版本。
 
 ```powershell
-npx skills add https://github.com/xxuchen/dylanc-coding-skills/tree/master --skill '*' -g -a grok
-npx skills add https://github.com/xxuchen/dylanc-coding-skills/tree/master --skill '*' -p -a grok
+npx skills add xxuchen/dylanc-coding-skills --skill '*' -g -a grok
+npx skills add xxuchen/dylanc-coding-skills --skill '*' -p -a grok
 ```
 
 Codex 也可通过原生 Skill 安装器按目录安装（在 Agent 对话框内输入）：
 
 ```text
-$skill-installer install https://github.com/xxuchen/dylanc-coding-skills/tree/master/skills/speckit-ext-test
-$skill-installer install https://github.com/xxuchen/dylanc-coding-skills/tree/master/skills/speckit-ext-git-finish
-$skill-installer install https://github.com/xxuchen/dylanc-coding-skills/tree/master/skills/speckit-ext-manual
+$skill-installer install https://github.com/xxuchen/dylanc-coding-skills/tree/main/skills/speckit-ext-test
+$skill-installer install https://github.com/xxuchen/dylanc-coding-skills/tree/main/skills/speckit-ext-git-finish
+$skill-installer install https://github.com/xxuchen/dylanc-coding-skills/tree/main/skills/speckit-ext-manual
 ```
 
 检查全局和项目安装：
@@ -383,7 +383,7 @@ $speckit-ext-git-finish verify
 
 ### 7.1 升级
 
-更新本分支的版本时，按第 2 节的安装范围和 Skill 名称重新运行显式选择 `master` 的安装命令。保留旧项目配置、既有测试和原始验收证据。升级后检查安装目录内的 `SKILL.md` 版本，必要时刷新客户端。
+升级到 `main` 最新版时，按第 2 节选择原有的安装范围和 Skill 名称，重新运行对应的安装命令。保留旧项目配置、既有测试和原始验收证据。升级后检查安装目录内的 `SKILL.md` 版本，必要时刷新客户端。
 
 ### 7.2 卸载单个 Skill
 
@@ -408,7 +408,7 @@ npx skills remove speckit-ext-test
 
 ## 8. 验证状态与官方参考
 
-本分支使用 speckit-ext-test v0.5.0-dev+conservative.2。下方的历史 CI 记录对应提交 `8420007e`。当前版本的构建及测试结果请查看 [master 工作流](https://github.com/xxuchen/dylanc-coding-skills/actions?query=branch%3Amaster)。实际客户端调用和项目试点需单独验证。
+本分支使用 speckit-ext-test v0.5.0-dev+conservative.2。下方的历史 CI 记录对应提交 `8420007e`。当前版本的构建及测试结果请查看 [main 工作流](https://github.com/xxuchen/dylanc-coding-skills/actions?query=branch%3Amain)。实际客户端调用和项目试点需单独验证。
 
 - [仓库源码](https://github.com/xxuchen/dylanc-coding-skills)
 - [历史云端验证记录](https://github.com/xxuchen/dylanc-coding-skills/actions/runs/48620063158)
@@ -424,7 +424,7 @@ npx skills remove speckit-ext-test
 从主分支安装精简开发预览版：
 
 ~~~powershell
-npx skills add https://github.com/xxuchen/dylanc-coding-skills/tree/master --skill speckit-ext-manual -g -a codex antigravity
+npx skills add xxuchen/dylanc-coding-skills --skill speckit-ext-manual -g -a codex antigravity
 ~~~
 
 只保留一个主要入口，无需初始化：

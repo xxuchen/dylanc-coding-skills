@@ -15,7 +15,7 @@
 在开发或测试环境中使用，需要 Git 和 Python 3.10+。禁止操作生产环境或触发真实扣费、发货。
 
 ```powershell
-npx skills add https://github.com/xxuchen/dylanc-coding-skills/tree/master --skill speckit-ext-test -g -a codex antigravity
+npx skills add xxuchen/dylanc-coding-skills --skill speckit-ext-test -g -a codex antigravity
 ```
 
 在终端安装后，打开目标项目，在 Agent 对话中按需输入命令。
