@@ -9,6 +9,19 @@ import re
 import subprocess
 import sys
 
+# Shared by the CLI entry points. Leave unrelated library importers untouched.
+def check_cli_host():
+    if os.environ.get("CLAUDECODE") != "1":
+        return
+    entry = getattr(sys.modules.get("__main__"), "__file__", None)
+    if not entry or Path(entry).resolve().parent != Path(__file__).resolve().parent:
+        return
+    print(json.dumps({"status": "BLOCKED", "reason": "unsupported_host"}), file=sys.stderr)
+    raise SystemExit(2)
+
+
+check_cli_host()
+
 CATALOG = ".specify/verification/knowledge/catalog.json"
 MAX_BYTES = 2 * 1024 * 1024
 ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}")

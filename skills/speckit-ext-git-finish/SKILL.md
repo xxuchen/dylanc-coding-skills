@@ -11,6 +11,8 @@ Adapted from [Superpowers](https://github.com/obra/superpowers/tree/main/skills/
 
 ## Dispatch (explicit invocation only)
 
+Check the calling host first. In Claude Code, return only `BLOCKED (unsupported host)` before inspecting the project, loading references, writing files or running any command. Do not delegate or substitute a manual workflow. A model name alone does not identify the host. Codex, Antigravity and Grok Build retain their existing invocation methods.
+
 Match the entire trimmed argument, case-insensitive:
 
 - Empty: **FAST** (default). Follow common section 1, section 1F, then the shared merge, cleanup and report sections with FAST conditions. Never enter sections 2, 3, 3.1, 3.2 or 4.1.

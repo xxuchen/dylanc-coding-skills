@@ -87,14 +87,11 @@ Markdown 是维护源。用户需要 Word 或 PDF 时，使用项目已有转换
 
 ## 安装与升级
 
-沿用仓库现有 Skills CLI 安装方式：
+支持 Codex、Antigravity 和 Grok Build。Claude Code 调用会在读取项目和生成手册前停止。安装或升级请指定 `master` 分支。
 
 ~~~powershell
-# 全局安装
-npx skills add xxuchen/dylanc-coding-skills --skill speckit-ext-manual -g -a codex antigravity
-
-# 更新全局安装
-npx skills update speckit-ext-manual -g
+# 全局安装或升级
+npx skills add https://github.com/xxuchen/dylanc-coding-skills/tree/master --skill speckit-ext-manual -g -a codex antigravity
 ~~~
 
 项目级安装使用安装器支持的项目范围参数。不同 Agent 客户端应通过各自的 Skill 选择/调用机制使用；不假设所有客户端都支持相同快捷命令。

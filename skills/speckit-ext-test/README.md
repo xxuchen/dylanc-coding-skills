@@ -1,6 +1,6 @@
 # speckit-ext-test
 
-**v0.5.0-dev · 手动验收业务功能，输出测试报告和问题清单。**
+**v0.5.0-dev+conservative.2 · 手动验收业务功能，输出测试报告和问题清单。**
 
 根据已确认的需求和代码变更，审查并补充测试用例，检查边界、异常、权限及关联功能。Web 项目用 Playwright 实际操作浏览器，按需核对接口和数据库记录。
 
@@ -10,10 +10,12 @@
 
 ## 怎么用
 
+本版保留 Codex、Antigravity 和 Grok Build。Claude Code 调用返回 `BLOCKED`，不启动验收。宿主识别与选用的模型无关。
+
 在开发或测试环境中使用，需要 Git 和 Python 3.10+。禁止操作生产环境或触发真实扣费、发货。
 
 ```powershell
-npx skills add xxuchen/dylanc-coding-skills --skill speckit-ext-test -g -a codex antigravity
+npx skills add https://github.com/xxuchen/dylanc-coding-skills/tree/master --skill speckit-ext-test -g -a codex antigravity
 ```
 
 在终端安装后，打开目标项目，在 Agent 对话中按需输入命令。

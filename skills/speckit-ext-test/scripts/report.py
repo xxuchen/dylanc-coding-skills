@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Invoke the original gate or project existing evidence; never decide acceptance independently."""
 import argparse
+from collections import Counter
 import json
 from pathlib import Path
 import re
@@ -10,6 +11,7 @@ import sys
 import xml.etree.ElementTree as ET
 
 import verify
+import business_checks
 import reconcile as r
 from design_docs import cell, table, run_directory
 
@@ -118,7 +120,50 @@ def decision(gate):
     return {"status":result, "business_issues":issues}
 
 
-def compact(plan,gate,run):
+def observation_counts(rows):
+    """Each selected matrix case contributes once, irrespective of its job verdict."""
+    def counts(key, labels):
+        values = Counter(row[key] for row in rows)
+        return {name:values[label] for label,name in labels.items()}
+    labels = {"PASS":"passed", "FAIL":"failed", "SKIPPED":"skipped", "UNKNOWN":"unknown"}
+    return {"total":len(rows), "native":counts("native", labels),
+            "observed":counts("observed", dict(labels, BLOCKED="blocked")),
+            "business_checks":counts("business", {"MATCHED":"matched", "MISMATCHED":"mismatched",
+                                                  "UNVERIFIED":"unverified", "UNCONFIGURED":"unconfigured"})}
+
+
+def case_observations(run,plan,jobs,gate,matrix):
+    """Project verified evidence only. Never promote observations to a gate verdict."""
+    native = case_results(run,plan,jobs,gate)
+    browser = {(x["job"], x["case"]): x["status"] for x in gate["browser_cases"]}
+    required = {(x["job"], x["case"]) for x in plan.get("browser", {}).get("cases", [])
+                if plan["browser"].get("required")}
+    bound = {case["id"] for group in business_checks.bindings(matrix,jobs).values() for case in group}
+    checks = {x["case_id"]:x["status"] for x in gate.get("business_checks", [])}
+    rows = {}
+    for case in matrix["cases"]:
+        key, job, name = case["id"], case["job"], case["case"]
+        status = native.get(job, {}).get(name, "UNKNOWN")
+        if name.startswith("[suite]::"):
+            status = "UNKNOWN"
+        pair = (job, name)
+        ui = browser.get(pair, "BLOCKED" if pair in required else "N/A")
+        observed = status
+        if status == "PASS" and ui not in ("PASS", "N/A"):
+            observed = "FAIL" if ui == "FAIL" else "BLOCKED"
+        business = "UNCONFIGURED"
+        if key in bound:
+            business = {"PASS":"MATCHED", "FAIL":"MISMATCHED"}.get(checks.get(key), "UNVERIFIED")
+        rows[key] = {"native":status, "browser":ui, "observed":observed, "business":business,
+                     "job_status":gate["job_statuses"].get(job, "BLOCKED")}
+    totals = observation_counts(rows.values())
+    groups = ("requirements", "scenarios", "regressions")
+    totals["gate_obligations"] = {k:sum(gate["counts"].get(g, {}).get(k, 0) for g in groups)
+                                  for k in ("passed", "total")}
+    return {"rows":rows, "totals":totals}
+
+
+def compact(plan,gate,run,observations=None):
     jobs = gate["job_statuses"]
     nonpass = [{"id":k,"status":v} for k,v in jobs.items() if v!="PASS"]
     browser = [{"id":x["id"],"status":x["status"]} for x in gate["browser_cases"] if x["status"]!="PASS"]
@@ -127,6 +172,7 @@ def compact(plan,gate,run):
     def page(rows):
         return {"items":rows[:LIMIT],"total":len(rows),"omitted":max(0,len(rows)-LIMIT)}
     return {**decision(gate),"run_id":run.name,"snapshot":gate["snapshot"],
+            **({"case_observations":observations["totals"]} if observations is not None else {}),
             "counts":gate["counts"],"test_design":gate["test_design"],"runtime_identity":gate.get("runtime_identity","NOT_BOUND"),"nonpassing_jobs":page(nonpass),
             "nonpassing_browser":page(browser),"failed_metrics":page(metrics),
             "failure_count":len(gate["failures"]),"blocked_count":len(gate["blocked"]),
@@ -134,41 +180,54 @@ def compact(plan,gate,run):
             "note":"Summary only. Review full gate, native artifacts and semantic evidence; no new acceptance decision."}
 
 
-def render(run,plan,jobs,gate,matrix):
-    native = case_results(run,plan,jobs,gate)
+def render(run,plan,jobs,gate,matrix,observations=None):
+    if observations is None:
+        observations = case_observations(run,plan,jobs,gate,matrix)
+    rows, totals = observations["rows"], observations["totals"]
     sources = {s["id"]:s for s in matrix["sources"]}
-    cases = {x["id"]:x for x in matrix["cases"]}
     b = gate["browser_cases"]
-    browser_status = {(x["job"], x["case"]): x["status"] for x in b}
-    def obligation_status(row):
-        for case_id in row["case_ids"]:
-            case = cases[case_id]
-            pair = (case["job"], case["case"])
-            if (gate["job_statuses"].get(case["job"]) != "PASS"
-                    or native.get(case["job"], {}).get(case["case"]) != "PASS"
-                    or browser_status.get(pair, "PASS") != "PASS"):
-                return "NOT_PASSED"
-        return "PASS"
+    def measurements(counts):
+        n = counts["observed"]
+        return (f'{n["passed"]}/{counts["total"]} 通过，失败 {n["failed"]}，'
+                f'跳过 {n["skipped"]}，阻塞 {n["blocked"]}，未知 {n["unknown"]}')
+    def fields(counts):
+        n = counts["business_checks"]
+        return (f'匹配 {n["matched"]}，不符 {n["mismatched"]}，'
+                f'未核实 {n["unverified"]}，未配置 {n["unconfigured"]}')
+    def obligation(row):
+        selected = [rows[i] for i in row["case_ids"]]
+        counts = observation_counts(selected)
+        jobs_seen = ", ".join(sorted({x["job_status"] for x in selected}))
+        # Per-obligation coverage includes required browser evidence as well as the job.
+        passed = all(x["job_status"] == x["observed"] == "PASS" for x in selected)
+        basis = "; ".join(sources[i]["path"]+" / "+sources[i]["locator"] for i in row["source_ids"])
+        return (row["group"], row["id"], basis, ", ".join(row["case_ids"]), measurements(counts),
+                fields(counts), jobs_seen, "PASS" if passed else "NOT_PASSED")
+    coverage = totals["gate_obligations"]
     output = ["# 规格驱动验证报告（程序生成的本地证据投影）",
         "门禁："+decision(gate)["status"],"目标："+cell(plan["target"]),"基线："+cell(plan["baseline"]),
         "环境："+cell(plan["environment"]),"快照："+cell(json.dumps(gate["snapshot"],ensure_ascii=False)),
+        "## 用例实测与原门禁",
+        "冻结用例实测（JUnit 和适用的浏览器证据）："+measurements(totals)+"。",
+        "专用字段核对："+fields(totals)+"。",
+        f'原门禁验收项：{coverage["passed"]}/{coverage["total"]} 通过（需求、场景、回归）。'
+        "同一用例可关联多个验收项，总计只算一次。逐项覆盖还要求所属任务和适用的浏览器证据通过，浏览器在原门禁中单独计数。",
         "## 业务浏览器结果",
         table(["类型","功能","操作","预期","实际证据结果","判定","证据"],
             [(x["category"],x["title"],x["steps"],x["expected"],x["actual"],x["status"],x["trace"]+" / "+x["screenshot"]) for x in b]),
         "## 全部冻结用例（含非浏览器）",
-        table(["ID","功能","操作","预期","断言","原生结果","任务门禁","证据"],
-            [(x["id"],x["title"],x["steps"],x["expected"],x["assertion"],native.get(x["job"],{}).get(x["case"],"UNKNOWN"),
-              gate["job_statuses"].get(x["job"],"BLOCKED"),jobs[x["job"]].get("junit","")) for x in cases.values()]),
+        table(["ID","功能","操作","预期","断言","原生结果","浏览器","专用字段","任务门禁","证据"],
+            [(x["id"],x["title"],x["steps"],x["expected"],x["assertion"],rows[x["id"]]["native"],
+              rows[x["id"]]["browser"],rows[x["id"]]["business"],rows[x["id"]]["job_status"],
+              jobs[x["job"]].get("junit","")) for x in matrix["cases"]]),
         "## 验收汇总",
         table(["指标","通过","总数"],[(k,v["passed"],v["total"]) for k,v in gate["counts"].items()]),
         table(["指标","实际","门槛"],[(k,v["actual"],v["minimum"]) for k,v in gate["metrics"].items()]),
         "## 设计统计\n\n"+cell(json.dumps(gate["test_design"],ensure_ascii=False)),
         "设计文件：test-case-review.md / test-plan.md / test-matrix.json / test-plan-review.md",
         "## 需求追踪",
-        table(["类型","义务","依据","用例","门禁覆盖"],[
-            (x["group"],x["id"],"; ".join(sources[i]["path"]+" / "+sources[i]["locator"] for i in x["source_ids"]),
-             ", ".join(x["case_ids"]),obligation_status(x))
-            for x in matrix["coverage"]]),
+        table(["类型","义务","依据","用例","实测结果","专用字段","任务门禁","门禁覆盖"],
+              [obligation(x) for x in matrix["coverage"]]),
         "## 实际执行",
         "完整 argv、工作目录、适用性和预定证据参见 plan.json。原始日志及报告保持本地。",
         table(["任务","状态","开始","结束","退出码","原始日志","其他证据"],[
@@ -215,7 +274,8 @@ def capture_gate(root, run):
     code = {"PASS":0,"FAIL":1,"BLOCKED":2}[gate["status"]]
     if process.returncode != code:
         raise ValueError("original gate exit code and result differ")
-    value=compact(plan,gate,run)
+    observations=case_observations(run,plan,jobs,gate,verify.read(run/"test-matrix.json"))
+    value=compact(plan,gate,run,observations)
     value.update(command_log=log_path.name,gate_exit_code=code,
                  local_report_exists=(run/"report.generated.md").is_file())
     return value,code
@@ -335,10 +395,11 @@ def main():
             return 0
         plan,jobs,seal,gate=verified_gate(root,run)
         gate_hash=verify.digest(run/"gate.json")
-        value=compact(plan,gate,run)
+        matrix=verify.read(run/"test-matrix.json")
+        observations=case_observations(run,plan,jobs,gate,matrix)
+        value=compact(plan,gate,run,observations)
         if args.action in ("render", "finish"):
-            matrix=verify.read(run/"test-matrix.json")
-            document=render(run,plan,jobs,gate,matrix)
+            document=render(run,plan,jobs,gate,matrix,observations)
             verify.frozen(root,run)
             if not same_gate(gate,verify.gate(root,run,plan,jobs,seal)):
                 raise ValueError("evidence changed during report preparation")

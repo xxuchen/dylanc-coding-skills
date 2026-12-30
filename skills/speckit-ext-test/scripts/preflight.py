@@ -109,7 +109,16 @@ def seed(root, target, origin_id, new_id):
     for src in old["sources"]:
         path = src["path"]
         try:
-            unchanged = feature_index.source_hash(root, path) == seal["design_source_sha256"][path]
+            # The freeze accepts this exact internal policy as a design source.
+            # Compare bytes only. This never grants approval to run probes.
+            if path == setup.CONFIG and src["kind"] == "policy":
+                cfg = r.safe_path(root, setup.CONFIG)
+                k.require(cfg.is_file() and cfg.stat().st_size <= k.MAX_BYTES,
+                          "invalid verification configuration")
+                current = r.digest(cfg)
+            else:
+                current = feature_index.source_hash(root, path)
+            unchanged = current == seal["design_source_sha256"][path]
         except ERRORS:
             unchanged = False
         if not unchanged:

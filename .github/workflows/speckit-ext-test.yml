@@ -109,7 +109,7 @@ jobs:
               raise SystemExit("symlink in install package")
           manifest = {
               "name": "speckit-ext-test",
-              "version": "0.5.0-dev",
+              "version": "0.5.0-dev+conservative.2",
               "source_commit": os.environ["SOURCE_COMMIT"],
               "files": [
                   {"path": p.relative_to(root).as_posix(),
@@ -117,7 +117,7 @@ jobs:
                   for p in files
               ],
           }
-          output = Path("dist/speckit-ext-test-v0.5.0-dev.zip")
+          output = Path("dist/speckit-ext-test-v0.5.0-dev+conservative.2.zip")
           output.parent.mkdir(parents=True, exist_ok=True)
           with ZipFile(output, "w", compression=ZIP_DEFLATED, compresslevel=9) as archive:
               for p in files:
@@ -146,7 +146,7 @@ jobs:
       - name: Upload installable Skill package
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: speckit-ext-test-v0.5.0-dev
-          path: dist/speckit-ext-test-v0.5.0-dev.zip
+          name: speckit-ext-test-v0.5.0-dev+conservative.2
+          path: dist/speckit-ext-test-v0.5.0-dev+conservative.2.zip
           if-no-files-found: error
           retention-days: 30

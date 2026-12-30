@@ -242,6 +242,8 @@ def main():
 
 
 if __name__ == "__main__":
+    # Standalone setup is the only CLI that does not load the shared module.
+    import knowledge  # applies the same host check before init or doctor
     try:
         sys.exit(main())
     except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError) as exc:

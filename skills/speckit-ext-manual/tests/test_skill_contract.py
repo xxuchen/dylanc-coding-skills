@@ -11,6 +11,20 @@ class ManualSkillContractTests(unittest.TestCase):
     def read(self, relative):
         return (SKILL_DIR / relative).read_text(encoding="utf-8")
 
+    def test_unsupported_host_stops_before_any_work(self):
+        anchors = {
+            "speckit-ext-manual": "Read [workflow]",
+            "speckit-ext-git-finish": "Match the entire trimmed argument",
+            "speckit-ext-test": "Empty input shows usage only",
+        }
+        for name, first_action in anchors.items():
+            with self.subTest(skill=name):
+                entry = (REPO_ROOT / "skills" / name / "SKILL.md").read_text(encoding="utf-8")
+                self.assertIn(first_action, entry)
+                before = entry.split(first_action, 1)[0]
+                self.assertIn("In Claude Code, return only `BLOCKED (unsupported host)`", before)
+                self.assertIn("Codex, Antigravity and Grok Build", before)
+
     def test_skill_frontmatter_and_version(self):
         skill = self.read("SKILL.md")
         self.assertTrue(skill.startswith("---\nname: speckit-ext-manual\n"))

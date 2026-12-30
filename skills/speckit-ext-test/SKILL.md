@@ -5,15 +5,23 @@ description: Explicit Spec Kit feature, bug and regression verification. Reuse p
 
 # Spec-driven verification
 
-0.5.0-dev · Git, Python 3.10+ and project-native tools. Use installed script paths against the exact project root. Follow project rules. Never edit business code, approved specs, production configuration or unrelated work. No production, real dispatch/billing/mail, automatic fixes, Bug workflow, commits, merges or deployment. Shared development data is allowed. Protect user data, assertions and initial failures.
+0.5.0-dev+conservative.2 · Git, Python 3.10+ and project-native tools. Use installed script paths against the exact project root. Follow project rules. Never edit business code, approved specs, production configuration or unrelated work. No production, real dispatch/billing/mail, automatic fixes, Bug workflow, commits, merges or deployment. Shared development data is allowed. Protect user data, assertions and initial failures.
 
 ## Dispatch
+
+- Check the calling host first. In Claude Code, return only `BLOCKED (unsupported host)` before inspecting the project, loading references, writing files or running any command. Do not delegate or substitute a manual workflow. A model name alone does not identify the host. Codex, Antigravity and Grok Build retain their existing invocation methods.
 
 - Empty input shows usage only.
 - `init` / `doctor` use [setup](references/setup.md), [tool inventory](references/tool-report.md) and [environment](references/environment-policy.md). Show tools first. Only init may prepare authorized tooling. Save verified launch, login and test recipes, native regression paths and a small index. Doctor is read-only with reviewed safe probes, READY/BLOCKED only.
 - Feature/name, `spec=<id>`, `bug=<slug>`, `all` or 全量回归 use the workflow below. Resolve ambiguous targets first.
 - New lightweight projects use this same flow for maintenance. For this mode, bare `maintain` is equivalent to `maintain all`. For `maintain <id>` use the exact feature. Prioritize drift and report maintenance findings separately. Do not invoke `scripts/maintain.py` without an existing managed catalog.
 - For managed catalogs (current or baseline), pending transactions or enhanced runtime policies preserve [existing controls](references/core-workflow.md#4-existing-candidate-installations). Never weaken them. Do not create them for ordinary new projects.
+
+## Working with the evidence
+
+- For ordinary core jobs start with the relevant role in [field guide](references/core-fields.md) for file formats. Use the built-in commands before inspecting helper source. Avoid reprinting templates, full logs or repeated matrix rows. Use indexes to locate the originals. Expand any uncertainty. Never trim the test scope, exploration, raw evidence or independent checks to meet a budget.
+- Before opening a prior draft, derive fresh risks and expected results from current authority, changes and unknowns. Combine missing cases and negative controls with retained regressions. Historical text is unreviewed, even on a hash match.
+- Before independent review use `python <skill>/scripts/design_docs.py check-draft --root . --run-id <id>` for core plan.base.json and matrix. This is a read-only syntax aid. Independent reviewers check the actual source, tests and original evidence including successes. Summaries and check-draft cannot approve. Keep final gate and per-case observations separate.
 
 ## Acceptance
 

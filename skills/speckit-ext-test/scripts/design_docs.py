@@ -300,6 +300,28 @@ def reuse_candidates(root,origin,run,plan=None,target=None):
             "missing":k.page(missing,20,0),"file":path.name,"sha256":r.digest(path)}
 
 
+def check_draft(root, run):
+    """Check draft structure in memory. No jobs, probes, approvals or writes."""
+    if any((run / name).exists() for name in ("freeze.json", "gate.json", "plan.json",
+                                               "execute-command.json")) or any(run.glob("*.result.json")):
+        raise ValueError("check-draft requires a fresh plan.base.json and test-matrix.json")
+    base = r.read_json(r.local_file(run, "plan.base.json"))
+    data = r.read_json(r.local_file(run, "test-matrix.json"), 10 * 1024 * 1024)
+    if base.get("core_workflow") is not True or base.get("knowledge_binding") is not None:
+        raise ValueError("use the existing workflow for managed plans")
+    if data.get("version") != 1:
+        raise ValueError("test-matrix.json requires version 1")
+    derived = derive_mappings(data)
+    plan = {**derived, **base}
+    check_mappings(plan, data)
+    jobs = verify.plan_jobs(plan, run, root)
+    plan_review.business_checks.bindings(data, jobs)
+    documents(plan, data, approved=False)
+    return {"status": "DRAFT_ONLY", "cases": len(data["cases"]), "jobs": len(jobs),
+            "obligations": {k: len(v) for k, v in derived.items()},
+            "pending": "Independent scope, sources, assertions, coverage and policy review; prepare, execute, final review and gate."}
+
+
 def assemble(root,run):
     """Derive a new plan from one matrix plus reviewed non-coverage inputs."""
     r.require(not (run/"freeze.json").exists() and not (run/"gate.json").exists() and
@@ -325,7 +347,7 @@ def assemble(root,run):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("mappings","preview","materialize","reuse","assemble"))
+    parser.add_argument("action", choices=("check-draft","mappings","preview","materialize","reuse","assemble"))
     parser.add_argument("--root", default=".")
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--origin-run")
@@ -334,6 +356,9 @@ def main():
     try:
         root = Path(args.root).resolve()
         run = run_directory(root, args.run_id)
+        if args.action == "check-draft":
+            print(json.dumps(check_draft(root, run), ensure_ascii=True))
+            return 0
         if args.action == "assemble":
             print(json.dumps(assemble(root,run),ensure_ascii=True))
             return 0
