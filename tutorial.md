@@ -1,6 +1,6 @@
 # DylanC Coding Skills 安装与使用教程
 
-版本：speckit-ext-test v0.5.0-dev+conservative.2（main） / speckit-ext-git-finish v0.1.5 / speckit-ext-manual v0.2.0-dev / speckit-ext-rules v0.2.0
+版本：speckit-ext-test v0.5.0-dev+conservative.2（main） / speckit-ext-git-finish v0.1.5 / speckit-ext-manual v0.2.0-dev / speckit-ext-rules v0.3.0
 更新日期：2026-12-31
 
 仓库：https://github.com/xxuchen/dylanc-coding-skills
@@ -478,6 +478,23 @@ $speckit-specify 将非自提订单的免邮门槛改为券后满 150 元，自�
 Codex 按功能、规则编号和源码路径检索相关条目，回查源码，在回复或相应规格中引用命中编号并说明影响及回归场景。假设旧原则写 100 元，旧库记 120 元，当前代码为 130 元，本次要求 150 元。开发时应记录现状 130 元、目标 150 元，重点覆盖 130 元至不足 150 元的订单。旧资料仅作参考。未匹配到规则时直接查代码，不能据此推断该业务没有约束。
 
 日常开发只读查阅。需要更新库时再次运行建库命令。项目指引属于默认工作约定，生效依赖 Codex 加载该项目文件，可能受子目录指令、大小上限和启动位置影响。入口接入失败时会保留已生成的规则库并指出原因。其他宿主需自行接入。
+
+### 按业务模块审核
+
+运行 `$speckit-ext-rules incremental` 可升级 0.2.0 的旧库。Codex 先按业务模块归类并核实现状，保留原编号、历史与人工决定。旧疑问不能直接当作审核任务。已经查清的事实和实现偏差由 AI 说明，证据不足的留给 AI 补查。只有业务取舍进入待决清单，相同决策合并，优先处理影响大的问题。
+
+| Codex 输入 | 用途 |
+| --- | --- |
+| `$speckit-ext-rules dashboard` | 只看各模块数量、待决题数和审核进度 |
+| `$speckit-ext-rules pending 订单` | 只看相关问题摘要和暂缓标记 |
+| `$speckit-ext-rules review` | 开始或继续审核，默认每批最多五题 |
+| `$speckit-ext-rules review 订单，每批 3 题` | 从订单相关问题开始，一次只问一题 |
+| `$speckit-ext-rules review pause` | 暂停，保留当前未答题 |
+| `$speckit-ext-rules review next` | 换会话后继续。上一批结束后按原范围开下一批 |
+| `$speckit-ext-rules review skip` | 暂缓当前题，不记录批准 |
+| `$speckit-ext-rules review deferred` | 单独回看暂缓题 |
+
+每次明确回答后保存适用范围和决定，只更新规则库。AI 核实不代表人工批准或测试通过。材料变化后先更新库，再复核变更的题目。详见[审核协议](skills/speckit-ext-rules/references/review.md)。
 
 ### 维护命令
 
