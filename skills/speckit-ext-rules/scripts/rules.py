@@ -15,12 +15,13 @@ from urllib.parse import quote
 sys.dont_write_bytecode = True
 from project_link import attach, source_bytes
 from inventory import META, REPORT, SCHEMA, changed, digest, outdir, require, safe, scan, stamp
+import review
 
 ID = re.compile(r'[\w][\w.-]{0,99}')
 REF = re.compile(r'(.+)#L([1-9]\d*)(?:-L?([1-9]\d*))?')
 LABEL = {'match':'静态一致','conflict':'发现差异','unknown':'待核对'}
 FIELDS = {'id','title','scope','when','effect','case','status','refs'}
-OPTIONAL = {'expected','basis','question','related'}
+OPTIONAL = {'expected','basis','question','related','module','triage'}
 ALLOWED = {'ticket','reviewed','rules','checked','retire','limits','no_rules','restore','replace_limits','patches'}
 
 
@@ -57,7 +58,7 @@ def ref_parts(ref):
 
 
 def refs(rule):
-    return array(rule,'refs') + array(rule,'basis')
+    return array(rule,'refs') + array(rule,'basis') + array(rule.get('triage',{}),'evidence')
 
 
 def active(rule):
@@ -69,21 +70,29 @@ def approved(rule):
     return history[-1]['text'] if history and history[-1]['action']=='approve' else None
 
 
+def connected(book, ids):
+    """沿双向关联查全 AI 要核对的规则，不扩大人工待决范围。"""
+    graph = {i:set() for i,r in book.items() if active(r)}
+    for i,r in book.items():
+        if not active(r):
+            continue
+        for j in r.get('related', []):
+            if j in graph:
+                graph[i].add(j)
+                graph[j].add(i)
+    result = ids.intersection(graph)
+    todo = list(result)
+    while todo:
+        more = graph[todo.pop()] - result
+        result.update(more)
+        todo.extend(more)
+    return result
+
+
 def affected(book, diff):
     direct = {i for i,r in book.items() if active(r)
               and any(ref_parts(p)[0] in diff for p in refs(r))}
-    result = set(direct)
-    while True:
-        prev = len(result)
-        for i,r in book.items():
-            if not active(r):
-                continue
-            linked = set(r.get('related',[]))
-            if i in result or result & linked:
-                result.add(i)
-                result.update(x for x in linked if x in book and active(book[x]))
-        if len(result) == prev:
-            return direct,result
+    return direct, connected(book, direct)
 
 
 def implementation(ref):
@@ -126,9 +135,11 @@ def keep_history(r, previous, files, root):
         r.setdefault('past_basis', []).append(old)
 
 
-def validate_rule(r, book, files, root, memo):
+def validate_rule(r, book, files, root, memo, classified=True):
     i = r['id']
     require(isinstance(i,str) and ID.fullmatch(i), 'invalid ID: '+str(i))
+    if classified:
+        review.validate(r)
     for k in FIELDS-{'refs'}:
         real(r.get(k),i+'.'+k)
     require(r['status'] in LABEL and array(r,'refs'),i+': status or refs missing')
@@ -150,7 +161,7 @@ def validate_rule(r, book, files, root, memo):
         require(path in files, i+': missing evidence '+path)
         if path not in memo:
             data = source_bytes(path, safe(root,path).read_bytes())
-            require(digest(data) == files[path].split(':')[0], 'changed during validation: '+path)
+            require(digest(data) == files[path].partition('~')[0].partition(':')[0], 'changed during validation: '+path)
             memo[path] = len(data.splitlines())
         require(1<=a<=b<=memo[path], i+': invalid lines '+ref)
 
@@ -164,6 +175,7 @@ def esc(s):
 def render(state):
     book = state['rules']
     current = state.get('code_first', False)
+    grouped = state['schema'] >= 2
     def links(items):
         vals = []
         for p in items:
@@ -184,18 +196,76 @@ def render(state):
     if current:
         lines[2] = '按当前实现静态提取，未实测。历史基线、原则和人工决定仅供对照。开发前回查代码，目标以本次明确需求为准。'
         lines[4] = '| 编号 | 范围 | 规则 | 参考资料 | 核对 |'
-    for i,r in sorted(book.items()):
+    entries = sorted(book.items())
+    if grouped:
+        groups = review.cards(book)
+        overview = review.dashboard(book, groups, state['review'])
+        entries.sort(key=lambda pair: (not active(pair[1]), pair[1].get('module','')))
+        lines = ['# 业务规则索引','',
+                 f"**待决策 {overview['pending']} 题**，按每批最多五题共 {overview['batches_of_five']} 批。暂缓 {overview['deferred']} 题。",
+                 '', f"共 {overview['total']} 条规则。AI 已核实 {overview['verified']} 条，待补证 {overview['research']} 条，"
+                 f"{overview['decision_rules']} 条涉及业务取舍。",
+                 '', '仅静态核对。历史基线、原则和人工决定仅供对照。AI 核实不代表人工批准或测试通过。跨模块问题在各模块展示，全局只计一次。',
+                 '', '| 业务模块 | 规则 | AI 已核实 | AI 待补证 | 待决策问题 | 暂缓问题 |',
+                 '|---|---:|---:|---:|---:|---:|']
+        anchors = {}
+        for n,(name,m) in enumerate(overview['modules'].items(),1):
+            anchors[name] = 'module-'+str(n)
+            lines.append(f"| [{esc(name)}](#module-{n}) | {m['total']} | {m['verified']} | {m['research']} | {m['pending']} | {m['deferred']} |")
+        lines.extend(['','## 业务决策',''])
+        if not overview['pending']:
+            lines.append('当前没有待决题。' + ('可单独回看暂缓题。' if overview['deferred'] else ''))
+        pending = [g for k,g in groups.items() if k not in state['review']['deferred']]
+        for g in pending[:review.MAX_BATCH]:
+            lines.append(f"- {g['risk']} · {esc(g['key'])}　{esc(g['question'])}　" +
+                         '、'.join(f'[{i}](#rule-{i})' for i in g['ids']))
+        if len(pending) > review.MAX_BATCH:
+            lines.append('这里只列前五题。可按模块查看待决事项，或从上次停下的题目继续。')
+    last = object()
+    anchor = None
+    for i,r in entries:
+        if grouped:
+            module = r['module'] if active(r) else None
+            if last != module:
+                if anchor:
+                    lines.extend(['','</details>'])
+                last = module
+                anchor = anchors[module] if module else 'retired'
+                lines.extend(['',f'<a id="{anchor}"></a>', '## '+esc(module or '历史规则'), '',
+                              '<details><summary>展开本模块规则</summary>', '',
+                              '| 编号 | 范围 | 规则 | 参考资料 | 核对 | 分流 |','|---|---|---|---|---|---|'])
         tag = LABEL[r['status']] if active(r) else '需复核'
-        lines.append(f"| [{i}](#rule-{i}) | {esc(r['scope'])} | {esc(r['title'])} | {level(r)} | {tag} |")
+        if grouped and active(r) and r['status']=='unknown':
+            tag = '暂无比对结论'
+        route = review.KINDS[r['triage']['kind']] if grouped and active(r) else '已退役'
+        if grouped and active(r) and r['triage'].get('key') in state['review']['deferred']:
+            route = '已暂缓'
+        lines.append(f"| [{i}](#rule-{i}) | {esc(r['scope'])} | {esc(r['title'])} | {level(r)} | {tag} |" +
+                     (f" {route} |" if grouped else ''))
+    if grouped and entries:
+        lines.extend(['','</details>'])
     lines.extend(['','## 覆盖边界',''])
     lines.extend('- '+esc(x) for x in state['limits'])
     if state.get('no_rules'):
         lines.append('- '+esc(state['no_rules']))
     lines.append('- 范围限纳入清单的可读文件。依赖、忽略文件、外部配置及线上数据等需另核。')
-    for i,r in sorted(book.items()):
+    detail_module = None
+    for i,r in entries:
+        if grouped:
+            name = r['module'] if active(r) else '历史规则'
+            if name != detail_module:
+                if detail_module:
+                    lines.extend(['','</details>'])
+                detail_module = name
+                lines.extend(['',f'<details><summary>{esc(name)} · 实现及证据</summary>',''])
         lines.extend(['',f'<a id="rule-{i}"></a>',f"## {i}　{esc(r['title'])}",''])
         if not active(r):
             lines.append('- 历史记录，原证据可能已失效。'+esc(r['retired']))
+        elif grouped:
+            triage = r['triage']
+            lines.append(f"- 业务模块　{esc(r['module'])} · {review.KINDS[triage['kind']]}　{esc(triage['reason'])}")
+            if triage.get('evidence'):
+                lines.append('- 交叉核对　'+links(triage['evidence']))
         lines.append('- 范围及条件　'+esc(r['scope'])+' / '+esc(r['when']))
         facts = ['- 实现行为　'+esc(r['effect']),
                  '- 实现证据　'+(links(r['refs']) if active(r) else esc(', '.join(r['refs']))),
@@ -214,7 +284,12 @@ def render(state):
         if r.get('related'):
             lines.append('- 关联规则　'+', '.join(r['related']))
         if r.get('question'):
-            lines.append('- 待核对　'+esc(r['question']))
+            label = '- 待核对　'
+            if grouped and active(r):
+                label = '- 业务取舍　' if r['triage']['kind']=='decision' else '- AI 复核说明　'
+            lines.append(label+esc(r['question']))
+    if detail_module:
+        lines.extend(['','</details>'])
     return ('\n'.join(lines)+'\n').encode('utf-8')
 
 
@@ -241,7 +316,7 @@ def read_state(root, out):
     old = load(meta)
     require('stamp' in old and old['stamp']==stamp(old.get('data')), 'state damaged or edited; restore previous copy')
     state = old['data']
-    require(state['schema']==SCHEMA and state['out']==out,'state version/output mismatch')
+    require(state['schema'] in (1, SCHEMA) and state['out']==out,'state version/output mismatch')
     if report.exists():
         raw = report.read_bytes().replace(b'\r\n',b'\n')
         require(raw==render(state),'report edited or inconsistent; preserve changes and restore matched pair before writing')
@@ -335,11 +410,36 @@ def apply_batches(batches, book, ticket, work, impacted, full, direct, old):
             no_rules=real(b['no_rules'],'no_rules')
     missing = sorted(set(work)-covered)
     require(not missing, f'unreviewed files ({len(missing)}): {missing[:8]}')
+    if not full:
+        previous = old['rules']
+        changed_ids = {i for i in touched if i not in previous or
+                       any(previous[i].get(k)!=book[i].get(k) for k in ('scope','when','effect','expected','retired'))}
+        impacted = impacted | connected(previous, changed_ids) | connected(book, changed_ids)
     require(impacted<=touched,'unresolved IDs: '+str(sorted(impacted-touched)))
     require(any(active(r) for r in book.values()) != bool(no_rules), 'no_rules required only for empty active catalog')
     if not full and not replace_limits:
         limits=old['limits']+limits
     return sorted(set(limits)),no_rules
+
+
+def record_decision(book, i, action, text, source, card=None):
+    r = dict(book[i])
+    require(action in ('approve','withdraw'), 'explicit action required')
+    require(action!='withdraw' or approved(r),'no manual approval to withdraw')
+    require(action!='approve' or approved(r)!=text or card is not None,'identical approval exists')
+    event = {'action':action, 'text':real(text,'decision'), 'source':real(source,'source'),
+             'date':datetime.date.today().isoformat(), 'prior':stamp(r)}
+    if card:
+        event.update({k:card[k] for k in ('key','subject','ids','question')})
+    r['decisions'] = r.get('decisions',[])+[event]
+    r['status'] = 'unknown'
+    if 'triage' in r:
+        r.pop('question', None)
+        r['triage'] = {'kind':'research', 'reason':'按最新人工决定复核实现和场景。',
+                       'evidence':r['triage'].get('evidence',[])}
+    else:
+        r['question'] = '按最新人工决定复核实现与场景。'
+    book[i] = r
 
 
 def run(a):
@@ -348,12 +448,23 @@ def run(a):
     out=outdir(root,a.out)
     old=read_state(root,out)
     book=dict(old['rules']) if old else {}
+    require(a.command=='review' or a.step is None, 'unexpected review step')
+    if a.command in ('dashboard','pending'):
+        require(old, 'no baseline')
+        groups = review.cards(book)
+        progress = old.get('review', {})
+        overview = review.dashboard(book, groups, progress)
+        result = overview if a.command=='dashboard' else review.listing(book, groups, progress, a)
+        if overview['unclassified']:
+            result['notice'] = '旧记录尚未分流。先由 AI 归类核实，不能据此判定没有待决问题。'
+        return result
     if a.command=='show':
         require(old,'no baseline')
         if a.id:
             require(all(i in book for i in a.id),'unknown rule')
             return [book[i] for i in a.id]
-        return {i:r['title'] for i,r in sorted(book.items())}
+        return {i:r['title'] for i,r in sorted(book.items())
+                if review.matches({'ids':[i]}, a.topic, book)}
     snap=scan(root,out)
     files=snap['files']
     diff=changed(old['snapshot']['files'] if old else {},files)
@@ -371,7 +482,10 @@ def run(a):
           'related':sorted(impact-direct),'report':report.is_file(),'total_rules':len(book)}
     if upgrade:
         info['upgrade']='0.2.0 requires a one-time code-first review of the previous catalog'
+    if old and old['schema']==1:
+        info['triage_required'] = sorted(i for i,r in book.items() if active(r))
     if a.command=='plan':
+        info['research'] = sorted(i for i,r in book.items() if active(r) and r.get('triage',{}).get('kind')=='research')
         paths=sorted(work)
         require(a.offset>=0 and 0<a.limit<=2000,'invalid pagination')
         end=a.offset+a.limit
@@ -382,23 +496,29 @@ def run(a):
         require(not diff and not full,'pending changes: rerun plan')
         for r in book.values():
             if active(r):
-                validate_rule(r,book,files,root,memo)
+                validate_rule(r,book,files,root,memo,old['schema']>=2)
+        if old['schema']>=2:
+            require(review.reconcile(old['review'], review.cards(book)) == old['review'], 'invalid review progress')
         return dict(info,result='references and snapshot OK; static only')
+    if a.command=='review':
+        require(old and old['schema']>=2, 'AI classification required before review; use plan and apply')
+        require(not diff and not full and report.is_file(), 'refresh changed evidence before review')
+        if a.step in ('pause','skip','answer'):
+            require(a.ticket==stamp(['review', old]), 'stale review ticket; resume and compare the question')
+        groups = review.cards(book)
+        progress = review.reconcile(old['review'], groups)
+        review.advance(book, groups, progress, a, record_decision)
+        new = dict(old, rules=book, review=progress)
+        result = review.respond(book, progress)
+        if new != old:
+            commit_local(root,out,old,new,snap)
+        return dict(result, ticket=stamp(['review', new]))
     if a.command=='decide':
         require(old and not diff and not full,'refresh baseline before decisions')
         require(a.ticket==ticket,'stale decision; compare current wording')
         require(len(a.id)==1 and a.id[0] in book and active(book[a.id[0]]),'choose one active ID')
         i=a.id[0]
-        r=dict(book[i])
-        require(a.action and a.text and a.source,'explicit action, text and decision source required')
-        require(a.action!='withdraw' or approved(r),'no manual approval to withdraw')
-        require(a.action!='approve' or approved(r)!=a.text,'identical approval exists')
-        event={'action':a.action,'text':real(a.text,'decision'),'source':real(a.source,'source'),
-               'date':datetime.date.today().isoformat(),'prior':stamp(r)}
-        r['decisions']=r.get('decisions',[])+[event]
-        r['status']='unknown'
-        r['question']='按最新人工决定复核实现与场景。'
-        book[i]=r
+        record_decision(book, i, a.action, a.text, a.source)
         limits,no_rules=old['limits'],old.get('no_rules')
     else:
         if old and not work and not full and not a.batch:
@@ -413,12 +533,15 @@ def run(a):
             require(re.fullmatch(r'draft[-.\w]*\.json',name), 'use draft*.json in output metadata directory')
             batches.append(load(safe(root,out+'/'+META+'/'+name)))
         limits,no_rules=apply_batches(batches,book,ticket,work,impact,full,direct,old)
+    schema = old['schema'] if a.command=='decide' else SCHEMA
     for i,r in book.items():
         if active(r):
             if a.command=='apply' and old and r is not old['rules'].get(i):
                 keep_history(r,old['rules'].get(i),files,root)
-            validate_rule(r,book,files,root,memo)
-    new={'schema':SCHEMA,'code_first':True,'out':out,'snapshot':snap,'rules':book,'limits':limits,'no_rules':no_rules}
+            validate_rule(r,book,files,root,memo,schema>=2)
+    new={'schema':schema,'code_first':True,'out':out,'snapshot':snap,'rules':book,'limits':limits,'no_rules':no_rules}
+    if schema>=2:
+        new['review'] = review.reconcile(old.get('review', {}) if old else {}, review.cards(book))
     if new==old and report.is_file():
         return {'result':'unchanged','out':out}
     commit_local(root,out,old,new,snap)
@@ -428,20 +551,25 @@ def run(a):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('command',choices=['plan','show','apply','verify','decide'])
+    p.add_argument('command',choices=['plan','show','apply','verify','decide','dashboard','pending','review'])
+    p.add_argument('step', nargs='?', choices=['start','next','pause','skip','answer','deferred'])
+    p.add_argument('--topic', help='module, ID or business keyword')
+    p.add_argument('--size', type=int, help='review questions per batch (1..5)')
     p.add_argument('--root',default='.')
     p.add_argument('--out',help='library relative to root, using /')
     p.add_argument('--mode',choices=['auto','full','incremental'],default='auto')
     p.add_argument('--id',action='append',default=[])
     p.add_argument('--batch',action='append',default=[])
     p.add_argument('--offset',type=int,default=0)
-    p.add_argument('--limit',type=int,default=100)
+    p.add_argument('--limit',type=int)
     p.add_argument('--action',choices=['approve','withdraw'])
     p.add_argument('--text')
     p.add_argument('--source')
     p.add_argument('--ticket')
     p.add_argument('--no-link', action='store_true', help='apply without updating project instructions')
     a=p.parse_args()
+    if a.limit is None:
+        a.limit = 5 if a.command == 'pending' else 100
     try:
         result=run(a)
         if a.command=='apply' and not a.no_link:

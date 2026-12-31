@@ -21,8 +21,21 @@ SHIPPING = "src/shipping.py"
 
 def rule(key="R1", path=CODE, **kw):
     value = dict(id=key, title="费率 | 订单", scope="订单", when="订单金额 ≥ 100",
+                 module="订单优惠", triage={"kind": "verified", "reason": "已核实当前实现分支。"},
                  effect="减 10 元", case="100 元应付 90 元", status="unknown", refs=[path + "#L1"])
     return dict(value, **kw)
+
+
+def load_tests(loader, tests, pattern):
+    # 同时运行被测技能自带的审核用例，避免在发布目录生成字节码。
+    folder = SCRIPT.parents[1] / "tests"
+    previous = sys.dont_write_bytecode
+    try:
+        sys.dont_write_bytecode = True
+        tests.addTests(loader.discover(str(folder), pattern="test_review.py", top_level_dir=str(folder)))
+    finally:
+        sys.dont_write_bytecode = previous
+    return tests
 
 
 class RulesCLI(unittest.TestCase):

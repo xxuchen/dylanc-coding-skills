@@ -13,7 +13,7 @@ from project_link import GUIDES, source_bytes
 
 META = ".speckit-ext-rules"
 REPORT = "RULES.generated.md"
-SCHEMA = 1
+SCHEMA = 2
 SKIP = {".git", ".hg", ".svn", ".idea", ".gradle", ".next", ".nuxt", ".tox", ".venv",
         ".mypy_cache", "__pycache__", ".pytest_cache", ".cache", ".turbo", ".pnpm-store",
         "node_modules", "bower_components", "site-packages", ".terraform"}
@@ -33,6 +33,22 @@ def digest(data):
 
 def stamp(obj):
     return digest(json.dumps(obj, sort_keys=True, ensure_ascii=True, separators=(',', ':')).encode())
+
+
+def file_stamp(raw, stage=None):
+    """原始摘要保护落盘及证据校验，附加的 LF 摘要只用于比较纯文本换行差异。"""
+    value = digest(raw) + (':' + stage if stage else '')
+    if b'\r\n' in raw and b'\r' not in raw.replace(b'\r\n', b''):
+        value += '~' + digest(raw.replace(b'\r\n', b'\n'))
+    return value
+
+
+def equivalent(before, after):
+    old, _, old_lf = before.partition('~')
+    new, _, new_lf = after.partition('~')
+    first, _, staged = old.partition(':')
+    second, _, current = new.partition(':')
+    return old == new or (staged == current and (old_lf or first) == (new_lf or second))
 
 
 def canonical(name):
@@ -160,10 +176,10 @@ def scan(root, out):
         if b'\0' in raw[:8192]:
             skipped['binary-content'] += 1
             continue
-        files[name] = digest(raw) + ((':'+staged[name]) if name in staged else '')
+        files[name] = file_stamp(raw, staged.get(name))
     return {'source':kind, 'revision':rev, 'files':files, 'excluded':dict(skipped)}
 
 
 def changed(old, now):
     return {n: ('A' if n not in old else 'D' if n not in now else 'M')
-            for n in sorted(set(old)|set(now)) if old.get(n)!=now.get(n)}
+            for n in sorted(set(old)|set(now)) if n not in old or n not in now or not equivalent(old[n], now[n])}

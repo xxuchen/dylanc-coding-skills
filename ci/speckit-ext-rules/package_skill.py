@@ -20,8 +20,9 @@ def main():
         raise SystemExit("Invalid skill entry or version")
     tag = f"{name}-v{version[1]}"
     names = {"SKILL.md", "LICENSE", "agents/openai.yaml", "assets/icon.svg",
-             "references/protocol.md", "references/tracing.md",
-             "scripts/inventory.py", "scripts/project_link.py", "scripts/rules.py"}
+             "references/protocol.md", "references/review.md", "references/tracing.md",
+             "scripts/inventory.py", "scripts/project_link.py", "scripts/review.py", "scripts/rules.py",
+             "tests/test_review.py"}
     paths = list(root.rglob("*"))
     if root.is_symlink() or any(p.is_symlink() for p in paths):
         raise SystemExit("Refusing symlinks")
