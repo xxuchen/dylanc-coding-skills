@@ -1,7 +1,7 @@
 # DylanC Coding Skills 安装与使用教程
 
-版本：speckit-ext-test v0.5.0-dev+conservative.2（main） / speckit-ext-git-finish v0.1.5 / speckit-ext-manual v0.2.0-dev / speckit-ext-rules v0.2.0
-更新日期：2026-12-31
+版本：speckit-ext-test v0.5.0-dev+conservative.2（main） / speckit-ext-git-finish v0.1.5 / speckit-ext-manual v0.2.0-dev / speckit-ext-rules v0.2.0 / emap v0.1.0
+更新日期：2027-01-01
 
 仓库：https://github.com/xxuchen/dylanc-coding-skills
 
@@ -9,12 +9,13 @@
 
 | Skill | 用途 |
 | --- | --- |
+| emap | 开发前用具体实例澄清业务规则、验收场景和待确认事项 |
 | speckit-ext-rules | 从当前实现提取业务规则，供 Codex 普通开发及其中的 Spec Kit 按需查阅 |
 | speckit-ext-test | 基于已确认 Spec 的真实功能测试、回归测试和质量验收 |
 | speckit-ext-git-finish | 本地 Git 提交、合并前后验证、合并及临时分支清理 |
 | speckit-ext-manual | 根据当前已实现功能生成或更新客户操作手册 |
 
-四个 Skill 独立维护、按需安装，不修改 Spec Kit 官方命令。测试与 Git 收尾用于开发验收；操作手册按需单独调用，不依赖测试 PASS，也不会自动触发。
+五个 Skill 独立维护、按需安装，不修改 Spec Kit 官方命令。测试与 Git 收尾用于开发验收；操作手册按需单独调用，不依赖测试 PASS，也不会自动触发。
 
 安装命令在 PowerShell 7 或 Bash 中执行；Skill 调用命令在 Coding Agent 对话框中输入。安装器为 Vercel Skills CLI，要求 Node.js 22.20 或更高版本；测试 Skill 的证据脚本要求 Git 和 Python 3.10+。规则库使用 Python 3.10+ 标准库，分析 Git 仓库时需可用的 Git 命令。应用本身还需相应运行环境及测试组件。
 
@@ -50,6 +51,10 @@ npx skills add xxuchen/dylanc-coding-skills --skill '*' -g -a codex antigravity
 ### 2.2 全局安装单个 Skill
 
 根据需求任选一条：
+
+```powershell
+npx skills add xxuchen/dylanc-coding-skills --skill emap -g -a codex
+```
 
 ```powershell
 npx skills add xxuchen/dylanc-coding-skills --skill speckit-ext-test -g -a codex antigravity
@@ -117,6 +122,7 @@ npx skills add xxuchen/dylanc-coding-skills --skill '*' -p -a grok
 Codex 也可通过原生 Skill 安装器按目录安装（在 Agent 对话框内输入）：
 
 ```text
+$skill-installer install https://github.com/xxuchen/dylanc-coding-skills/tree/main/skills/emap
 $skill-installer install https://github.com/xxuchen/dylanc-coding-skills/tree/main/skills/speckit-ext-test
 $skill-installer install https://github.com/xxuchen/dylanc-coding-skills/tree/main/skills/speckit-ext-git-finish
 $skill-installer install https://github.com/xxuchen/dylanc-coding-skills/tree/main/skills/speckit-ext-manual
@@ -408,6 +414,7 @@ npx skills remove speckit-ext-test
 
 | 操作 | Codex 命令 |
 | --- | --- |
+| 开发前澄清需求 | $emap 订单防重复提交 |
 | 提取或更新规则库 | $speckit-ext-rules |
 | 首次初始化 | $speckit-ext-test init |
 | 环境诊断 | $speckit-ext-test doctor |
@@ -491,3 +498,34 @@ Codex 按功能、规则编号和源码路径检索相关条目，回查源码�
 | $speckit-ext-rules withdraw BR-FEE-001 口径待复核 | 撤回确认并保留历史 |
 
 示例编号请替换为项目实际编号。更多细节见[操作协议](skills/speckit-ext-rules/references/protocol.md)。
+
+## 11. emap
+
+用 [emap](skills/emap/SKILL.md) 把一句需求拆成可验收的业务实例。只有一个 SKILL.md，使用时无需脚本、规则库或 Spec Kit。
+
+### 独立使用
+
+在 Codex 对话中输入
+
+```text
+$emap 客户重复提交同一份发货草稿时只能下一票，但两份内容相同的草稿允许各下一票。每票 120 美元。
+```
+
+先确认影响验收的决定，例如「拿到提单就扣款，还是预约提货成功才扣款？」
+
+默认在对话中给出规则、具体操作和预期结果。没有确认的结论单独标为待定。
+
+| 起点 | 操作 | 已知结果 |
+| --- | --- | --- |
+| 草稿 D1 已成功下单 | 再次提交 D1 | 新增订单 0 个 |
+| 两份内容相同的草稿 D1、D2 尚未下单 | 分别提交，均成功 | 共 2 票 |
+
+### 配合 Spec Kit
+
+新需求可把确认后的实例交给 $speckit-specify。已有规格需要更新时，直接指定文件。例如
+
+```text
+$emap 把已确认的防重复下单场景合并到 specs/012-shipping/spec.md。保留已有编号，未决定的扣款时点先列在对话里。
+```
+
+将路径替换为项目实际位置。目标不明确时先给候选片段。项目已接入 $speckit-ext-rules 时，emap 会按需只读查阅相关编号和当前实现，区分现有行为与新要求。它不会执行测试、修改代码或发起真实订单。

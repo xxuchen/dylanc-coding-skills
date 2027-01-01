@@ -1,13 +1,14 @@
 # DylanC Coding Skills
 
-**提取业务规则、验收业务功能、编写客户手册、合并本地分支。** 四个 Skill 可单独安装。
+**澄清需求、提取业务规则、验收业务功能、编写客户手册、合并本地分支。** 五个 Skill 可单独安装。
 
-业务规则库面向 Codex 和 Codex 中的 Spec Kit。测试、手册和 Git 收尾支持 Codex、Antigravity 和 Grok Build，已停止支持 Claude Code。
+emap 可独立使用，也可配合 Spec Kit。业务规则库面向 Codex 和 Codex 中的 Spec Kit。测试、手册和 Git 收尾支持 Codex、Antigravity 和 Grok Build，已停止支持 Claude Code。
 
 ## 什么时候用
 
 | 场景 | 在 Codex 对话中输入 | 执行结果 |
 | --- | --- | --- |
+| 开发前澄清需求 | $emap 订单防重复提交 | 用实例明确规则、验收结果和待确认问题 |
 | 首次提取或同步业务规则 | $speckit-ext-rules | 根据当前实现建库或增量更新，接入项目指引 |
 | 日常开发、编写规格 | 直接描述需求或使用 $speckit-specify | 已接入的 Codex 项目按需检索相关编号，核对当前实现 |
 | 项目首次测试 | `$speckit-ext-test init` | 检查工具，准备项目测试配置 |
@@ -22,6 +23,7 @@
 
 ## 使用边界
 
+- **[emap](tutorial.md#11-emap)** 默认在对话中梳理本次要做的功能。可只读参考已有业务规则，明确要求后才更新目标规格的验收场景。单个 [SKILL.md](skills/emap/SKILL.md) 即可使用。
 - **[业务规则](tutorial.md#10-speckit-ext-rules)** 通过当前代码、SQL 和生效配置定位现状。历史基线和原则仅用于比对。每个项目首次运行后，Codex 按项目指引只读查阅相关规则。需 Python 3.10+。
 - **[测试](skills/speckit-ext-test/README.md)** 可补充用例，用真实浏览器验证 Web 功能，按需核对 API 和数据库。测试不改业务代码。你确认缺陷后，手动启动 Spec Kit Bug 修复流程。
 - **[手册](skills/speckit-ext-manual/README.md)** 只写当前可用的功能。需要时单独调用，不自动对外发布。
@@ -33,6 +35,12 @@
 
 ```powershell
 npx skills add xxuchen/dylanc-coding-skills --skill '*' -g -a codex antigravity
+```
+
+只给 Codex 安装 emap 可执行
+
+```powershell
+npx skills add xxuchen/dylanc-coding-skills --skill emap -g -a codex
 ```
 
 只给 Codex 安装业务规则库可执行
